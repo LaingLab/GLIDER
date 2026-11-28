@@ -597,6 +597,7 @@ def test_the_navigator_strip_follows_the_device_pixel_ratio(panel):
     assert nav._strip_pixmap().devicePixelRatio() == pytest.approx(2.0)
 
 
+@pytest.mark.slow  # a 50 ms wall-clock limit; shared CI runners jitter past it
 def test_a_whole_session_pulse_train_repaints_quickly(qtbot):
     """Zoomed out, every pan or zoom repaints every lane: this cost ~60 ms a lane."""
     import time

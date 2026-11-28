@@ -17,7 +17,22 @@ cd glider
 
 uv venv
 uv sync --extra dev        # pulls pc, vision, i2c, behavior via [dev] self-reference
+
+# The in-repo plugins have their own tests in the suite. Install them after
+# `uv sync`, because a later `uv sync` (or a bare `uv run`) uninstalls them.
+for p in harp maimu dlc sleap-nn lift3d; do uv pip install -e ./plugins/glider-$p; done
+uv pip install -e ./plugins/glider-sleap --no-deps   # skips TensorFlow
 ```
+
+**Linux system packages.** Qt and the video tests need these. On Ubuntu or Debian:
+
+```bash
+sudo apt-get install -y libgl1 libegl1 libxkbcommon-x11-0 libdbus-1-3 libfontconfig1 \
+  libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 \
+  libxcb-xinerama0 libxcb-xinput0 libxcb-xfixes0 ffmpeg
+```
+
+macOS needs `brew install ffmpeg`. Windows needs nothing extra.
 
 Verify your environment (`uv run` executes commands inside the `.venv` that
 `uv venv` created — no activation needed):
@@ -26,7 +41,7 @@ Verify your environment (`uv run` executes commands inside the `.venv` that
 uv run ruff check src tests
 uv run black --check src tests
 uv run mypy src
-uv run pytest tests/ -v
+uv run --no-sync pytest -m "not slow"
 uv run glider --help
 ```
 
@@ -63,13 +78,17 @@ Every PR must include tests for the change. Specifically:
 - **New hardware driver:** unit tests against a fake board (see `tests/conftest.py` for `MockBoard` and async fixtures). At minimum: `connect/disconnect` lifecycle, `set_pin_mode` validation, `write_digital`/`read_digital` happy path, `emergency_stop` semantics.
 - **Bug fix:** a regression test that fails before your fix and passes after.
 
-Run the suite locally before pushing:
+Run the whole suite, headless, before pushing. This is what CI runs:
 
 ```bash
-QT_QPA_PLATFORM=offscreen PYTHONPATH=src pytest tests/ -v
+uv run --no-sync pytest -m "not slow"
 ```
 
-GUI tests use `pytest-qt`'s `qtbot` fixture. Don't add tests that require a real display — set `QT_QPA_PLATFORM=offscreen` (CI does this already).
+- `--no-sync` keeps uv from uninstalling the plugins you installed above.
+- The tests run headless on their own (`tests/conftest.py` sets `QT_QPA_PLATFORM=offscreen`).
+- `-m "not slow"` leaves out the wall-clock timing tests, which fail on a busy machine. Run them on their own with `-m slow`.
+
+GUI tests use `pytest-qt`'s `qtbot` fixture. Don't add tests that need a real display. A test that depends on an installed font should skip, with the reason, when the font is missing.
 
 ---
 

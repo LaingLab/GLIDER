@@ -10,6 +10,12 @@ Provides shared fixtures for unit and integration tests.
 # before pytest-qt or any test pulls in Qt. Guarded so machines without torch
 # (it ships with the vision/behavior extras) are unaffected.
 import importlib.util as _importlib_util
+import os as _os
+
+# Headless by default. On a real display, focus behaves differently and a
+# handful of GUI tests fail for reasons unrelated to the code under test.
+# Set QT_QPA_PLATFORM yourself to override.
+_os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 if _importlib_util.find_spec("torch") is not None:
     try:
