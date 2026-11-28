@@ -10,7 +10,7 @@ and ``On Enter`` at index 2 could never be wired to anything.
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QComboBox, QSpinBox
+from PySide6.QtWidgets import QComboBox, QSpinBox
 
 from glider.core.live_signals import LiveSignalBus
 from glider.gui.node_graph.port_item import PortType

@@ -19,7 +19,7 @@ import pytest
 
 from glider.vision.pose.backend import UltralyticsBackend
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 
 # ---------------------------------------------------------------------------
@@ -143,7 +143,7 @@ def test_live_behavior_load_failed_ends_stopped(qtbot, tiny_behavior_model, tmp_
     )
 
     warnings: list[tuple] = []
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     monkeypatch.setattr(
         QMessageBox, "warning", staticmethod(lambda *a, **k: warnings.append(a) or None)

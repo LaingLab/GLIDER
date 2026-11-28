@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 
-from PyQt6.QtCore import QThread
+from PySide6.QtCore import QThread
 
 logger = logging.getLogger(__name__)
 

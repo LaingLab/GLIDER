@@ -40,12 +40,16 @@ dependencies = [
     "pandas>=2.0.0",
     "openpyxl>=3.1.0",  # Session Review time-bin export: a sheet per measure
     "bleak>=0.21.0",  # Bluetooth LE (async, cross-platform: WinRT/CoreBluetooth/BlueZ)
-    # PyQt6 is intentionally absent from core: Raspberry Pi uses system-installed PyQt6
-    # (sudo apt install python3-pyqt6). PC installs use the [pc] optional group.
+    # Qt (PySide6) is in the [pc] and [rpi] groups, not core, so a headless
+    # install for analysis can leave it out.
 ]
 
 [project.optional-dependencies]
 rpi = [
+    # The newest PySide6 with a wheel for Raspberry Pi OS Bookworm (glibc 2.36)
+    # is 6.8.0.2; later ones need glibc 2.39 (Trixie). The resolver picks the
+    # newest the Pi can install, so this floor is what Bookworm gets.
+    "PySide6-Essentials>=6.8.0.2",
     "gpiozero>=2.0",
     "lgpio>=0.2.0",
 ]
@@ -124,7 +128,7 @@ dev = [
     "GLIDER[pc,vision,i2c,behavior,pose-onnx,mcp]",
 ]
 pc = [
-    "PyQt6>=6.4.0",
+    "PySide6-Essentials>=6.8.0.2",
     # Tracking is the reason most labs install GLIDER, so a desktop install
     # comes with YOLO rather than asking for it on first use (#220). The Pi
     # installs [rpi], not [pc], and stays without torch.
@@ -190,6 +194,7 @@ target-version = ["py311", "py312", "py313"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+qt_api = "pyside6"
 # An intermittent full-suite stall has been seen; this dumps every thread's stack if a test hangs 15 minutes.
 faulthandler_timeout = 900
 # Plugins under plugins/ are separate distributions but live in this

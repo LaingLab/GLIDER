@@ -80,8 +80,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 
-from PyQt6.QtCore import QEvent, QObject, QPointF, QRect, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import (
+from PySide6.QtCore import QEvent, QObject, QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import (
     QIcon,
     QIconEngine,
     QKeySequence,
@@ -93,7 +93,7 @@ from PyQt6.QtGui import (
     QPen,
     QPixmap,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -428,11 +428,11 @@ class StatusStrip(QFrame):
             refuses to perform it is worse than no hint.
     """
 
-    left_toggled = pyqtSignal()
-    right_toggled = pyqtSignal()
-    palette_requested = pyqtSignal()
+    left_toggled = Signal()
+    right_toggled = Signal()
+    palette_requested = Signal()
     #: The pill was tapped. Emitted in any mode; only the Pi header listens.
-    pill_clicked = pyqtSignal()
+    pill_clicked = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)

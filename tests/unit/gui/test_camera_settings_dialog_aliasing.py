@@ -177,7 +177,7 @@ def test_a_model_that_will_not_load_is_reported_not_fatal(monkeypatch):
     aborted the app and lost the unsaved experiment."""
     from types import SimpleNamespace
 
-    from PyQt6.QtWidgets import QDialog, QMessageBox
+    from PySide6.QtWidgets import QDialog, QMessageBox
 
     import glider.gui.main_window as mw
     from glider.vision.pose.spec import PoseModelError

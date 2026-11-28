@@ -35,9 +35,8 @@ changed; without it the ``[state="collapsed"]`` rules would never fire.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
-    QWIDGETSIZE_MAX,
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QSizePolicy,
@@ -48,6 +47,10 @@ from PyQt6.QtWidgets import (
 )
 
 from glider.gui.styles import restyle
+
+#: Qt's ``QWIDGETSIZE_MAX`` (PySide6 does not export it): what
+#: ``setMaximumWidth`` takes to mean "no limit".
+QWIDGETSIZE_MAX = 16777215
 
 __all__ = ["DEFAULT_WIDTH", "MIN_EXPANDED_WIDTH", "RAIL_WIDTH", "SidePanel"]
 
@@ -84,8 +87,8 @@ class SidePanel(QFrame):
             populating tabs is not making a user-visible selection.
     """
 
-    expanded_changed = pyqtSignal(bool)
-    current_changed = pyqtSignal(str)
+    expanded_changed = Signal(bool)
+    current_changed = Signal(str)
 
     def __init__(self, *, side: str = "left", parent: QWidget | None = None) -> None:
         super().__init__(parent)

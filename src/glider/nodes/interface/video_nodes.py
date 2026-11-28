@@ -15,9 +15,9 @@ import asyncio
 import logging
 
 import cv2
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QImage, QPixmap
-from PyQt6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtWidgets import QApplication, QLabel, QVBoxLayout, QWidget
 
 from glider.core.flow_loop import call_on_gui
 from glider.nodes.base_node import (
@@ -39,7 +39,7 @@ class VideoPlayerWindow(QWidget):
     Emits ``finished`` when the last frame has been displayed.
     """
 
-    finished = pyqtSignal()
+    finished = Signal()
 
     def __init__(self, file_path: str, monitor_index: int = -1, parent=None):
         super().__init__(parent)

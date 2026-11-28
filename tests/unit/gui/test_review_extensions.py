@@ -9,7 +9,7 @@ from glider.gui.review.extensions import PanelHost, ReviewPanel, load_review_pan
 
 class _Panel:
     def __init__(self, title="p", placement="side", fail=None):
-        from PyQt6.QtWidgets import QLabel
+        from PySide6.QtWidgets import QLabel
 
         self.title, self.placement, self.fail = title, placement, fail
         self._w = QLabel(title)
@@ -81,7 +81,7 @@ def test_hidden_panels_get_nothing_and_catch_up_when_shown(qtbot):
 
 @pytest.fixture
 def window_with_panels(qtbot, monkeypatch, tmp_path):
-    from PyQt6.QtCore import QSettings
+    from PySide6.QtCore import QSettings
 
     ini = str(tmp_path / "review.ini")
     monkeypatch.setattr(

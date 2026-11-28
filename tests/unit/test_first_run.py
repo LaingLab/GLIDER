@@ -13,8 +13,8 @@ import types
 from unittest.mock import Mock
 
 import pytest
-from PyQt6.QtCore import QSettings
-from PyQt6.QtWidgets import QMessageBox
+from PySide6.QtCore import QSettings
+from PySide6.QtWidgets import QMessageBox
 
 from glider import first_run
 from glider.first_run import (

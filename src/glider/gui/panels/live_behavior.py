@@ -26,7 +26,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from glider.analysis.behavior.classify.buffer import SlidingFeatureBuffer
 from glider.analysis.behavior.classify.features_stream import (
@@ -291,9 +291,9 @@ class BehaviorInferenceWorker(QObject):
     slow, torch-importing) work never blocks the GUI thread.
     """
 
-    ready = pyqtSignal()
-    load_failed = pyqtSignal(str)
-    result_ready = pyqtSignal(str, object)  # label, keypoints ndarray
+    ready = Signal()
+    load_failed = Signal(str)
+    result_ready = Signal(str, object)  # label, keypoints ndarray
 
     def __init__(self, conf_threshold: float = 0.25, parent=None):
         super().__init__(parent)

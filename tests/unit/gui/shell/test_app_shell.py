@@ -25,10 +25,10 @@ from __future__ import annotations
 import logging
 
 import pytest
-from PyQt6 import sip
-from PyQt6.QtCore import QRect, QSettings
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import QLabel, QWidget
+import shiboken6
+from PySide6.QtCore import QRect, QSettings
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QLabel, QWidget
 
 from glider.gui.shell.app_shell import (
     MIN_CENTRE_WIDTH,
@@ -145,7 +145,7 @@ def test_set_centre_replaces_without_leaking_the_previous_widget(qtbot, shell):
 
     assert shell.centre is new
     assert shell.splitter.widget(1).findChild(QWidget, "replacement") is new
-    qtbot.waitUntil(lambda: sip.isdeleted(old))
+    qtbot.waitUntil(lambda: not shiboken6.isValid(old))
 
 
 # ------------------------------------------------------------------ the widths

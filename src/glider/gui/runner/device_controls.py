@@ -27,8 +27,8 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING, NamedTuple
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import (
     QFormLayout,
     QFrame,
     QGridLayout,
@@ -86,16 +86,16 @@ class RunnerDeviceControls(QWidget):
     """Touch controls generated from every device's declared actions."""
 
     # (device_id, action_name, value)
-    action_write_requested = pyqtSignal(str, str, object)
+    action_write_requested = Signal(str, str, object)
     # (device_id, action_name) — an action that takes no value
-    action_fire_requested = pyqtSignal(str, str)
+    action_fire_requested = Signal(str, str)
     # (device_id, action_name) — a readable action
-    read_requested = pyqtSignal(str, str)
+    read_requested = Signal(str, str)
     # (start_node_id) — run a graph function from its tap button
-    function_run_requested = pyqtSignal(str)
+    function_run_requested = Signal(str)
     # (device_id, action_name, [positional args]) -- an action driven with the
     # values from its declared argument fields.
-    action_call_requested = pyqtSignal(str, str, object)
+    action_call_requested = Signal(str, str, object)
 
     def __init__(
         self,

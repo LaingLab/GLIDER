@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QPushButton
 
 from glider.gui.panels.hardware_panel import HardwarePanel
 from glider.hal.base_board import ConnectionState
@@ -98,7 +98,7 @@ def test_refresh_link_states_does_not_announce_a_hardware_change(qtbot, mock_har
 
 def _menu_texts(panel, monkeypatch, item):
     """Open the tree's context menu on ``item`` and return the action texts."""
-    from PyQt6.QtWidgets import QMenu
+    from PySide6.QtWidgets import QMenu
 
     captured: list[str] = []
     monkeypatch.setattr(

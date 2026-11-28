@@ -8,7 +8,7 @@ execute_action("pulse") with no arguments -- TypeError, every time.
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QSpinBox
+from PySide6.QtWidgets import QSpinBox
 
 from glider.gui.runner.device_controls import RunnerDeviceControls
 

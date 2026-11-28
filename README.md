@@ -175,15 +175,16 @@ uv run glider
 
 ### By hand: Raspberry Pi
 
-PyQt6 comes from apt on the Pi (it is intentionally not a core dependency),
-so the venv must be the system Python's, with access to its packages. Install
-with `uv pip` and start the venv's own `glider`: `uv sync` and `uv run` would
-swap the venv for one on the Python that `.python-version` pins, which cannot
-see apt's PyQt6. That makes the Pi's Python the OS's (3.11 on Bookworm), not
-3.12.
+On the Pi, OpenCV comes from apt, so the venv must be the system Python's,
+with access to its packages. Install with `uv pip` and start the venv's own
+`glider`: `uv sync` and `uv run` would swap the venv for one on the Python that
+`.python-version` pins, which cannot see apt's packages. That makes the Pi's
+Python the OS's (3.11 on Bookworm), not 3.12. Qt (PySide6) comes from pip with
+the `rpi` extra; on Bookworm that is PySide6 6.8, the newest with a Pi wheel
+for it.
 
 ```bash
-sudo apt install python3-pyqt6 python3-pyqt6.qtsvg python3-pyqt6.qtopengl
+sudo apt install python3-opencv libxcb-cursor0
 git clone https://github.com/LaingLab/GLIDER.git
 cd GLIDER
 uv venv --system-site-packages --python /usr/bin/python3
@@ -198,8 +199,8 @@ e.g. `uv sync --extra pc --extra behavior`:
 
 | Extra       | What it adds                                                          |
 | ----------- | --------------------------------------------------------------------- |
-| `pc`        | PyQt6 + audio + vision — the standard desktop install                 |
-| `rpi`       | Raspberry Pi GPIO (gpiozero, lgpio)                                   |
+| `pc`        | PySide6 + audio + vision — the standard desktop install               |
+| `rpi`       | PySide6 + Raspberry Pi GPIO (gpiozero, lgpio)                         |
 | `vision`    | YOLO tracking (ultralytics)                                           |
 | `pose-onnx` | DeepLabCut and SLEAP pose models, run through onnxruntime             |
 | `audio`     | Audio recording/playback                                              |

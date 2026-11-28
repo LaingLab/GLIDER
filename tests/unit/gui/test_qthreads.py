@@ -2,14 +2,14 @@
 
 import threading
 
-from PyQt6.QtCore import QObject, QThread, pyqtSignal
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QObject, QThread, Signal
+from PySide6.QtWidgets import QWidget
 
 from glider.gui import qthreads
 
 
 class _Blocked(QObject):
-    done = pyqtSignal()
+    done = Signal()
 
     def __init__(self, gate):
         super().__init__()

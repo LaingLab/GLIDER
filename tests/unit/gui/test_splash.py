@@ -11,7 +11,7 @@ from __future__ import annotations
 import subprocess
 import time
 
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtWidgets import QWidget
 
 from glider.gui import splash as splash_mod
 from glider.gui.splash import MIN_VISIBLE_MS, GliderSplash, show_splash

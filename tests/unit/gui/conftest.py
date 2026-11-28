@@ -36,8 +36,8 @@ def main_window_factory(qtbot, tmp_path):
     here would read the developer's real state and could pop a modal dialog in
     the middle of the suite -- which blocks, rather than fails.
     """
-    from PyQt6.QtCore import QSettings
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QApplication
 
     from glider.core.glider_core import GliderCore
     from glider.gui.main_window import MainWindow
@@ -95,7 +95,7 @@ def main_window_factory(qtbot, tmp_path):
 @pytest.fixture(autouse=True)
 def _isolate_session_review_settings(tmp_path, monkeypatch):
     """Session Review remembers its layout; never in the developer's real settings."""
-    from PyQt6.QtCore import QSettings
+    from PySide6.QtCore import QSettings
 
     import glider.gui.behavior.analysis_window as review
 

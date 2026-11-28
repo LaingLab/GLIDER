@@ -1,7 +1,7 @@
 """The "Pup segmentation" card: shown only under pup retrieval, and what it sends."""
 
 import pytest
-from PyQt6.QtCore import QObject, QThread, pyqtSignal
+from PySide6.QtCore import QObject, QThread, Signal
 
 from glider.core.experiment_types import PUP_RETRIEVAL
 from glider.gui.pose_batch.window import PoseBatchWindow
@@ -27,11 +27,11 @@ def captured(monkeypatch):
     seen = {}
 
     class StubWorker(QObject):
-        progress = pyqtSignal(int, int)
-        video_progress = pyqtSignal(int, int)
-        log = pyqtSignal(str)
-        finished = pyqtSignal(object)
-        failed = pyqtSignal(str)
+        progress = Signal(int, int)
+        video_progress = Signal(int, int)
+        log = Signal(str)
+        finished = Signal(object)
+        failed = Signal(str)
 
         def __init__(self, *args, **kwargs):
             super().__init__()

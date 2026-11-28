@@ -17,9 +17,9 @@ import math
 from collections.abc import Callable
 from pathlib import Path
 
-from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPen
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtWidgets import (
     QColorDialog,
     QDialog,
     QFileDialog,
@@ -70,8 +70,8 @@ class SkeletonCanvas(QWidget):
         selection_changed: The selected keypoint index, or -1.
     """
 
-    changed = pyqtSignal(bool)
-    selection_changed = pyqtSignal(int)
+    changed = Signal(bool)
+    selection_changed = Signal(int)
 
     def __init__(self, template: SkeletonTemplate, parent=None, *, read_only: bool = False):
         super().__init__(parent)
@@ -246,10 +246,10 @@ class SkeletonCanvas(QWidget):
 class _KeypointRow(QWidget):
     """Index, colour swatch, name and delete button for one keypoint."""
 
-    renamed = pyqtSignal(int, str)
-    recoloured = pyqtSignal(int)
-    delete_requested = pyqtSignal(int)
-    focused = pyqtSignal(int)
+    renamed = Signal(int, str)
+    recoloured = Signal(int)
+    delete_requested = Signal(int)
+    focused = Signal(int)
 
     def __init__(self, index: int, name: str, colour, deletable: bool, parent=None):
         super().__init__(parent)
@@ -650,7 +650,7 @@ class TemplatePicker(QToolButton):
         template_chosen: The template picked (a fresh copy).
     """
 
-    template_chosen = pyqtSignal(object)
+    template_chosen = Signal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)

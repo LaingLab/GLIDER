@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import QPoint
-from PyQt6.QtWidgets import QMenu
+from PySide6.QtCore import QPoint
+from PySide6.QtWidgets import QMenu
 
 from glider.gui.node_graph.graph_view import NodeGraphView
 from glider.gui.node_graph.port_item import PortType

@@ -14,8 +14,8 @@ the session is a post-mortem; the same number during it is a fix.
 from __future__ import annotations
 
 import numpy as np
-from PyQt6.QtCore import QTimer, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QTimer, Signal
+from PySide6.QtWidgets import (
     QCheckBox,
     QFormLayout,
     QHBoxLayout,
@@ -89,9 +89,9 @@ class CameraPropertiesPanel(QWidget):
     """Exposure and image controls for whichever camera is selected."""
 
     #: (camera_id, settings) once the operator has stopped typing.
-    settings_changed = pyqtSignal(str, object)
+    settings_changed = Signal(str, object)
     #: The operator asked to rename this camera.
-    rename_requested = pyqtSignal(str)
+    rename_requested = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)

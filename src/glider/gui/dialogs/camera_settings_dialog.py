@@ -10,8 +10,8 @@ Automatically adapts layout for touchscreen (Pi) or desktop environments.
 import logging
 from typing import TYPE_CHECKING, Optional
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
@@ -56,8 +56,8 @@ class CameraSettingsDialog(QDialog):
     """Dialog for configuring camera and CV settings."""
 
     # Signals for opening external dialogs
-    calibration_requested = pyqtSignal()
-    zones_requested = pyqtSignal()
+    calibration_requested = Signal()
+    zones_requested = Signal()
 
     def __init__(
         self,

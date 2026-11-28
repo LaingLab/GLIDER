@@ -16,9 +16,9 @@ import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QObject, QSettings, Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QAction
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QObject, QSettings, Qt, QThread, Signal
+from PySide6.QtGui import QAction
+from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
@@ -198,7 +198,7 @@ class _MetaWorker(QObject):
     torch and takes seconds — never do it on the UI thread.
     """
 
-    done = pyqtSignal(object)  # PoseModelMeta | None
+    done = Signal(object)  # PoseModelMeta | None
 
     def __init__(self, model_path: Path):
         super().__init__()

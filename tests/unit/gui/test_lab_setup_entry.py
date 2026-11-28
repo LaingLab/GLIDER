@@ -33,10 +33,10 @@ import types
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
-from PyQt6.QtCore import QObject, QSettings, pyqtSignal  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QDialog, QMainWindow, QWidget  # noqa: E402
+from PySide6.QtCore import QObject, QSettings, Signal  # noqa: E402
+from PySide6.QtWidgets import QApplication, QDialog, QMainWindow, QWidget  # noqa: E402
 
 from glider.first_run import FIRST_RUN_COMPLETE_KEY  # noqa: E402
 from glider.gui.main_window import LAB_SETUP_COMPLETE_KEY, lab_setup_complete  # noqa: E402
@@ -224,7 +224,7 @@ def test_the_setup_flag_is_its_own_key(settings):
 
 
 class _FakeTour(QObject):
-    finished = pyqtSignal()
+    finished = Signal()
 
 
 def test_a_resolved_walkthrough_announces_itself(qtbot, settings):

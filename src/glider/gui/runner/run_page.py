@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QFontMetrics, QPainter, QPalette
-from PyQt6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QFontMetrics, QPainter, QPalette
+from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from glider.gui.dashboard.panels.run_control_panel import RunControlPanel
 from glider.gui.dashboard.panels.run_header import RunHeader
@@ -56,10 +56,10 @@ class _FitClock(QLabel):
 
 
 class PiRunPage(QWidget):
-    start_requested = pyqtSignal()
-    stop_requested = pyqtSignal()
-    pause_requested = pyqtSignal()
-    resume_requested = pyqtSignal()
+    start_requested = Signal()
+    stop_requested = Signal()
+    pause_requested = Signal()
+    resume_requested = Signal()
 
     def __init__(self, core: GliderCore, parent=None):
         super().__init__(parent)

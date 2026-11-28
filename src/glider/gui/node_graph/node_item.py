@@ -7,9 +7,9 @@ QGraphicsProxyWidget.
 
 import sys
 
-from PyQt6.QtCore import QObject, QPointF, QRectF, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
+from PySide6.QtWidgets import (
     QGraphicsItem,
     QGraphicsProxyWidget,
     QGraphicsRectItem,
@@ -34,8 +34,8 @@ def _get_system_font() -> str:
 class NodeSignals(QObject):
     """Signals for NodeItem (QGraphicsItem can't have signals directly)."""
 
-    position_changed = pyqtSignal(str, float, float)
-    selected_changed = pyqtSignal(str, bool)
+    position_changed = Signal(str, float, float)
+    selected_changed = Signal(str, bool)
 
 
 class NodeItem(QGraphicsRectItem):

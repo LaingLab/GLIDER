@@ -10,7 +10,7 @@ actually runs end-to-end (the resulting QPixmap differs when overlays are set).
 import numpy as np
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 from glider.gui.panels.camera_panel import CameraPreviewWidget
 

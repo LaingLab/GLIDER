@@ -9,7 +9,7 @@ the panel frames. Everything else uses the app's existing roles --
 
 from __future__ import annotations
 
-from PyQt6.QtWidgets import QLabel, QPushButton, QWidget
+from PySide6.QtWidgets import QLabel, QPushButton, QWidget
 
 from glider.gui.styles import colors, radius
 

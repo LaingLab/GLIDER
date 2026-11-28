@@ -13,7 +13,7 @@ and awaits the result. A caller already on the flow loop, or any caller while
 the loop is not running, goes straight through. So nested calls never hop
 twice, and with the setting off (the default) nothing changes at all.
 
-Callbacks go the other way through ``pyqtSignal``s the GUI already uses, which
+Callbacks go the other way through ``Signal``s the GUI already uses, which
 Qt queues onto the GUI thread whichever thread emits them.
 
 Board drivers and the zone/behavior nodes capture ``get_running_loop()`` when

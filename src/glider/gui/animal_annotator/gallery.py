@@ -11,17 +11,17 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PyQt6.QtCore import (
+from PySide6.QtCore import (
     QAbstractListModel,
     QModelIndex,
     QPointF,
     QRect,
     QSize,
     Qt,
-    pyqtSignal,
+    Signal,
 )
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap, QPolygonF
-from PyQt6.QtWidgets import QListView, QStyle, QStyledItemDelegate, QStyleOptionViewItem
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap, QPolygonF
+from PySide6.QtWidgets import QListView, QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
 from glider.gui.styles import colors
 from glider.vision.training.labels import HIDDEN, MISSING
@@ -300,10 +300,10 @@ class GalleryView(QListView):
         selection_changed: The set of selected rows changed.
     """
 
-    frame_activated = pyqtSignal(int)
-    selection_changed = pyqtSignal()
+    frame_activated = Signal(int)
+    selection_changed = Signal()
     #: Delete or Backspace with tiles selected.
-    delete_pressed = pyqtSignal()
+    delete_pressed = Signal()
 
     def __init__(self, parent=None, *, strip: bool = False):
         super().__init__(parent)

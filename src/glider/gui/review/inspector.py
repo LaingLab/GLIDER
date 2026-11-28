@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtWidgets import (
     QAbstractScrollArea,
     QButtonGroup,
     QFrame,
@@ -139,8 +139,8 @@ class GridSpin(QSpinBox):
 class Inspector(QTabWidget):
     """Range, Markers, Session and Retrieval tabs. The window fills them."""
 
-    marker_picked = pyqtSignal(str)  # marker id
-    draw_arena_requested = pyqtSignal()
+    marker_picked = Signal(str)  # marker id
+    draw_arena_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)

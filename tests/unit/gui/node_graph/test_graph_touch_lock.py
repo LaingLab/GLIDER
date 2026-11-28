@@ -1,9 +1,9 @@
 """Touch pan and the edit lock on the node graph (Pi touchscreen Runner layout)."""
 
 import pytest
-from PyQt6.QtCore import QMimeData, QPoint, QPointF, Qt
-from PyQt6.QtGui import QContextMenuEvent, QDropEvent, QKeyEvent, QMouseEvent
-from PyQt6.QtWidgets import QGraphicsView, QMenu
+from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt
+from PySide6.QtGui import QContextMenuEvent, QDropEvent, QKeyEvent, QMouseEvent
+from PySide6.QtWidgets import QGraphicsView, QMenu
 
 from glider.gui.node_graph.graph_view import NodeGraphView
 

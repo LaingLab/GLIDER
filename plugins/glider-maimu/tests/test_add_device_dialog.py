@@ -12,7 +12,7 @@ the built-ins could have.
 from unittest.mock import MagicMock
 
 import pytest
-from PyQt6.QtWidgets import QComboBox, QDialog, QLineEdit, QMessageBox, QPushButton
+from PySide6.QtWidgets import QComboBox, QDialog, QLineEdit, QMessageBox, QPushButton
 
 from glider.gui.panels.hardware_panel import HardwarePanel
 from glider_maimu.device import DEFAULT_SERVICE_UUID, DEFAULT_WRITE_CHAR_UUID

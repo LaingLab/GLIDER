@@ -11,7 +11,7 @@ Decisions worth stating, because each is a way the splash could go wrong:
 * **The animation runs in its own process.** Initialisation blocks the GUI
   thread for seconds at a time (imports, enumeration), and an animation drawn
   on that thread freezes with it. The child is a few-hundred-millisecond
-  PyQt-only process that plays ``assets/splash.gif`` and exits when told to --
+  Qt-only process that plays ``assets/splash.gif`` and exits when told to --
   or when the parent dies, which it learns from its stdin closing.
 
 * **The floor is a floor, not a duration.** :data:`MIN_VISIBLE_MS` is the
@@ -39,8 +39,8 @@ from collections.abc import Callable
 from pathlib import Path
 from time import monotonic
 
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import QWidget
 
 logger = logging.getLogger(__name__)
 
@@ -212,8 +212,8 @@ def _exit_when_parent_lets_go() -> None:
 
 def run_child() -> int:
     """Entry point of the splash process: play the animation until told to stop."""
-    from PyQt6.QtGui import QMovie, QPainter
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtGui import QMovie, QPainter
+    from PySide6.QtWidgets import QApplication
 
     app = QApplication(sys.argv[:1])
     _hide_from_dock()

@@ -37,7 +37,11 @@ sudo -u glider git checkout "$LATEST_TAG"
 # Reinstall. -e keeps it editable so future `git checkout` swaps are picked
 # up without another pip install — but we run pip install anyway to refresh
 # any new Python deps added in the release.
-sudo -u glider "$VENV_DIR/bin/pip" install --upgrade -e "$REPO_DIR"
+# Qt now comes from pip (PySide6, through the [rpi] extra) rather than apt's
+# python3-pyqt6, and its X11 plugin needs libxcb-cursor0. Images built before
+# that switch don't have it.
+apt-get install -y -q libxcb-cursor0 || echo "warning: could not install libxcb-cursor0"
+sudo -u glider "$VENV_DIR/bin/pip" install --upgrade -e "$REPO_DIR[rpi]"
 
 # Restart the kiosk. The user's display session will show GLIDER re-launching.
 systemctl restart glider.service

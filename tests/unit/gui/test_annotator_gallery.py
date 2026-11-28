@@ -5,7 +5,7 @@ from __future__ import annotations
 import cv2
 import numpy as np
 import pytest
-from PyQt6.QtCore import Qt
+from PySide6.QtCore import Qt
 
 from glider.gui.animal_annotator.gallery import GalleryModel, GalleryView
 from glider.vision.training.frames import extract_frames
@@ -149,7 +149,7 @@ def test_label_edit_keeps_row_until_filter_reapplied(project, gallery):
 
 
 def test_selected_rows_are_only_visible_ones(project, gallery):
-    from PyQt6.QtCore import QItemSelectionModel
+    from PySide6.QtCore import QItemSelectionModel
 
     for row in (0, 7):
         gallery.selectionModel().select(

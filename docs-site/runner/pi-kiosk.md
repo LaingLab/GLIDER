@@ -22,8 +22,8 @@ included (the GUI needs it), and it's preconfigured with:
   `spi`, and `plugdev` groups so it can reach hardware.
 - GLIDER cloned to `/opt/glider/repo` and installed into a Python virtual
   environment at `/opt/glider/venv` (built with `--system-site-packages` so the
-  system's `python3-pyqt6` and `python3-opencv` are used instead of being
-  rebuilt on the Pi).
+  system's `python3-opencv` is used instead of being rebuilt on the Pi). Qt
+  (PySide6) is installed from pip with GLIDER's `rpi` extra.
 - A **`glider.service`** systemd unit that auto-starts GLIDER in Runner mode
   once the graphical session is up.
 - **lightdm autologin** for the `glider` user, so the Pi boots straight to the
@@ -150,12 +150,12 @@ manually. The installer does all of it:
 curl -LsSf https://raw.githubusercontent.com/LaingLab/glider/main/install.sh | sh
 ```
 
-On Raspberry Pi, PyQt6 comes from the system package manager (it is
-intentionally not a bundled dependency), so the virtual environment is the
-system Python's, with access to those system packages. By hand, from a clone:
+On Raspberry Pi, OpenCV comes from the system package manager, so the virtual
+environment is the system Python's, with access to those system packages. Qt
+(PySide6) comes from pip with the `rpi` extra. By hand, from a clone:
 
 ```bash
-sudo apt install python3-pyqt6 python3-pyqt6.qtsvg python3-pyqt6.qtopengl
+sudo apt install python3-opencv libxcb-cursor0
 uv venv --system-site-packages --python /usr/bin/python3
 uv pip install -e ".[rpi,i2c]"
 ```

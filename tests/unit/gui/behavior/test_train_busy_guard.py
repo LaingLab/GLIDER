@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 
 @pytest.mark.parametrize("handler", ["_on_fit", "_on_cross_validate"])

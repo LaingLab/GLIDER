@@ -1,7 +1,7 @@
 """Behavior Analysis window: Annotate / Train / Apply tabs.
 
 Drives the Qt-free behavior cores (:mod:`glider.analysis.behavior`) through
-the :class:`~PyQt6.QtCore.QThread` workers in :mod:`glider.gui.behavior.workers`,
+the :class:`~PySide6.QtCore.QThread` workers in :mod:`glider.gui.behavior.workers`,
 following the worker-on-a-thread shape used throughout GLIDER (see
 ``glider.gui.panels.camera_panel``'s tracking-run thread).
 
@@ -21,8 +21,8 @@ import logging
 from pathlib import Path
 from typing import NamedTuple
 
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
@@ -308,7 +308,7 @@ class BehaviorAnalysisWindow(QMainWindow):
 
     #: An Apply output folder to open in Session Review. The main window owns
     #: that window, so this one only says which folder.
-    open_in_session_review = pyqtSignal(str)
+    open_in_session_review = Signal(str)
 
     def __init__(self, project_dir: Path | None = None, parent=None):
         super().__init__(parent)
@@ -488,7 +488,7 @@ class AnnotateTab(QWidget):
     DEFAULT_CLIP_COUNT = 50
 
     #: Whether the chosen folders already hold labelling (the step is done).
-    labelling_found = pyqtSignal(bool)
+    labelling_found = Signal(bool)
 
     def __init__(self, project_dir: Path, parent=None):
         super().__init__(parent)
@@ -1198,10 +1198,10 @@ class TrainTab(QWidget):
     #: is on disk. The tab announces the run rather than reaching for the
     #: Review tab itself: which tab shows it is the window's business, and a
     #: TrainTab built on its own in a test must not need one to exist.
-    run_reported = pyqtSignal(object, object)
+    run_reported = Signal(object, object)
     #: The path a finished run saved its model bundle to. Cross-validation
     #: alone saves none, so it never fires this.
-    model_saved = pyqtSignal(object)
+    model_saved = Signal(object)
 
     _DEFAULT_SEED = 42
 
@@ -1936,9 +1936,9 @@ class ApplyTab(QWidget):
     """Classify recorded video(s) with a trained model and write the ethogram."""
 
     #: The output folder, when "Open in Session Review" is clicked.
-    open_in_session_review = pyqtSignal(str)
+    open_in_session_review = Signal(str)
     #: How many videos a finished run scored (only emitted when at least one).
-    scored = pyqtSignal(int)
+    scored = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -2245,8 +2245,8 @@ class ApplyTab(QWidget):
         self._footer.set_message(f"Ready: {n} video{'' if n == 1 else 's'}, {poses}.")
 
     def _on_show_files(self) -> None:
-        from PyQt6.QtCore import QUrl
-        from PyQt6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
 
         if self._scored_dir is not None:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._scored_dir)))

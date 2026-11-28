@@ -1,6 +1,6 @@
 """QObject workers that run the Qt-free behavior cores off the UI thread.
 
-Move an instance onto a :class:`~PyQt6.QtCore.QThread` and call :meth:`run`
+Move an instance onto a :class:`~PySide6.QtCore.QThread` and call :meth:`run`
 via the thread's ``started`` signal, following the shape of
 :mod:`glider.gui.panels.video_tracking_worker`. Each worker reports success
 through ``finished`` and any error through ``failed`` — a worker must never
@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from glider.analysis.behavior import train_model
 from glider.analysis.behavior.classify import classify
@@ -22,9 +22,9 @@ logger = logging.getLogger(__name__)
 
 
 class _BaseWorker(QObject):
-    progress = pyqtSignal(int, int)  # done, total
-    finished = pyqtSignal(object)  # result payload
-    failed = pyqtSignal(str)  # error message
+    progress = Signal(int, int)  # done, total
+    finished = Signal(object)  # result payload
+    failed = Signal(str)  # error message
 
 
 class ConvertWorker(_BaseWorker):
@@ -87,7 +87,7 @@ class TrainWorker(_BaseWorker):
     #: Emitted with the report folder once it is on disk, before ``finished``.
     #: A separate signal rather than a richer ``finished`` payload: that one is
     #: the summary dict and several callers already read it positionally.
-    report_ready = pyqtSignal(object)  # Path | None
+    report_ready = Signal(object)  # Path | None
 
     # sessions: list[(pose_csv, annotations_csv)] pairs (train_model's SessionPair).
     def __init__(self, sessions, output, options):
@@ -123,7 +123,7 @@ class CrossValidateWorker(_BaseWorker):
     #: See :attr:`TrainWorker.report_ready`. Emitted with None on the
     #: measure-only path, which produces no model and so has nowhere to put a
     #: report — the Review tab needs to hear that as much as it needs a path.
-    report_ready = pyqtSignal(object)  # Path | None
+    report_ready = Signal(object)  # Path | None
 
     def __init__(self, sessions, options, output=None):
         super().__init__()

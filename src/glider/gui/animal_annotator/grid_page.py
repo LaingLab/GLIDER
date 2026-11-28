@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QAction, QActionGroup, QColor, QPainter
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QAction, QActionGroup, QColor, QPainter
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -91,20 +91,20 @@ def _stat(caption: str, colour: str | None = None) -> tuple[QWidget, QLabel]:
 class GridPage(QWidget):
     """Header, stats, filter chips, the gallery and a selection bar."""
 
-    frame_activated = pyqtSignal(int)
-    add_images_requested = pyqtSignal()
-    export_requested = pyqtSignal()
-    train_requested = pyqtSignal()
-    skeleton_requested = pyqtSignal()
-    cancel_requested = pyqtSignal()
+    frame_activated = Signal(int)
+    add_images_requested = Signal()
+    export_requested = Signal()
+    train_requested = Signal()
+    skeleton_requested = Signal()
+    cancel_requested = Signal()
     #: rows, split
-    move_requested = pyqtSignal(list, str)
+    move_requested = Signal(list, str)
     #: rows, skipped
-    skip_requested = pyqtSignal(list, bool)
+    skip_requested = Signal(list, bool)
     #: video key
-    remove_video_requested = pyqtSignal(str)
+    remove_video_requested = Signal(str)
     #: rows to delete, images and labels
-    delete_requested = pyqtSignal(list)
+    delete_requested = Signal(list)
 
     def __init__(self, parent=None):
         super().__init__(parent)

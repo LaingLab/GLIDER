@@ -9,7 +9,7 @@ when there are none, and shows a per-button running affordance.
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QPushButton
 
 from glider.core.experiment_session import ExperimentSession
 from glider.gui.runner.device_controls import RunnerDeviceControls

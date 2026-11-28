@@ -12,8 +12,8 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from PyQt6.QtCore import QObject, QSettings, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QObject, QSettings, QTimer, Signal
+from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
     QStackedWidget,
@@ -352,7 +352,7 @@ class Tour(QObject):
     #: own: a follow-on step (the first-run Lab Setup form) has no other way to
     #: learn that the scrim has lifted, and showing itself any earlier would
     #: cover the very widget the spotlight is pointing at.
-    finished = pyqtSignal()
+    finished = Signal()
 
     def __init__(
         self,

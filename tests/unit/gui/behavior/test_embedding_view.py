@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 from glider.gui.behavior.embedding_view import EmbeddingView  # noqa: E402
 
@@ -128,7 +128,7 @@ def test_the_same_class_keeps_its_colour_across_renders(qtbot):
     ],
 )
 def test_it_paints_without_raising(qtbot, prepare):
-    from PyQt6.QtGui import QPixmap
+    from PySide6.QtGui import QPixmap
 
     view = EmbeddingView()
     qtbot.addWidget(view)
@@ -165,8 +165,8 @@ def _single_class():
 
 
 def test_dragging_rotates_the_view(qtbot):
-    from PyQt6.QtCore import QPoint, QPointF, Qt
-    from PyQt6.QtGui import QMouseEvent
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
 
     view = EmbeddingView()
     qtbot.addWidget(view)

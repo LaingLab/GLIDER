@@ -10,8 +10,8 @@ import logging
 import sys
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
@@ -44,8 +44,8 @@ logger = logging.getLogger(__name__)
 class HardwarePanel(QWidget):
     """Panel for hardware tree and board/device management."""
 
-    hardware_changed = pyqtSignal()
-    status_message = pyqtSignal(str, int)  # message, timeout_ms
+    hardware_changed = Signal()
+    status_message = Signal(str, int)  # message, timeout_ms
 
     def __init__(
         self,

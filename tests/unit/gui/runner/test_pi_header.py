@@ -8,8 +8,8 @@ own geometry rather than the window's width.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint
-from PyQt6.QtWidgets import QStatusBar, QToolButton
+from PySide6.QtCore import QPoint
+from PySide6.QtWidgets import QStatusBar, QToolButton
 
 
 def _pi(qtbot, main_window_factory):

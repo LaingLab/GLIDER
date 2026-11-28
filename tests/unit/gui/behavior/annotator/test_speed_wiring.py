@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 from glider.analysis.behavior.annotations import AnnotationStore  # noqa: E402
 from glider.gui.behavior.annotator.main_window import AnnotatorWindow  # noqa: E402

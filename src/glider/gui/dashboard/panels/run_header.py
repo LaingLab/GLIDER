@@ -6,8 +6,8 @@ RunControlPanel used to hold. Read-only while a run is live.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -42,15 +42,15 @@ def _type(md) -> str:
 
 
 class RunHeader(QWidget):
-    experiment_name_changed = pyqtSignal(str)
-    preset_chosen = pyqtSignal(str)
-    builtin_preset_chosen = pyqtSignal(str)  # its name, which is its protocol
-    new_preset_requested = pyqtSignal()
-    save_as_preset_requested = pyqtSignal()
-    edit_fields_requested = pyqtSignal()
-    open_file_requested = pyqtSignal()
-    show_presets_folder_requested = pyqtSignal()
-    run_values_changed = pyqtSignal()
+    experiment_name_changed = Signal(str)
+    preset_chosen = Signal(str)
+    builtin_preset_chosen = Signal(str)  # its name, which is its protocol
+    new_preset_requested = Signal()
+    save_as_preset_requested = Signal()
+    edit_fields_requested = Signal()
+    open_file_requested = Signal()
+    show_presets_folder_requested = Signal()
+    run_values_changed = Signal()
 
     def __init__(self, core, parent=None, *, touch: bool = False):
         """``touch``: the Pi's header. No title or preset picker; the field tags

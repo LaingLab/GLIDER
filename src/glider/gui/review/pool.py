@@ -12,9 +12,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from PyQt6.QtCore import QPoint, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QPoint, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QPixmap
+from PySide6.QtWidgets import (
     QAbstractItemView,
     QFrame,
     QGridLayout,
@@ -116,9 +116,9 @@ class _Row(QWidget):
 class SessionPool(QFrame):
     """Every loaded session, grouped by treatment; clicking one shows it."""
 
-    session_picked = pyqtSignal(int)
+    session_picked = Signal(int)
     #: Session indices and the group to put them in; "" takes them out of one.
-    group_assigned = pyqtSignal(list, str)
+    group_assigned = Signal(list, str)
 
     def __init__(self, parent=None):
         super().__init__(parent)

@@ -25,8 +25,8 @@ import math
 import threading
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QRect, QSettings, QSize, Qt, QThread, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import (
+from PySide6.QtCore import QObject, QRect, QSettings, QSize, Qt, QThread, Signal, Slot
+from PySide6.QtGui import (
     QActionGroup,
     QColor,
     QIcon,
@@ -35,7 +35,7 @@ from PyQt6.QtGui import (
     QPixmap,
     QShortcut,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
     QDialog,
@@ -384,10 +384,10 @@ class NewProjectDialog(QDialog):
 class ExtractWorker(QObject):
     """Runs :func:`extract_frames` over several videos off the UI thread."""
 
-    progress = pyqtSignal(int, int)  # steps done, total, within the current video
-    video_started = pyqtSignal(int, int, str)  # index, count, file name
-    finished = pyqtSignal(int, list)  # frames added, error messages
-    cancelled = pyqtSignal(int)  # frames added before the cancel
+    progress = Signal(int, int)  # steps done, total, within the current video
+    video_started = Signal(int, int, str)  # index, count, file name
+    finished = Signal(int, list)  # frames added, error messages
+    cancelled = Signal(int)  # frames added before the cancel
 
     def __init__(
         self,
@@ -492,16 +492,16 @@ class SamWorker(QObject):
     """
 
     #: request id, polygon in image pixels (list) or None, error text ("" if none)
-    result = pyqtSignal(int, object, str)
+    result = Signal(int, object, str)
     #: request id, status text
-    status = pyqtSignal(int, str)
+    status = Signal(int, str)
 
     def __init__(self):
         super().__init__()
         self.latest = 0
         self._segmenter = None
 
-    @pyqtSlot(int, str, str, object, object, object, object)
+    @Slot(int, str, str, object, object, object, object)
     def run(self, request: int, model: str, key: str, image, points, labels, box) -> None:
         if request < self.latest:
             return
@@ -544,7 +544,7 @@ class AnimalAnnotatorWindow(QMainWindow):
     """Label frames and build a pose or instance-segmentation dataset."""
 
     #: request id, model file, frame key, BGR image, points, labels, box
-    _sam_request = pyqtSignal(int, str, str, object, object, object, object)
+    _sam_request = Signal(int, str, str, object, object, object, object)
 
     def __init__(self, parent=None, settings: QSettings | None = None):
         super().__init__(parent)

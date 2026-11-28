@@ -29,9 +29,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QImage, QPixmap
-from PyQt6.QtWidgets import QLabel, QSizePolicy
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtWidgets import QLabel, QSizePolicy
 
 from glider.gui.styles import colors, radius
 from glider.vision.video_source import ExactFrameReader
@@ -49,7 +49,7 @@ class ClipPlayer(QLabel):
     #: is actually looking at, not the decoder's read-ahead position -- cv2
     #: advances POS_FRAMES past the frame it just handed back, so those two
     #: differ by one and the wrong choice puts the playhead permanently off.
-    frame_changed = pyqtSignal(int)
+    frame_changed = Signal(int)
 
     def __init__(
         self,

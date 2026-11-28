@@ -7,7 +7,7 @@ into a panel as a normal QWidget. Each canvas owns its own Figure;
 ``redraw`` after calling a plot helper to push the new content.
 
 Matplotlib's Qt backend chooses Qt5 vs Qt6 automatically via qtpy,
-which honors the same PyQt6 we already depend on. No explicit
+which honors the same PySide6 we already depend on. No explicit
 backend selection is needed in this module.
 """
 
@@ -15,14 +15,14 @@ from __future__ import annotations
 
 # These imports must come from backend_qtagg specifically — that
 # backend talks to qtpy, which respects whichever Qt binding is already
-# imported (PyQt6 in our case). Importing matplotlib.pyplot first
+# imported (PySide6 in our case). Importing matplotlib.pyplot first
 # would risk picking up an unrelated default backend.
 from matplotlib.backends.backend_qtagg import (  # noqa: E402
     FigureCanvasQTAgg,
     NavigationToolbar2QT,
 )
 from matplotlib.figure import Figure  # noqa: E402
-from PyQt6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 
 class MplCanvas(QWidget):

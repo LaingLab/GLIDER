@@ -13,8 +13,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -38,7 +38,7 @@ class TagField:
 
 
 class _Editor(QLineEdit):
-    cancelled = pyqtSignal()
+    cancelled = Signal()
 
     def keyPressEvent(self, event):  # noqa: N802 (Qt override)
         if event.key() == Qt.Key.Key_Escape:
@@ -69,7 +69,7 @@ class _ElidedChip(QPushButton):
 
 
 class FieldTags(QWidget):
-    value_edited = pyqtSignal(str, str)
+    value_edited = Signal(str, str)
 
     def __init__(self, parent=None, *, columns: int = 0):
         super().__init__(parent)

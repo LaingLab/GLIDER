@@ -8,7 +8,7 @@ the desktop frame; nothing is built twice.
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QPushButton
 
 from glider.gui.main_window import PAGE_BUILDER
 from glider.gui.runner.pi_dashboard import PiDashboard
@@ -157,8 +157,8 @@ def test_startup_with_a_file_draws_its_graph_on_the_pi(qtbot, tmp_path):
     import shutil
     from pathlib import Path
 
-    from PyQt6.QtCore import QSettings
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QApplication
 
     from glider.core.glider_core import GliderCore
     from glider.gui.main_window import PAGE_OPERATOR, MainWindow

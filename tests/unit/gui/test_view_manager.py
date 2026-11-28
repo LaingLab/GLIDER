@@ -1,6 +1,6 @@
 """Mode auto-detection: Pi hardware wins; screen-size heuristics otherwise."""
 
-from PyQt6.QtCore import QSize
+from PySide6.QtCore import QSize
 
 from glider.gui.view_manager import ViewManager, ViewMode
 

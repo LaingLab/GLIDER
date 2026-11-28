@@ -1,5 +1,5 @@
 import pytest
-from PyQt6.QtWidgets import QVBoxLayout
+from PySide6.QtWidgets import QVBoxLayout
 
 from glider.core.experiment_session import ExperimentSession, FlowConfig, NodeConfig, RunField
 from glider.gui.runner.run_page import PiRunPage

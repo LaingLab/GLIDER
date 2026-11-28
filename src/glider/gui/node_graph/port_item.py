@@ -4,9 +4,9 @@ Port Item - Visual representation of node input/output ports.
 
 from enum import Enum, auto
 
-from PyQt6.QtCore import QObject, QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QPainter, QPen
-from PyQt6.QtWidgets import QGraphicsEllipseItem, QGraphicsItem
+from PySide6.QtCore import QObject, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QBrush, QColor, QPainter, QPen
+from PySide6.QtWidgets import QGraphicsEllipseItem, QGraphicsItem
 
 from glider.gui.styles import colors
 
@@ -14,8 +14,8 @@ from glider.gui.styles import colors
 class PortSignals(QObject):
     """Signals for PortItem (QGraphicsItem can't have signals directly)."""
 
-    connection_started = pyqtSignal(object)  # port item
-    connection_finished = pyqtSignal(object)  # port item
+    connection_started = Signal(object)  # port item
+    connection_finished = Signal(object)  # port item
 
 
 class PortType(Enum):
@@ -153,7 +153,7 @@ class PortItem(QGraphicsEllipseItem):
         else:
             painter.setBrush(QBrush(color.darker(150)))
 
-        from PyQt6.QtGui import QPolygonF
+        from PySide6.QtGui import QPolygonF
 
         painter.drawPolygon(QPolygonF(points))
 

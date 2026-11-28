@@ -508,12 +508,12 @@ def test_propose_clips_respects_min_frame_gap(tmp_path):
 
 def test_multi_video_window_loads_per_video_stores(tmp_path):
     """Smoke test: AnnotatorWindow takes a `videos_meta` dict and loads one
-    AnnotationStore per video. Skips if PyQt6 isn't installed.
+    AnnotationStore per video. Skips if PySide6 isn't installed.
     """
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError:
-        pytest.skip("PyQt6 required")
+        pytest.skip("PySide6 required")
     from glider.analysis.behavior.annotations import AnnotationStore, BehaviorZone
     from glider.gui.behavior.annotator.main_window import AnnotatorWindow
     from glider.gui.behavior.annotator.sampler import ProposedClip
@@ -541,9 +541,9 @@ def test_multi_video_window_loads_per_video_stores(tmp_path):
 def test_apply_label_routes_to_correct_video_store(tmp_path):
     """A label applied to a clip from video A lands in video A's store only."""
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError:
-        pytest.skip("PyQt6 required")
+        pytest.skip("PySide6 required")
     from glider.analysis.behavior.annotations import AnnotationStore
     from glider.analysis.behavior.vocabulary import Behavior, Vocabulary
     from glider.gui.behavior.annotator.main_window import AnnotatorWindow
@@ -577,9 +577,9 @@ def test_save_writes_to_correct_per_video_csv(tmp_path):
     """Saving routes through `_save_annotations_for_video` and writes only the
     affected video's annotations CSV."""
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError:
-        pytest.skip("PyQt6 required")
+        pytest.skip("PySide6 required")
     from glider.analysis.behavior.annotations import AnnotationStore
     from glider.analysis.behavior.vocabulary import Behavior, Vocabulary
     from glider.gui.behavior.annotator.main_window import AnnotatorWindow
@@ -791,9 +791,9 @@ def test_zones_to_clips_sorted_by_start():
 def test_apply_label_saves_trimmed_bounds(tmp_path):
     """A label saves the trim bar's current [in,out), not the proposed clip."""
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError:
-        pytest.skip("PyQt6 required")
+        pytest.skip("PySide6 required")
     from glider.analysis.behavior.annotations import AnnotationStore
     from glider.analysis.behavior.vocabulary import Behavior, Vocabulary
     from glider.gui.behavior.annotator.main_window import AnnotatorWindow
@@ -822,9 +822,9 @@ def test_relabel_replaces_prior_trimmed_zone(tmp_path):
     """Re-labeling the same clip removes its prior zone (via the clip→zone
     map) and saves the new trim — no same-behavior OverlapError, no dup."""
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError:
-        pytest.skip("PyQt6 required")
+        pytest.skip("PySide6 required")
     from glider.analysis.behavior.annotations import AnnotationStore
     from glider.analysis.behavior.vocabulary import Behavior, Vocabulary
     from glider.gui.behavior.annotator.main_window import AnnotatorWindow
@@ -856,9 +856,9 @@ def test_startup_seeds_clip_zone_map_from_existing_overlap(tmp_path):
     """A pre-labeled (trimmed) zone is re-associated with its proposed clip
     on load, so the clip counts as labeled and is skipped."""
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError:
-        pytest.skip("PyQt6 required")
+        pytest.skip("PySide6 required")
     from glider.analysis.behavior.annotations import AnnotationStore, BehaviorZone
     from glider.gui.behavior.annotator.main_window import AnnotatorWindow
     from glider.gui.behavior.annotator.sampler import ProposedClip
@@ -885,9 +885,9 @@ def test_render_more_appends_new_and_filters_labelled_regions(tmp_path):
     """Render-more appends sampled clips, dropping any centered inside an
     existing zone, and jumps to the first new clip."""
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError:
-        pytest.skip("PyQt6 required")
+        pytest.skip("PySide6 required")
     from glider.analysis.behavior.annotations import AnnotationStore, BehaviorZone
     from glider.gui.behavior.annotator.main_window import AnnotatorWindow
     from glider.gui.behavior.annotator.sampler import ProposedClip, zones_to_clips
@@ -925,9 +925,9 @@ def test_render_more_only_filters_the_clips_own_animals_labels(tmp_path):
     only the individual can distinguish them.
     """
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError:
-        pytest.skip("PyQt6 required")
+        pytest.skip("PySide6 required")
     from glider.analysis.behavior.annotations import AnnotationStore, BehaviorZone
     from glider.gui.behavior.annotator.main_window import AnnotatorWindow
     from glider.gui.behavior.annotator.sampler import ProposedClip, zones_to_clips
@@ -961,9 +961,9 @@ def test_render_more_only_filters_the_clips_own_animals_labels(tmp_path):
 def test_render_more_disabled_without_sampler(tmp_path):
     """No sampler injected → no render button (review-only)."""
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError:
-        pytest.skip("PyQt6 required")
+        pytest.skip("PySide6 required")
     from glider.analysis.behavior.annotations import AnnotationStore, BehaviorZone
     from glider.gui.behavior.annotator.main_window import AnnotatorWindow
     from glider.gui.behavior.annotator.sampler import zones_to_clips
@@ -983,9 +983,9 @@ def test_merge_behavior_relabels_across_stores_and_persists(tmp_path):
     """GUI merge renames zones in every video's store, unions overlaps,
     removes the source behavior, and writes the CSVs."""
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError:
-        pytest.skip("PyQt6 required")
+        pytest.skip("PySide6 required")
     from glider.analysis.behavior.annotations import AnnotationStore, BehaviorZone
     from glider.analysis.behavior.vocabulary import Behavior, Vocabulary
     from glider.gui.behavior.annotator.main_window import AnnotatorWindow
@@ -1024,9 +1024,9 @@ def test_merge_behavior_relabels_across_stores_and_persists(tmp_path):
 def test_big_label_shows_current_clip_label(tmp_path):
     """The current clip's label is mirrored in the big top-right display."""
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError:
-        pytest.skip("PyQt6 required")
+        pytest.skip("PySide6 required")
     from glider.analysis.behavior.annotations import AnnotationStore
     from glider.analysis.behavior.vocabulary import Behavior, Vocabulary
     from glider.gui.behavior.annotator.main_window import AnnotatorWindow
@@ -1053,9 +1053,9 @@ def test_big_label_shows_current_clip_label(tmp_path):
 def test_clip_player_set_loop_bounds_updates_range():
     """The player can change its loop [in,out) live without a capture."""
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError:
-        pytest.skip("PyQt6 required")
+        pytest.skip("PySide6 required")
     from glider.gui.behavior.annotator.clip_player import ClipPlayer
 
     app = QApplication.instance() or QApplication([])  # noqa: F841 (keep ref)

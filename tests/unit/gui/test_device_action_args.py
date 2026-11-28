@@ -9,7 +9,7 @@ real fields and a live button.
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QPushButton, QSpinBox
+from PySide6.QtWidgets import QPushButton, QSpinBox
 
 from glider.gui.panels.device_control_panel import DeviceControlPanel
 from glider.hal.base_board import ConnectionState

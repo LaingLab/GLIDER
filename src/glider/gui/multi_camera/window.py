@@ -22,8 +22,8 @@ import logging
 from typing import TYPE_CHECKING
 
 import numpy as np
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -84,7 +84,7 @@ class MultiCameraWindow(QMainWindow):
     #: Frames arrive on each camera's capture thread. Qt widgets may only be
     #: touched from the GUI thread, so they cross on a signal rather than being
     #: painted where they land - the same hop CameraPanel makes.
-    _frame_received = pyqtSignal(str, object)
+    _frame_received = Signal(str, object)
 
     def __init__(
         self,

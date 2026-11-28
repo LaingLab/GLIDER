@@ -5,7 +5,7 @@ All colors across the GUI reference these constants.
 String constants for QSS/f-strings, QColor objects for QPainter.
 """
 
-from PyQt6.QtGui import QColor
+from PySide6.QtGui import QColor
 
 
 def with_alpha(hex_color: str, alpha: float) -> str:

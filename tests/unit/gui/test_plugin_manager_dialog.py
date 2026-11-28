@@ -6,7 +6,7 @@ import asyncio
 import importlib.metadata
 import types
 
-from PyQt6.QtWidgets import QMainWindow
+from PySide6.QtWidgets import QMainWindow
 
 from glider.gui.dialogs import plugin_manager_dialog as dialog_module
 from glider.gui.dialogs.plugin_manager_dialog import PluginManagerDialog
@@ -611,8 +611,8 @@ def test_glider_core_exposes_the_plugin_manager():
 
 
 def test_closing_the_window_deletes_it_rather_than_parking_it_on_the_parent(qtbot):
-    from PyQt6.QtCore import QEvent
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication
 
     parent = QMainWindow()
     qtbot.addWidget(parent)
@@ -634,9 +634,10 @@ def test_closing_the_window_deletes_it_rather_than_parking_it_on_the_parent(qtbo
 async def test_the_menu_survives_a_close_and_opens_a_fresh_window(qtbot, monkeypatch):
     """After DeleteOnClose the C++ object dies while `_plugins_dialog` would
     still hold the Python wrapper; the `finished` handler must have cleared it,
-    or the reopen path calls `raise_()` on a dead wrapper (sip RuntimeError)."""
-    from PyQt6.QtCore import QEvent
-    from PyQt6.QtWidgets import QApplication
+    or the reopen path calls `raise_()` on a dead wrapper (RuntimeError: the C++ object is already deleted).
+    """
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication
 
     opened: list[object] = []
 

@@ -4,7 +4,7 @@ GLIDER Test Configuration and Fixtures.
 Provides shared fixtures for unit and integration tests.
 """
 
-# Preload torch before anything imports PyQt6. On Windows, if PyQt6 is loaded
+# Preload torch before anything imports Qt. On Windows, if Qt is loaded
 # into the process first, torch's native DLLs (c10.dll) fail to load with
 # WinError 1114. This must run at the top of the root conftest so it happens
 # before pytest-qt or any test pulls in Qt. Guarded so machines without torch
@@ -402,7 +402,7 @@ def sample_zone_config():
 
 
 # =============================================================================
-# PyQt Fixtures (for GUI tests)
+# Qt Fixtures (for GUI tests)
 # =============================================================================
 
 

@@ -9,8 +9,8 @@ panel swallows the mouse moves that desktop drag-and-drop needs.
 
 from __future__ import annotations
 
-from PyQt6 import sip
-from PyQt6.QtWidgets import (
+import shiboken6
+from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractScrollArea,
     QComboBox,
@@ -51,7 +51,7 @@ class FingerScroll:
         Item views also scroll per pixel, so a flick glides rather than jumping
         a row at a time.
         """
-        self._grabbed = [(a, m) for a, m in self._grabbed if not sip.isdeleted(a)]
+        self._grabbed = [(a, m) for a, m in self._grabbed if shiboken6.isValid(a)]
         done = {id(area) for area, _ in self._grabbed}
         for root in roots:
             areas = root.findChildren(QAbstractScrollArea)
@@ -71,7 +71,7 @@ class FingerScroll:
     def release(self) -> None:
         """Ungrab everything and put the item views' scroll modes back."""
         for area, mode in self._grabbed:
-            if sip.isdeleted(area):
+            if not shiboken6.isValid(area):
                 continue
             QScroller.ungrabGesture(area.viewport())
             if mode is not None:

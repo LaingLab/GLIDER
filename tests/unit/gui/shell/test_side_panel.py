@@ -14,9 +14,9 @@ width they dragged comes back -- not about pixels of padding.
 from __future__ import annotations
 
 import pytest
-from PyQt6 import sip
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QLabel, QWidget
+import shiboken6
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QLabel, QWidget
 
 from glider.gui.shell.side_panel import DEFAULT_WIDTH, RAIL_WIDTH, SidePanel
 
@@ -154,7 +154,7 @@ def test_a_tab_widget_survives_being_collapsed(panel, qtbot):
     panel.set_expanded(False)
     panel.set_expanded(True)
 
-    assert not sip.isdeleted(hosted)
+    assert shiboken6.isValid(hosted)
     assert panel.widget_for("hardware") is hosted
     assert hosted.parent() is not None
     qtbot.waitUntil(hosted.isVisible)

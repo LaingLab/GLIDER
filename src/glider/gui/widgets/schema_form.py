@@ -7,8 +7,8 @@ enum, device_ref.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
@@ -134,7 +134,7 @@ def build_ble_address_widget(run_async=None, parent=None):
     is still returned and still editable; only the button is omitted. That
     degradation is deliberate: an address can always be typed.
     """
-    from PyQt6.QtWidgets import QHBoxLayout, QMessageBox, QPushButton
+    from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QPushButton
 
     combo = QComboBox()
     combo.setEditable(True)
