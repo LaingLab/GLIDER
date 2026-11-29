@@ -17,22 +17,22 @@ import os
 import sys
 
 # The launch splash runs as a child process of the app (see glider.gui.splash).
-# Dispatched before everything below: it needs nothing but PyQt6, and the
+# Dispatched before everything below: it needs nothing but PySide6, and the
 # torch preload alone would cost it seconds on Windows.
 if sys.argv[1:2] == ["_splash"]:
     from glider.gui.splash import run_child
 
     sys.exit(run_child())
 
-# --- Windows torch / PyQt6 DLL load-order workaround ------------------------
-# On Windows, importing PyQt6 before torch poisons torch's native library load:
+# --- Windows torch / Qt DLL load-order workaround -----------------------------
+# On Windows, importing Qt before torch poisons torch's native library load:
 # the first ``import torch`` afterwards fails with
 # "[WinError 1114] A dynamic link library (DLL) initialization routine failed.
 #  Error loading ...\\torch\\lib\\c10.dll". GLIDER only imports torch lazily
 # (via ultralytics, deep in the vision pipeline), which always runs *after* the
 # GUI has loaded Qt — so on Windows the YOLO/keypoint model silently fails to
 # load and tracking falls back to background subtraction ("contour tracking").
-# Importing torch here, before any PyQt6 import below, loads its DLLs while the
+# Importing torch here, before any Qt import below, loads its DLLs while the
 # order is still clean. Best-effort: torch is an optional dependency (absent on
 # minimal / Raspberry Pi installs), so any failure is swallowed and the vision
 # layer degrades exactly as it does today.
@@ -79,16 +79,16 @@ if TYPE_CHECKING:
 # first thing a new install sees and gives nothing to act on; neither cause
 # below is guessable from the message Windows produces.
 try:
-    from PyQt6.QtCore import Qt
-    from PyQt6.QtGui import QFont
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QFont
+    from PySide6.QtWidgets import QApplication
 except ImportError as e:  # pragma: no cover - depends on the machine's DLLs
     raise ImportError(
         f"{e}\n\n"
         f"GLIDER could not load Qt. Two causes account for this in practice:\n\n"
         f"  1. An untested Python. CI and the release builds use 3.12 only; "
         f"3.11 and 3.13 are allowed by pyproject.toml but exercised nowhere, "
-        f"and 3.13 has been seen to resolve to PyQt6 wheels that do not load. This "
+        f"and 3.13 has been seen to resolve to Qt wheels that do not load. This "
         f"project pins 3.12 in .python-version -- delete .venv and re-run "
         f"'uv venv' so that pin is honoured.\n\n"
         f"  2. The Windows torch preload above. torch ships its own copies of "
@@ -130,7 +130,7 @@ _APP_USER_MODEL_ID = "com.lainglab.glider"
 def _install_windows_app_id() -> None:
     """Tell Windows this process is 'GLIDER', not 'python.exe'.
 
-    Without this call, the taskbar groups all PyQt windows under whatever exe
+    Without this call, the taskbar groups all Qt windows under whatever exe
     launched Python (the interpreter during dev, or the frozen launcher after
     packaging), and pinning the running app gives you a shortcut to the
     interpreter instead of to GLIDER. Must run *before* any window is shown.
@@ -487,7 +487,7 @@ def main() -> int:
                         logger.warning("First-run setup failed", exc_info=True)
 
                     try:
-                        from PyQt6.QtCore import QTimer
+                        from PySide6.QtCore import QTimer
 
                         # The one-time CUDA offer (#221); it waits out any
                         # dialog the welcome left up.
@@ -496,7 +496,7 @@ def main() -> int:
                         logger.debug("Could not schedule the GPU offer", exc_info=True)
 
                     try:
-                        from PyQt6.QtCore import QTimer
+                        from PySide6.QtCore import QTimer
 
                         # Delay so the update check doesn't race first-paint or
                         # compete with hardware enumeration on slow machines.

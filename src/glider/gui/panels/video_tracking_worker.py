@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from glider.vision.cv_processor import CVProcessor
 from glider.vision.video_tracking_runner import VideoTrackingConfig, VideoTrackingRunner
@@ -19,11 +19,11 @@ logger = logging.getLogger(__name__)
 
 
 class VideoTrackingWorker(QObject):
-    progress = pyqtSignal(int, int)  # done, total
-    preview = pyqtSignal(object, int)  # annotated_frame (np.ndarray BGR), frame_index
-    finished = pyqtSignal(str)  # output_dir
-    cancelled = pyqtSignal(str)  # output_dir holding the partial results
-    failed = pyqtSignal(str)  # message
+    progress = Signal(int, int)  # done, total
+    preview = Signal(object, int)  # annotated_frame (np.ndarray BGR), frame_index
+    finished = Signal(str)  # output_dir
+    cancelled = Signal(str)  # output_dir holding the partial results
+    failed = Signal(str)  # message
 
     def __init__(
         self, config: VideoTrackingConfig, cv_processor: CVProcessor | None = None

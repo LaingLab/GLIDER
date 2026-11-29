@@ -71,7 +71,7 @@ def _accept_arena_dialog(monkeypatch, *, returning):
     fixture videos are empty files that no reader can open.
     """
     import numpy as np
-    from PyQt6.QtWidgets import QDialog
+    from PySide6.QtWidgets import QDialog
 
     class _Reader:
         frame_count = 100
@@ -376,7 +376,7 @@ class TestCopyingAnArena:
         all, so it replaced per-video human judgement -- the thing this branch
         makes mandatory -- with unconfirmed copies of the first video's.
         """
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         from glider.gui.pose_batch import arena_actions
 
@@ -398,7 +398,7 @@ class TestCopyingAnArena:
 
     def test_declining_still_fills_the_videos_with_no_arena(self, window, tmp_path, monkeypatch):
         """Filling the blanks is what Copy is for, and cannot destroy anything."""
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         from glider.gui.pose_batch import arena_actions
 
@@ -416,7 +416,7 @@ class TestCopyingAnArena:
         assert not window._calibrations.is_arena_confirmed(blank)
 
     def test_confirming_replaces_them_unconfirmed(self, window, tmp_path, monkeypatch):
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         from glider.gui.pose_batch import arena_actions
 
@@ -433,7 +433,7 @@ class TestCopyingAnArena:
         assert not window._calibrations.is_arena_confirmed(drawn)
 
     def test_nothing_to_replace_raises_no_prompt(self, window, tmp_path, monkeypatch):
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         from glider.gui.pose_batch import arena_actions
 

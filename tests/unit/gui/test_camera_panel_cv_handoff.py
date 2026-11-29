@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 from glider.gui.panels.camera_panel import CameraPanel, CVWorker, FrameData  # noqa: E402
 from glider.vision.camera_manager import CameraManager  # noqa: E402

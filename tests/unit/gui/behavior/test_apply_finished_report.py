@@ -15,7 +15,7 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 from glider.analysis.behavior.classify import EthogramResult  # noqa: E402
 from glider.gui.behavior.window import ApplyTab  # noqa: E402

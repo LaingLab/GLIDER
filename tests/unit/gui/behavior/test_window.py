@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 
 def test_window_tabs_are_in_pipeline_order(qtbot, tmp_path):
@@ -1466,7 +1466,7 @@ def test_holdout_sessions_are_added_in_bulk_too(qtbot, tmp_path, monkeypatch):
 
 
 def test_both_lists_allow_multi_selection(qtbot, monkeypatch):
-    from PyQt6.QtWidgets import QAbstractItemView
+    from PySide6.QtWidgets import QAbstractItemView
 
     tab, _ = _train_tab(qtbot, monkeypatch, [])
     mode = QAbstractItemView.SelectionMode.ExtendedSelection

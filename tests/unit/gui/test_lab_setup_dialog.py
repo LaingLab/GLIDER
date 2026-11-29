@@ -20,8 +20,8 @@ very form meant to prevent that.
 """
 
 import pytest
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QDialog
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QDialog
 
 from glider.core.vocabulary import LISTS, Vocabulary, load, save
 from glider.gui.dialogs.lab_setup_dialog import LabSetupDialog

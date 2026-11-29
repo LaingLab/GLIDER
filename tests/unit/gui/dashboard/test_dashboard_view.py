@@ -1,5 +1,5 @@
 import pytest
-from PyQt6.QtWidgets import QLabel
+from PySide6.QtWidgets import QLabel
 
 from glider.gui.dashboard.dashboard_view import DashboardView
 

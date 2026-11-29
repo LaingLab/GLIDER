@@ -1,5 +1,5 @@
 """
-Main Window - The primary PyQt6 window for GLIDER.
+Main Window - The primary PySide6 window for GLIDER.
 
 Thin coordinator that manages the high-level layout, view switching,
 and signal wiring between extracted panel components.
@@ -15,9 +15,9 @@ from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QEvent, QSettings, Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QAction, QKeySequence
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QEvent, QSettings, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QDockWidget,
@@ -407,24 +407,27 @@ class MainWindow(QMainWindow):
     """
 
     # Signals
-    session_changed = pyqtSignal()
+    session_changed = Signal()
     #: The open experiment's type changed (any writer: Experiment tab, a Run-tab
     #: preset, Session Review). Tool windows follow it; see experiment_types.
-    experiment_type_changed = pyqtSignal(str)
-    state_changed = pyqtSignal(str)  # Session state name
-    error_occurred = pyqtSignal(str, str)  # source, message
+    experiment_type_changed = Signal(str)
+    state_changed = Signal(str)  # Session state name
+    error_occurred = Signal(str, str)  # source, message
 
     # Internal cross-thread marshalling signals
-    _core_state_changed = pyqtSignal(object)
-    _core_error_occurred = pyqtSignal(str, object)
-    _hardware_connection_changed = pyqtSignal(str, object)
+    _core_state_changed = Signal(object)
+    _core_error_occurred = Signal(str, object)
+    _hardware_connection_changed = Signal(str, object)
     # Marshals a device link change onto the Qt thread. Devices fire from a
     # bleak callback and from a background reconnect task, neither of which is
     # on this thread's call stack.
-    _device_link_changed = pyqtSignal(str, object)
-    _session_dirtied = pyqtSignal()
+    _device_link_changed = Signal(str, object)
+    # The node the running flow is executing; fires on the flow loop thread
+    # when that setting is on.
+    _node_active_changed = Signal(str, bool)
+    _session_dirtied = Signal()
     # Core session replaced; queued so it is safe from the flow loop thread.
-    _session_replaced = pyqtSignal(object)
+    _session_replaced = Signal(object)
 
     def __init__(
         self,
@@ -1393,7 +1396,7 @@ class MainWindow(QMainWindow):
         return button
 
     def _on_landing_guide(self) -> None:
-        from PyQt6.QtGui import QDesktopServices
+        from PySide6.QtGui import QDesktopServices
 
         from glider.first_run import USER_GUIDE_URL
 
@@ -1896,7 +1899,7 @@ class MainWindow(QMainWindow):
         The graph starts in touch mode and locked; the lock also covers the
         properties form and the hardware map (see ``_apply_pi_lock``).
         """
-        from PyQt6.QtWidgets import QPushButton
+        from PySide6.QtWidgets import QPushButton
 
         self._build_builder_panels()
         graph = self._graph_view
@@ -2326,7 +2329,7 @@ class MainWindow(QMainWindow):
 
         behavior_action = QAction("&Behavior Analysis…", self)
         behavior_action.triggered.connect(self._open_behavior_analysis)
-        # Lazy import: keep GLIDER startup free of the behavior/PyQt-heavy
+        # Lazy import: keep GLIDER startup free of the behavior/Qt-heavy
         # window and the optional [behavior] dependency probe until the menu
         # is actually built.
         from glider.gui.behavior.availability import (
@@ -2433,7 +2436,7 @@ class MainWindow(QMainWindow):
 
         Constructed lazily on first use and kept on ``self`` so it isn't
         garbage-collected; the import is deferred so GLIDER startup never
-        pulls in the behavior/PyQt-heavy window unless the user asks for it.
+        pulls in the behavior/Qt-heavy window unless the user asks for it.
         """
         from glider.gui.behavior.window import BehaviorAnalysisWindow
 
@@ -2716,9 +2719,12 @@ class MainWindow(QMainWindow):
 
         self._core.on_state_change(lambda state: self._core_state_changed.emit(state))
         self._core.on_error(lambda source, error: self._core_error_occurred.emit(source, error))
-        # Same thread (qasync), so no signal hop needed.
+        # Through a signal like the callbacks above: with the flow on its own
+        # loop thread this fires there, and the graph must be touched here.
+        # From the GUI thread (the default) the signal delivers directly.
+        self._node_active_changed.connect(self._on_node_active_changed)
         self._core.flow_engine.on_node_active(
-            lambda node_id, active: self._graph_view.set_node_active(node_id, active)
+            lambda node_id, active: self._node_active_changed.emit(node_id, active)
         )
         self._core.hardware_manager.on_connection_change(
             lambda board_id, state: self._hardware_connection_changed.emit(board_id, state)
@@ -2791,7 +2797,7 @@ class MainWindow(QMainWindow):
         session.on_change(self._session_dirtied.emit)
         self._refresh_strip_experiment()
 
-    @pyqtSlot(object)
+    @Slot(object)
     def _on_core_state_change(self, state) -> None:
         """Handle core state changes.
 
@@ -2878,7 +2884,7 @@ class MainWindow(QMainWindow):
                 level="critical",
             )
 
-    @pyqtSlot(str, object)
+    @Slot(str, object)
     def _on_core_error(self, source: str, error: Exception) -> None:
         """Handle core errors.
 
@@ -2898,7 +2904,7 @@ class MainWindow(QMainWindow):
             level="warning",
         )
 
-    @pyqtSlot(str, object)
+    @Slot(str, object)
     def _on_hardware_connection_change(self, board_id: str, state: BoardConnectionState) -> None:
         """Handle hardware connection state changes.
 
@@ -2933,7 +2939,10 @@ class MainWindow(QMainWindow):
         self._run_async(self._core.pause())
         self._show_hardware_disconnection_dialog(board_id, state)
 
-    @pyqtSlot(str, object)
+    @Slot(str, object)
+    def _on_node_active_changed(self, node_id: str, active: bool) -> None:
+        self._graph_view.set_node_active(node_id, active)
+
     def _on_device_link_change(self, device_id: str, state) -> None:
         """A peripheral's own link moved.
 
@@ -3075,7 +3084,7 @@ class MainWindow(QMainWindow):
         self, board_id: str, state: BoardConnectionState
     ) -> None:
         """Show a dialog when hardware disconnects during an experiment."""
-        from PyQt6.QtWidgets import QDialog, QHBoxLayout
+        from PySide6.QtWidgets import QDialog, QHBoxLayout
 
         dialog = QDialog(self)
         dialog.setWindowTitle("Hardware Disconnected")
@@ -3101,7 +3110,7 @@ class MainWindow(QMainWindow):
         status_label.setProperty("textRole", "muted")
         layout.addWidget(status_label)
 
-        from PyQt6.QtWidgets import QPushButton
+        from PySide6.QtWidgets import QPushButton
 
         button_layout = QVBoxLayout()
         button_layout.setSpacing(8)
@@ -3721,7 +3730,7 @@ class MainWindow(QMainWindow):
         self.session_changed.emit()
 
     def _on_show_presets_folder(self) -> None:
-        from PyQt6.QtGui import QDesktopServices
+        from PySide6.QtGui import QDesktopServices
 
         folder = presets.presets_dir()
         folder.mkdir(parents=True, exist_ok=True)
@@ -4031,7 +4040,7 @@ class MainWindow(QMainWindow):
             self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._analysis_dock)
 
         if not self._analysis_panel.load_recording(Path(directory)):
-            from PyQt6.QtWidgets import QMessageBox
+            from PySide6.QtWidgets import QMessageBox
 
             QMessageBox.warning(self, "Analysis", f"No GLIDER recording found in:\n{directory}")
             return
@@ -4139,15 +4148,15 @@ class MainWindow(QMainWindow):
 
     # --- Run operations ---
 
-    @pyqtSlot()
+    @Slot()
     def _on_start_clicked(self) -> None:
         self._run_async(self._start_async())
 
-    @pyqtSlot()
+    @Slot()
     def _on_pause_clicked(self) -> None:
         self._run_async(self._core.pause_experiment())
 
-    @pyqtSlot()
+    @Slot()
     def _on_resume_clicked(self) -> None:
         self._run_async(self._core.resume_experiment())
 
@@ -4306,7 +4315,7 @@ class MainWindow(QMainWindow):
         if started_here and self._core.state.name == "RUNNING":
             await self._stop_async()
 
-    @pyqtSlot()
+    @Slot()
     def _on_stop_clicked(self) -> None:
         self._run_async(self._stop_async())
 
@@ -4317,7 +4326,7 @@ class MainWindow(QMainWindow):
             # Non-blocking: avoid freezing the qasync loop during stop.
             self._notify_user("Stop Error", str(e), level="critical")
 
-    @pyqtSlot()
+    @Slot()
     def _on_emergency_stop(self) -> None:
         self._run_async(self._core.emergency_stop())
 
@@ -4439,7 +4448,7 @@ class MainWindow(QMainWindow):
 
         Returns True to proceed with the run, False if the operator cancelled.
         """
-        from PyQt6.QtWidgets import QInputDialog
+        from PySide6.QtWidgets import QInputDialog
 
         value, ok = QInputDialog.getInt(
             self, param.label, f"{param.label}:", param.value, 1, 1_000_000
@@ -4688,7 +4697,7 @@ class MainWindow(QMainWindow):
 
     def _install_cuda_torch(self, driver: tuple[int, int]) -> None:
         """Install the CUDA torch build in the background, then offer a restart."""
-        from PyQt6.QtWidgets import QProgressDialog
+        from PySide6.QtWidgets import QProgressDialog
 
         from glider.vision.gpu_setup import install_cuda_torch
 

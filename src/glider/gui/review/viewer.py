@@ -12,8 +12,8 @@ import logging
 from pathlib import Path
 
 import numpy as np
-from PyQt6.QtCore import QPointF, QRectF, QSize, Qt
-from PyQt6.QtGui import (
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import (
     QAction,
     QBrush,
     QColor,
@@ -25,7 +25,7 @@ from PyQt6.QtGui import (
     QPen,
     QPolygonF,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
     QHBoxLayout,
@@ -471,19 +471,18 @@ class KeypointCanvas(QWidget):
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(colors.qcolor_with_alpha(colour, 0.18))
                 for row, col in zip(*np.nonzero(self._visited), strict=True):
-                    painter.drawPolygon(
-                        *to_widget(exploration.cell_polygon(self._arena, n, int(col), int(row)))
-                    )
+                    cell = exploration.cell_polygon(self._arena, n, int(col), int(row))
+                    painter.drawPolygon(QPolygonF(to_widget(cell)))
                 painter.restore()
             if n >= 2:
                 painter.setPen(QPen(colors.qcolor_with_alpha(colour, 0.9), 1.5))
                 for line in exploration.grid_segments(self._arena, n):
-                    painter.drawPolyline(*to_widget(line))
+                    painter.drawPolyline(QPolygonF(to_widget(line)))
         except ValueError:  # a degenerate arena: nothing sensible to draw
             return
         painter.setPen(QPen(colour, 2))
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawPolygon(*to_widget(outline))
+        painter.drawPolygon(QPolygonF(to_widget(outline)))
 
     @staticmethod
     def _paint_zone_shape(painter, arena: QRectF, zone, pen: QPen) -> None:
@@ -505,7 +504,7 @@ class KeypointCanvas(QWidget):
             ) ** 0.5
             painter.drawEllipse(points[0], radius, radius)
         elif len(points) >= 3:
-            painter.drawPolygon(*points)
+            painter.drawPolygon(QPolygonF(points))
 
     @staticmethod
     def _paint_label(painter, at: QPointF, text: str, colour: QColor) -> None:
@@ -543,7 +542,7 @@ class KeypointCanvas(QWidget):
                 continue
             painter.setPen(QPen(pup_colour, 1.5))
             painter.setBrush(fill)
-            painter.drawPolygon(*[to_widget(p) for p in outline])
+            painter.drawPolygon(QPolygonF([to_widget(p) for p in outline]))
             self._paint_label(
                 painter,
                 to_widget(self._pups.xy[k, f]) + QPointF(10, -8),

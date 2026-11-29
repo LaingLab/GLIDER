@@ -9,11 +9,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
-from PyQt6.QtCore import QSettings, Qt  # noqa: E402
-from PyQt6.QtGui import QColor, QKeyEvent  # noqa: E402
-from PyQt6.QtWidgets import QPushButton  # noqa: E402
+from PySide6.QtCore import QSettings, Qt  # noqa: E402
+from PySide6.QtGui import QColor, QKeyEvent  # noqa: E402
+from PySide6.QtWidgets import QPushButton  # noqa: E402
 
 from glider.analysis.behavior.session_view import SessionView  # noqa: E402
 from glider.gui.behavior.analysis_window import (  # noqa: E402
@@ -340,7 +340,7 @@ class TestWhenPosesAreElsewhere:
 
 
 def _key(win, key, modifier=Qt.KeyboardModifier.NoModifier):
-    from PyQt6.QtGui import QKeyEvent
+    from PySide6.QtGui import QKeyEvent
 
     win.keyPressEvent(QKeyEvent(QKeyEvent.Type.KeyPress, key, modifier))
 
@@ -1643,7 +1643,7 @@ class TestTheRangeMenu:
         win = AnalysisWindow()
         qtbot.addWidget(win)
         win.load(_session(tmp_path / "v"))
-        from PyQt6.QtGui import QKeySequence
+        from PySide6.QtGui import QKeySequence
 
         # ⌘A on macOS, Ctrl+A elsewhere: the platform's own text for Select All.
         native = QKeySequence(QKeySequence.StandardKey.SelectAll).toString(
@@ -1916,7 +1916,7 @@ class TestTheSelectAllShortcutIsNative:
     def test_the_menu_and_the_shortcuts_list_use_the_platform_text(
         self, qtbot, tmp_path, monkeypatch
     ):
-        from PyQt6.QtGui import QKeySequence
+        from PySide6.QtGui import QKeySequence
 
         native = QKeySequence(QKeySequence.StandardKey.SelectAll).toString(
             QKeySequence.SequenceFormat.NativeText
@@ -2935,7 +2935,7 @@ def _scorable(folder, stem="litter1_pre", n=60, nose_name="nose"):
 
 def _watch_scoring(win, monkeypatch, name="nose_to_pup_px"):
     """What the cursor and status line said each time the window called *name*."""
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     import glider.gui.behavior.analysis_window as module
 
@@ -3758,7 +3758,7 @@ class TestRetrievalExports:
         assert kept["frame"].max() + 1 == videos[first.parent.name][1]
 
     def test_exporting_scores_the_cohort_under_a_wait_cursor(self, qtbot, tmp_path, monkeypatch):
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
 
         win = self._scored(qtbot, tmp_path)  # the shown session is scored; the other is not
         seen = _watch_scoring(win, monkeypatch)
@@ -3768,7 +3768,7 @@ class TestRetrievalExports:
         assert win.statusBar().currentMessage().startswith("Wrote retrieval.csv")
 
     def test_cohort_rows_score_under_a_wait_cursor(self, qtbot, tmp_path, monkeypatch):
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
 
         win = self._scored(qtbot, tmp_path)
         seen = _watch_scoring(win, monkeypatch)
@@ -3938,8 +3938,8 @@ class TestTheEmptyState:
         assert calls == ["_open_recording", "_open", "_open_folder"]
 
     def test_a_drop_on_the_empty_card_opens_it(self, qtbot, tmp_path):
-        from PyQt6.QtCore import QMimeData, QPointF, QUrl
-        from PyQt6.QtGui import QDropEvent
+        from PySide6.QtCore import QMimeData, QPointF, QUrl
+        from PySide6.QtGui import QDropEvent
 
         win = AnalysisWindow()
         qtbot.addWidget(win)
@@ -4024,7 +4024,7 @@ class TestTheTopBar:
     """Open ▾ · session + pills · Setup ▾ · View ▾ · Export ▾ · ?: one place for each job."""
 
     def test_setup_menu_holds_analysis_setup(self, qtbot, tmp_path):
-        from PyQt6.QtWidgets import QLabel
+        from PySide6.QtWidgets import QLabel
 
         win = AnalysisWindow()
         qtbot.addWidget(win)
@@ -4148,7 +4148,7 @@ class TestTheTopBar:
         assert win._trail_s.value() == pytest.approx(7.5)
 
     def test_the_status_bar_holds_messages_only(self, qtbot):
-        from PyQt6.QtWidgets import QLabel
+        from PySide6.QtWidgets import QLabel
 
         win = AnalysisWindow()
         qtbot.addWidget(win)

@@ -266,7 +266,7 @@ def main() -> int:
     if not videos:
         parser.error(f"No videos in {folder}")
 
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     from glider.gui.dialogs.arena_dialog import ArenaDialog
 

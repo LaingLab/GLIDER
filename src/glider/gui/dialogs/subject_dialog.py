@@ -8,7 +8,7 @@ including biological data and solution/drug details.
 import logging
 from typing import TYPE_CHECKING, Optional
 
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QComboBox,
     QCompleter,
     QDialog,

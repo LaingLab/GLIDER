@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 # NOTE: torch is preloaded in the root tests/conftest.py to avoid a Windows
-# DLL-ordering conflict with PyQt6 (see comment there). It must happen before
+# DLL-ordering conflict with PySide6 (see comment there). It must happen before
 # any Qt import, so the leaf conftest is too late to own that workaround.
 
 # NOTE: PoseData is imported lazily inside the fixtures below (not at module top)

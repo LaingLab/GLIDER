@@ -16,9 +16,9 @@ from typing import TYPE_CHECKING, Any, Optional
 
 import cv2
 import numpy as np
-from PyQt6.QtCore import QObject, Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QImage, QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QObject, Qt, QThread, QTimer, Signal
+from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFrame,
@@ -99,9 +99,7 @@ class CVWorker(QObject):
     Worker for offloading CV processing from the main thread.
     """
 
-    results_ready = pyqtSignal(
-        object, list, list, object
-    )  # frame_data, detections, tracked, motion
+    results_ready = Signal(object, list, list, object)  # frame_data, detections, tracked, motion
 
     def __init__(self, cv_processor: "CVProcessor"):
         super().__init__()
@@ -138,7 +136,7 @@ class CameraPreviewWidget(QLabel):
     - update_frame() creates QPixmap which is not thread-safe
     """
 
-    frame_clicked = pyqtSignal(int, int)  # x, y click position
+    frame_clicked = Signal(int, int)  # x, y click position
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -327,32 +325,32 @@ class CameraPanel(QWidget):
     - All UI updates are marshaled to main thread via Qt signals
     """
 
-    settings_requested = pyqtSignal()
-    cv_lag_changed = pyqtSignal(bool)  # over a second of frames queued for CV
-    analysis_requested = pyqtSignal(str)  # output_dir → open the Analysis panel
-    draw_zones_requested = pyqtSignal(object)  # scrubbed frame (np.ndarray) for the zone editor
+    settings_requested = Signal()
+    cv_lag_changed = Signal(bool)  # over a second of frames queued for CV
+    analysis_requested = Signal(str)  # output_dir → open the Analysis panel
+    draw_zones_requested = Signal(object)  # scrubbed frame (np.ndarray) for the zone editor
     # Rehearse was clicked and the video and CV are ready. The host starts the
     # experiment -- Zone Input and Behavior Input only listen while it runs --
     # then calls begin_rehearsal(path).
-    rehearsal_requested = pyqtSignal(str)
-    rehearsal_ended = pyqtSignal()  # the video ran out or was stopped
-    naming_changed = pyqtSignal()  # naming the animals began, progressed or finished
+    rehearsal_requested = Signal(str)
+    rehearsal_ended = Signal()  # the video ran out or was stopped
+    naming_changed = Signal()  # naming the animals began, progressed or finished
 
     # Thread-safe signals for frame updates (background thread -> main thread)
-    _frame_received = pyqtSignal(object)  # FrameData for single camera
-    _multi_frame_received = pyqtSignal(object)  # FrameData for multi-camera
+    _frame_received = Signal(object)  # FrameData for single camera
+    _multi_frame_received = Signal(object)  # FrameData for multi-camera
 
     # Signal to dispatch frame processing to CVWorker on its own thread.
     # Because _cv_worker lives on a different thread (QueuedConnection is used
     # automatically), this ensures process_frame() runs on the worker thread.
-    _process_frame_requested = pyqtSignal(object)  # FrameData -> CVWorker.process_frame
+    _process_frame_requested = Signal(object)  # FrameData -> CVWorker.process_frame
 
     # Live-behavior worker dispatch. Like _process_frame_requested, these cross
     # into the BehaviorInferenceWorker's thread via automatic QueuedConnections.
-    _behavior_init_requested = pyqtSignal(str, str, list)  # pkl, pt, keypoint names
-    _behavior_frame_requested = pyqtSignal(object)  # FrameData -> worker.process_frame
+    _behavior_init_requested = Signal(str, str, list)  # pkl, pt, keypoint names
+    _behavior_frame_requested = Signal(object)  # FrameData -> worker.process_frame
     # PumpStats from the rehearsal pump's thread -> the GUI thread.
-    _rehearsal_finished = pyqtSignal(object)
+    _rehearsal_finished = Signal(object)
 
     def __init__(
         self,
@@ -794,7 +792,7 @@ class CameraPanel(QWidget):
         if self._video_source.is_loaded and self._video_source.path:
             return str(self._video_source.path)
 
-        from PyQt6.QtWidgets import QFileDialog
+        from PySide6.QtWidgets import QFileDialog
 
         from glider.vision.pose.batch import VIDEO_FILTER
 
@@ -1079,7 +1077,7 @@ class CameraPanel(QWidget):
         code failing. It is reported on screen and the selection is refused --
         never raised into the panel.
         """
-        from PyQt6.QtWidgets import QApplication, QMessageBox
+        from PySide6.QtWidgets import QApplication, QMessageBox
 
         from glider.vision.pose.converters import converter_label, converter_preflight
 
@@ -1419,7 +1417,7 @@ class CameraPanel(QWidget):
         escaping a slot ends the process -- and any running experiment with it.
         Left uninitialized, ``_handle_frame_input`` sends frames past CV.
         """
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         try:
             self._cv_processor.initialize()
@@ -1799,7 +1797,7 @@ class CameraPanel(QWidget):
             self._preview_stack.setCurrentWidget(self._preview)
 
     def _on_browse_video(self) -> None:
-        from PyQt6.QtWidgets import QFileDialog
+        from PySide6.QtWidgets import QFileDialog
 
         from glider.vision.pose.batch import VIDEO_FILTER
 
@@ -1809,7 +1807,7 @@ class CameraPanel(QWidget):
 
     def _apply_video(self, path: Path) -> bool:
         """Load *path* as the video source and arm the scrub/run controls."""
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         path = str(path)
         if not self._video_source.load(path):
@@ -1842,7 +1840,7 @@ class CameraPanel(QWidget):
     # ------------------------------------------------------------------
 
     def _on_run_tracking(self) -> None:
-        from PyQt6.QtWidgets import QFileDialog
+        from PySide6.QtWidgets import QFileDialog
 
         from glider.gui.panels.video_tracking_worker import VideoTrackingWorker
 
@@ -1915,7 +1913,7 @@ class CameraPanel(QWidget):
         self._preview.update_frame(frame)
 
     def _on_run_finished(self, output_dir: str) -> None:
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         self._teardown_run_thread()
         self._progress_container.setVisible(False)
@@ -1937,7 +1935,7 @@ class CameraPanel(QWidget):
         self._show_status(f"Tracking cancelled; partial results in {output_dir}")
 
     def _on_run_failed(self, message: str) -> None:
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         self._teardown_run_thread()
         self._progress_container.setVisible(False)
@@ -1975,7 +1973,7 @@ class CameraPanel(QWidget):
     # ------------------------------------------------------------------
 
     def _on_choose_behavior_model(self) -> None:
-        from PyQt6.QtWidgets import QFileDialog
+        from PySide6.QtWidgets import QFileDialog
 
         path, _ = QFileDialog.getOpenFileName(
             self, "Choose behavior model", "", "Model files (*.pkl);;All files (*)"
@@ -1984,7 +1982,7 @@ class CameraPanel(QWidget):
             self._apply_behavior_model(Path(path))
 
     def _on_choose_pose_model(self) -> None:
-        from PyQt6.QtWidgets import QFileDialog
+        from PySide6.QtWidgets import QFileDialog
 
         path, _ = QFileDialog.getOpenFileName(
             self,
@@ -1998,7 +1996,7 @@ class CameraPanel(QWidget):
 
     def _on_choose_pose_model_folder(self) -> None:
         """Pick a DeepLabCut / SLEAP exported-model *folder*."""
-        from PyQt6.QtWidgets import QFileDialog
+        from PySide6.QtWidgets import QFileDialog
 
         path = QFileDialog.getExistingDirectory(self, "Choose exported model folder")
         if path:
@@ -2017,7 +2015,7 @@ class CameraPanel(QWidget):
         all-NaN angle features and uniformly blank predictions rather than an
         error. YOLO checkpoints carry no names, so the field stays editable.
         """
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         from glider.vision.cv_processor import DetectionBackend
         from glider.vision.pose.converters import needs_conversion
@@ -2153,11 +2151,15 @@ class CameraPanel(QWidget):
         Looks the bar up rather than calling ``QMainWindow.statusBar()``, which
         would create one on a window built without it (the Pi's).
         """
-        bar = self.window().findChild(QStatusBar, options=Qt.FindChildOption.FindDirectChildrenOnly)
-        if bar is None:
+        window = self.window()
+        has_bar = window.findChild(QStatusBar, options=Qt.FindChildOption.FindDirectChildrenOnly)
+        if has_bar is None or not hasattr(window, "statusBar"):
             logger.info("%s", message)
             return
-        bar.showMessage(message, 5000)
+        # The window's own bar, not whichever child findChild meets first: a
+        # bar replaced by setStatusBar can still be a child until Qt deletes
+        # it, and PySide6 returns it first.
+        window.statusBar().showMessage(message, 5000)
 
     def _parse_keypoint_names(self) -> list[str]:
         """Split the keypoint-names field into a trimmed, non-empty name list."""
@@ -2225,7 +2227,7 @@ class CameraPanel(QWidget):
         The identity tracker already decodes every named animal's keypoints, so
         there is no separate pose net and no frame fan-out worker here.
         """
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         from glider.analysis.behavior.classify.pipeline import _load_behavior_model
         from glider.gui.panels.live_behavior import AnimalBehaviorClassifiers
@@ -2264,7 +2266,7 @@ class CameraPanel(QWidget):
 
     def _on_behavior_load_failed(self, message: str) -> None:
         """Model loading failed — surface it and return to the stopped state."""
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         self._teardown_behavior_thread()
         self._behavior_running = False

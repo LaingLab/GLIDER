@@ -34,8 +34,8 @@ import subprocess
 import sys
 from typing import NamedTuple
 
-from PyQt6.QtCore import QThread, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QThread, Signal
+from PySide6.QtWidgets import (
     QDialog,
     QLabel,
     QMessageBox,
@@ -136,7 +136,7 @@ def install_ultralytics_blocking(timeout: float = 600.0) -> InstallResult:
 class _InstallWorker(QThread):
     """Runs :func:`install_ultralytics_blocking` off the GUI thread."""
 
-    completed = pyqtSignal(object)  # emits InstallResult
+    completed = Signal(object)  # emits InstallResult
 
     def run(self) -> None:  # pragma: no cover — thin thread wrapper
         self.completed.emit(install_ultralytics_blocking())

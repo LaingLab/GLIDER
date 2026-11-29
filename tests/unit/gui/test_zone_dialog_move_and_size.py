@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from PyQt6.QtCore import QPointF, QSettings, Qt
-from PyQt6.QtGui import QKeyEvent, QMouseEvent
+from PySide6.QtCore import QPointF, QSettings, Qt
+from PySide6.QtGui import QKeyEvent, QMouseEvent
 
 from glider.gui.dialogs.zone_dialog import FrameScale, ZoneDialog
 from glider.vision.arena import ArenaCalibration

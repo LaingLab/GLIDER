@@ -111,7 +111,7 @@ def test_reassigning_after_device_removed_keeps_the_node(qtbot, tmp_path):
     graph kept drawing the node, so reassigning a PWM device was a silent no-op
     (no PWM row, nothing persisted) and the next save wrote the file without it.
     """
-    from PyQt6.QtWidgets import QSpinBox
+    from PySide6.QtWidgets import QSpinBox
 
     from glider.core.experiment_session import DeviceConfig, ExperimentSession, NodeConfig
 

@@ -5,10 +5,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
-from PyQt6.QtCore import QPoint  # noqa: E402
-from PyQt6.QtWidgets import QApplication, QScrollArea  # noqa: E402
+from PySide6.QtCore import QPoint  # noqa: E402
+from PySide6.QtWidgets import QApplication, QScrollArea  # noqa: E402
 
 from glider.analysis.behavior.retrieval import PupRetrieval  # noqa: E402
 from glider.analysis.behavior.retrieval_setup import (  # noqa: E402
@@ -161,7 +161,7 @@ def _skip_without_a_font(panel):
 
 def _widths(panel, area) -> str:
     """What made a row too wide, for a failure on a platform we cannot run."""
-    from PyQt6.QtWidgets import QFormLayout
+    from PySide6.QtWidgets import QFormLayout
 
     parts = [
         f"viewport={area.viewport().width()}",
@@ -220,7 +220,7 @@ def test_remove_sits_under_the_nest_row_not_beside_the_draw_button(qtbot):
 
 def test_the_thresholds_row_is_named_for_what_it_holds(qtbot):
     """The experiment's protocol is picked elsewhere; this row holds the thresholds."""
-    from PyQt6.QtWidgets import QLabel
+    from PySide6.QtWidgets import QLabel
 
     panel = _panel(qtbot)
     assert panel.protocol_button.text() == "Thresholds…"
@@ -249,7 +249,7 @@ def test_setup_rows_wrap_rather_than_overflow_with_wider_text(qtbot):
 def test_setup_rows_are_a_form_that_wraps_long_rows(qtbot):
     """The overflow fix itself, checked on every platform (fonts or not): the
     setup rows live in a QFormLayout that wraps a field under its label."""
-    from PyQt6.QtWidgets import QFormLayout
+    from PySide6.QtWidgets import QFormLayout
 
     panel = _panel(qtbot)
     [form] = panel.findChildren(QFormLayout)

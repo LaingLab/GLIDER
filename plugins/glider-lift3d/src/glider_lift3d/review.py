@@ -12,9 +12,9 @@ import logging
 import math
 
 import numpy as np
-from PyQt6.QtCore import QObject, QPointF, Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QObject, QPointF, Qt, QThread, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QProgressBar,
@@ -50,8 +50,8 @@ def _colour(z: float) -> QColor:
 
 
 class _Worker(QObject):
-    progress = pyqtSignal(int, int)
-    finished = pyqtSignal(str)  # "" on success, else the reason
+    progress = Signal(int, int)
+    finished = Signal(str)  # "" on success, else the reason
 
     def __init__(self, video, pose_csv, config):
         super().__init__()
@@ -96,11 +96,11 @@ class _Worker(QObject):
 class _Controller(QObject):
     """Which session is shown, its saved lift, and the current frame."""
 
-    session_changed = pyqtSignal()
-    frame_changed = pyqtSignal(int)
-    status = pyqtSignal(str)
-    busy = pyqtSignal(bool)
-    progress = pyqtSignal(int, int)
+    session_changed = Signal()
+    frame_changed = Signal(int)
+    status = Signal(str)
+    busy = Signal(bool)
+    progress = Signal(int, int)
 
     def __init__(self):
         super().__init__()

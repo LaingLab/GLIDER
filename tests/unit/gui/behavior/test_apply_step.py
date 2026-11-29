@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
-from PyQt6.QtCore import QPoint  # noqa: E402
-from PyQt6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtCore import QPoint  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
 
 
 def _tab(qtbot):
@@ -294,15 +294,15 @@ def test_yolo_blocker_points_at_pose_folder_option(qtbot, tmp_path):
 
 
 def test_build_cohort_shows_progress_and_blocks_run(qtbot, tmp_path, monkeypatch):
-    from PyQt6.QtCore import QObject, QThread, pyqtSignal
+    from PySide6.QtCore import QObject, QThread, Signal
 
     from glider.gui.behavior import window as w
     from glider.gui.behavior import workers
 
     class FakeWorker(QObject):
-        progress = pyqtSignal(int, int)
-        finished = pyqtSignal(object)
-        failed = pyqtSignal(str)
+        progress = Signal(int, int)
+        finished = Signal(object)
+        failed = Signal(str)
 
         def __init__(self, *a, **k):
             super().__init__()

@@ -8,7 +8,7 @@ from __future__ import annotations
 import types
 
 import pytest
-from PyQt6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QMessageBox
 
 from glider.core.experiment_session import SessionState
 from glider.gui.commands import UndoStack

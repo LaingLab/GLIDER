@@ -11,9 +11,9 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
     QHeaderView,
@@ -115,9 +115,9 @@ def _measure(text: str, font: QFont | None = None) -> QTableWidgetItem:
 class EpochTable(QWidget):
     """Every session against every epoch; the window fills it."""
 
-    session_picked = pyqtSignal(int)
-    session_opened = pyqtSignal(int)
-    export_requested = pyqtSignal(str)  # "tidy" | "wide"
+    session_picked = Signal(int)
+    session_opened = Signal(int)
+    export_requested = Signal(str)  # "tidy" | "wide"
 
     def __init__(self, parent=None):
         super().__init__(parent)

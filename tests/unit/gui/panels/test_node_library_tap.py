@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from PyQt6.QtCore import Qt
+from PySide6.QtCore import Qt
 
 from glider.gui.node_graph.graph_view import NodeGraphView
 from glider.gui.panels.node_library_panel import DraggableNodeButton, NodeLibraryPanel

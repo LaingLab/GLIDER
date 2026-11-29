@@ -13,7 +13,7 @@ from concurrent.futures import Future
 from unittest.mock import MagicMock
 
 import pytest
-from PyQt6.QtCore import Qt
+from PySide6.QtCore import Qt
 
 from glider.gui.multi_camera.camera_names import CameraLabels
 from glider.gui.multi_camera.camera_selection import CameraSelection

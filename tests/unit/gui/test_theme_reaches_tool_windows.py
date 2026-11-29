@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 
 def test_the_stylesheet_is_applied_to_the_application_not_the_window():
@@ -39,7 +39,7 @@ def test_the_tool_windows_are_opened_unparented():
 
 def test_an_application_stylesheet_reaches_an_unparented_window(qtbot):
     """The mechanism itself, so the fix is verified rather than assumed."""
-    from PyQt6.QtWidgets import QApplication, QMainWindow, QPushButton
+    from PySide6.QtWidgets import QApplication, QMainWindow, QPushButton
 
     app = QApplication.instance()
     previous = app.styleSheet()
@@ -50,7 +50,7 @@ def test_an_application_stylesheet_reaches_an_unparented_window(qtbot):
         button = QPushButton("x", orphan)
         orphan.ensurePolished()
         button.ensurePolished()
-        from PyQt6.QtGui import QPalette
+        from PySide6.QtGui import QPalette
 
         assert button.palette().color(QPalette.ColorRole.ButtonText).getRgb()[:3] == (1, 2, 3)
     finally:

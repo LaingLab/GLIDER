@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
-from PyQt6.QtWidgets import QLabel  # noqa: E402
+from PySide6.QtWidgets import QLabel  # noqa: E402
 
 from glider.analysis.behavior.run_report import TrainingRun  # noqa: E402
 from glider.gui.behavior.review_tab import ReviewTab  # noqa: E402

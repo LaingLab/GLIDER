@@ -15,8 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 import numpy as np
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import (
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import (
     QAction,
     QBrush,
     QColor,
@@ -26,7 +26,7 @@ from PyQt6.QtGui import (
     QPen,
     QPixmap,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -232,17 +232,17 @@ class TimelineView(QWidget):
     around inside it.
     """
 
-    scrubbed = pyqtSignal(int)  # frame
-    selection_changed = pyqtSignal(int, int)  # start, end frame (inclusive)
-    selection_cleared = pyqtSignal()
-    viewport_changed = pyqtSignal()
-    playhead_moved = pyqtSignal(int)
-    context_menu_requested = pyqtSignal(QPoint, int)  # global position, frame
-    hidden_changed = pyqtSignal(list)  # lane keys
-    marker_clicked = pyqtSignal(str)  # marker id
-    marker_activated = pyqtSignal(str, QPoint)  # marker id, where to open its editor
-    marker_changed = pyqtSignal(str, float, object)  # id, start_s, end_s (None: a point)
-    markers_set = pyqtSignal()
+    scrubbed = Signal(int)  # frame
+    selection_changed = Signal(int, int)  # start, end frame (inclusive)
+    selection_cleared = Signal()
+    viewport_changed = Signal()
+    playhead_moved = Signal(int)
+    context_menu_requested = Signal(QPoint, int)  # global position, frame
+    hidden_changed = Signal(list)  # lane keys
+    marker_clicked = Signal(str)  # marker id
+    marker_activated = Signal(str, QPoint)  # marker id, where to open its editor
+    marker_changed = Signal(str, float, object)  # id, start_s, end_s (None: a point)
+    markers_set = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)

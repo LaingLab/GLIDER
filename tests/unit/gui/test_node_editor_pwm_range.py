@@ -9,7 +9,7 @@ collaborators _update_properties_panel touches) and reads the built widget.
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QSpinBox
+from PySide6.QtWidgets import QSpinBox
 
 from glider.gui.panels.node_editor_controller import NodeEditorController
 from glider.hal.value_spec import KIND_WHOLE, ActionValueSpec

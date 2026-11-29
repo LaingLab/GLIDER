@@ -11,7 +11,7 @@ import pathlib
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 
 # --- TrainWorker -------------------------------------------------------------

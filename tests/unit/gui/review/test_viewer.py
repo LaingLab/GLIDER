@@ -7,9 +7,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
-from PyQt6.QtGui import QColor  # noqa: E402
+from PySide6.QtGui import QColor  # noqa: E402
 
 from glider.analysis.behavior.session_view import SessionView  # noqa: E402
 from glider.gui.review.viewer import (  # noqa: E402
@@ -252,7 +252,7 @@ def test_the_transport_has_every_toggle(qtbot):
 
 def test_overlays_toggle_like_chips(qtbot):
     """Video, Poses and Trail are chips; the rest are checkable Overlays ▾ entries."""
-    from PyQt6.QtWidgets import QCheckBox
+    from PySide6.QtWidgets import QCheckBox
 
     transport = Transport()
     qtbot.addWidget(transport)

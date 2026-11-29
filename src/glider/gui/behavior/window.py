@@ -1,7 +1,7 @@
 """Behavior Analysis window: Annotate / Train / Apply tabs.
 
 Drives the Qt-free behavior cores (:mod:`glider.analysis.behavior`) through
-the :class:`~PyQt6.QtCore.QThread` workers in :mod:`glider.gui.behavior.workers`,
+the :class:`~PySide6.QtCore.QThread` workers in :mod:`glider.gui.behavior.workers`,
 following the worker-on-a-thread shape used throughout GLIDER (see
 ``glider.gui.panels.camera_panel``'s tracking-run thread).
 
@@ -21,8 +21,8 @@ import logging
 from pathlib import Path
 from typing import NamedTuple
 
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
@@ -308,7 +308,7 @@ class BehaviorAnalysisWindow(QMainWindow):
 
     #: An Apply output folder to open in Session Review. The main window owns
     #: that window, so this one only says which folder.
-    open_in_session_review = pyqtSignal(str)
+    open_in_session_review = Signal(str)
 
     def __init__(self, project_dir: Path | None = None, parent=None):
         super().__init__(parent)
@@ -342,7 +342,7 @@ class BehaviorAnalysisWindow(QMainWindow):
         self.tabs.addTab(self.review_tab, "Review")
         self.apply_tab = ApplyTab()
         self.tabs.addTab(self.apply_tab, "Apply")
-        self.apply_tab.scored.connect(lambda _n: self.set_step_done(3, True))
+        self.apply_tab.scored.connect(self._on_apply_scored)
         self.apply_tab.open_in_session_review.connect(self.open_in_session_review)
 
         # A finished run opens its own report. The Train tab does not know
@@ -441,6 +441,9 @@ class BehaviorAnalysisWindow(QMainWindow):
     def step_badge(self, index: int) -> QLabel:
         return self._step_badges[index]
 
+    def _on_apply_scored(self, _n: int) -> None:
+        self.set_step_done(3, True)
+
     def set_step_done(self, index: int, done: bool) -> None:
         """Tick a step whose output exists (labels, a model, a report, an ethogram)."""
         self._step_done[index] = bool(done)
@@ -488,7 +491,7 @@ class AnnotateTab(QWidget):
     DEFAULT_CLIP_COUNT = 50
 
     #: Whether the chosen folders already hold labelling (the step is done).
-    labelling_found = pyqtSignal(bool)
+    labelling_found = Signal(bool)
 
     def __init__(self, project_dir: Path, parent=None):
         super().__init__(parent)
@@ -1198,10 +1201,10 @@ class TrainTab(QWidget):
     #: is on disk. The tab announces the run rather than reaching for the
     #: Review tab itself: which tab shows it is the window's business, and a
     #: TrainTab built on its own in a test must not need one to exist.
-    run_reported = pyqtSignal(object, object)
+    run_reported = Signal(object, object)
     #: The path a finished run saved its model bundle to. Cross-validation
     #: alone saves none, so it never fires this.
-    model_saved = pyqtSignal(object)
+    model_saved = Signal(object)
 
     _DEFAULT_SEED = 42
 
@@ -1936,9 +1939,9 @@ class ApplyTab(QWidget):
     """Classify recorded video(s) with a trained model and write the ethogram."""
 
     #: The output folder, when "Open in Session Review" is clicked.
-    open_in_session_review = pyqtSignal(str)
+    open_in_session_review = Signal(str)
     #: How many videos a finished run scored (only emitted when at least one).
-    scored = pyqtSignal(int)
+    scored = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -2245,8 +2248,8 @@ class ApplyTab(QWidget):
         self._footer.set_message(f"Ready: {n} video{'' if n == 1 else 's'}, {poses}.")
 
     def _on_show_files(self) -> None:
-        from PyQt6.QtCore import QUrl
-        from PyQt6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
 
         if self._scored_dir is not None:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._scored_dir)))
@@ -3238,10 +3241,11 @@ class ApplyTab(QWidget):
         )
         self._cohort_worker.moveToThread(self._cohort_thread)
         self._cohort_thread.started.connect(self._cohort_worker.run)
-        self._cohort_worker.progress.connect(lambda done, _total: self._progress.setValue(done))
-        self._cohort_worker.finished.connect(
-            lambda thresholds, path=out: self._on_cohort_done(thresholds, path)
-        )
+        # Bound methods, not lambdas: under PySide6 a lambda connected to a
+        # worker's signal runs on the worker's thread, and these touch widgets.
+        self._cohort_out = out
+        self._cohort_worker.progress.connect(self._on_cohort_progress)
+        self._cohort_worker.finished.connect(self._on_cohort_worker_finished)
         self._cohort_worker.failed.connect(self._on_cohort_failed)
         # The thread retires itself rather than being parented to this widget:
         # closing the tab mid-pool would otherwise destroy a running QThread.
@@ -3255,6 +3259,12 @@ class ApplyTab(QWidget):
         self._progress.setVisible(False)
         self._run_btn.setEnabled(True)
         self._refresh_blocker()
+
+    def _on_cohort_progress(self, done: int, _total: int) -> None:
+        self._progress.setValue(done)
+
+    def _on_cohort_worker_finished(self, thresholds) -> None:
+        self._on_cohort_done(thresholds, self._cohort_out)
 
     def _on_cohort_done(self, thresholds, path) -> None:
         self._end_cohort_run()
@@ -3393,10 +3403,13 @@ class ApplyTab(QWidget):
         self._apply_worker.moveToThread(self._apply_thread)
         self._apply_thread.started.connect(self._apply_worker.run)
         self._apply_worker.progress.connect(self._on_apply_progress)
-        self._apply_worker.finished.connect(
-            lambda result, v=video, out=video_output_dir: self._on_apply_finished(result, v, out)
-        )
-        self._apply_worker.failed.connect(lambda msg, v=video: self._on_apply_failed(msg, v))
+        # Bound methods, not lambdas: under PySide6 a lambda connected to a
+        # worker's signal runs on the worker's thread, and these tear the
+        # thread down, update widgets and start the next video.
+        self._apply_video = video
+        self._apply_out = video_output_dir
+        self._apply_worker.finished.connect(self._on_apply_worker_finished)
+        self._apply_worker.failed.connect(self._on_apply_worker_failed)
 
         self._progress.setRange(0, 0)  # indeterminate until this video finishes
         self._apply_thread.start()
@@ -3405,6 +3418,12 @@ class ApplyTab(QWidget):
         if total > 0:
             self._progress.setRange(0, total)
             self._progress.setValue(done)
+
+    def _on_apply_worker_finished(self, result: object) -> None:
+        self._on_apply_finished(result, self._apply_video, self._apply_out)
+
+    def _on_apply_worker_failed(self, message: str) -> None:
+        self._on_apply_failed(message, self._apply_video)
 
     def _on_apply_finished(self, result: object, video: Path, output_dir: Path) -> None:
         self._teardown_apply_thread()

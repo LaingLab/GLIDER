@@ -19,7 +19,7 @@ import pytest
 
 from glider.vision.pose.backend import UltralyticsBackend
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 
 # ---------------------------------------------------------------------------
@@ -143,7 +143,7 @@ def test_live_behavior_load_failed_ends_stopped(qtbot, tiny_behavior_model, tmp_
     )
 
     warnings: list[tuple] = []
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     monkeypatch.setattr(
         QMessageBox, "warning", staticmethod(lambda *a, **k: warnings.append(a) or None)
@@ -202,6 +202,9 @@ def test_live_behavior_valid_flow_updates_preview(
 
     with qtbot.waitSignal(worker.ready, timeout=5000):
         pass  # ready is emitted from initialize kicked off by the click
+    # waitSignal returns on the worker's thread under PySide6; the panel's own
+    # slot is queued to the main thread, so let it run before checking.
+    qtbot.waitUntil(lambda: panel._behavior_running, timeout=5000)
 
     # Vocab is pushed to the preview and the button flips to Stop/running.
     assert panel._preview._vocab == list(tiny_behavior_model.classes)

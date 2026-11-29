@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 
 import httpx
 import pytest
-from PyQt6.QtCore import QSettings
+from PySide6.QtCore import QSettings
 
 from glider.updater import (
     SKIPPED_VERSION_KEY,

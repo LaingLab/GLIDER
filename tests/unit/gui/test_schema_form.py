@@ -1,5 +1,5 @@
 # tests/unit/gui/test_schema_form.py
-from PyQt6.QtWidgets import QComboBox, QFormLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QFormLayout, QWidget
 
 from glider.gui.widgets.schema_form import build_schema_widgets, read_schema_widget
 
@@ -91,7 +91,7 @@ def test_enum_default_not_in_choices_falls_back_to_first(qtbot):
 
 def _ble_form(qtbot, run_async=None, default=""):
     """Render a one-field schema containing a BLE address."""
-    from PyQt6.QtWidgets import QFormLayout, QWidget
+    from PySide6.QtWidgets import QFormLayout, QWidget
 
     from glider.gui.widgets.schema_form import build_schema_widgets
 
@@ -111,7 +111,7 @@ def _ble_form(qtbot, run_async=None, default=""):
 def test_a_ble_address_field_offers_scan_when_it_can_scan(qtbot):
     """A plugin BLE device gets the same Scan button the built-ins have,
     without the hardware panel special-casing it by name."""
-    from PyQt6.QtWidgets import QPushButton
+    from PySide6.QtWidgets import QPushButton
 
     host, out = _ble_form(qtbot, run_async=lambda coro: coro.close())
 
@@ -122,7 +122,7 @@ def test_a_ble_address_field_offers_scan_when_it_can_scan(qtbot):
 def test_it_degrades_to_a_typeable_field_without_a_runner(qtbot):
     """Scanning is async. A form with no loop to hand still has to render --
     an address can always be typed."""
-    from PyQt6.QtWidgets import QPushButton
+    from PySide6.QtWidgets import QPushButton
 
     host, out = _ble_form(qtbot, run_async=None)
 
@@ -133,7 +133,7 @@ def test_it_degrades_to_a_typeable_field_without_a_runner(qtbot):
 
 
 def test_clicking_scan_runs_the_scan_coroutine(qtbot):
-    from PyQt6.QtWidgets import QPushButton
+    from PySide6.QtWidgets import QPushButton
 
     started = []
 

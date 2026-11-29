@@ -5,7 +5,7 @@ from __future__ import annotations
 import cv2
 import numpy as np
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QRectF, QSettings, Qt
+from PySide6.QtCore import QPoint, QPointF, QRectF, QSettings, Qt
 
 from glider.gui.animal_annotator.seg_canvas import AUTO, POLYGON, SegmentCanvas
 from glider.gui.animal_annotator.window import AnimalAnnotatorWindow, NewProjectDialog
@@ -32,17 +32,17 @@ def _view(canvas, x: float, y: float) -> QPoint:
 
 
 def _click(qtbot, canvas, x, y, button=Qt.MouseButton.LeftButton, modifier=None):
-    kwargs = {"pos": _view(canvas, x, y)}
-    if modifier is not None:
-        kwargs["modifier"] = modifier
-    qtbot.mouseClick(canvas.viewport(), button, **kwargs)
+    # Positional: PySide6's QTest names the modifier argument ``stateKey``.
+    if modifier is None:
+        modifier = Qt.KeyboardModifier.NoModifier
+    qtbot.mouseClick(canvas.viewport(), button, modifier, _view(canvas, x, y))
 
 
 def _drag(qtbot, canvas, start, end):
     vp = canvas.viewport()
     qtbot.mousePress(vp, Qt.MouseButton.LeftButton, pos=_view(canvas, *start))
-    from PyQt6.QtGui import QMouseEvent
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtWidgets import QApplication
 
     move = QMouseEvent(
         QMouseEvent.Type.MouseMove,

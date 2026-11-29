@@ -209,7 +209,7 @@ def test_it_plays_the_video_already_loaded_in_the_panel(qtbot):
 
 
 def test_it_prompts_only_when_nothing_is_loaded(qtbot, monkeypatch):
-    from PyQt6.QtWidgets import QFileDialog
+    from PySide6.QtWidgets import QFileDialog
 
     asked = []
 
@@ -227,7 +227,7 @@ def test_it_prompts_only_when_nothing_is_loaded(qtbot, monkeypatch):
 def test_a_chosen_file_is_loaded_into_the_panel_too(qtbot, monkeypatch):
     """So the scrub bar, zone drawing and preview all refer to what is playing,
     rather than the pump quietly running something the panel knows nothing of."""
-    from PyQt6.QtWidgets import QFileDialog
+    from PySide6.QtWidgets import QFileDialog
 
     monkeypatch.setattr(
         QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("/clips/new.mp4", ""))
@@ -243,7 +243,7 @@ def test_a_chosen_file_is_loaded_into_the_panel_too(qtbot, monkeypatch):
 
 
 def test_a_file_that_will_not_load_is_not_rehearsed(qtbot, monkeypatch):
-    from PyQt6.QtWidgets import QFileDialog
+    from PySide6.QtWidgets import QFileDialog
 
     monkeypatch.setattr(
         QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("/clips/broken.mp4", ""))
@@ -297,7 +297,7 @@ def test_rehearsal_does_not_need_a_behavior_model(qtbot):
     with no behavior classifier in it. Rehearse used to wait for a behavior
     model to load, so that experiment could not be rehearsed at all -- and it
     sat inside the Live Behavior box, which said the same thing."""
-    from PyQt6.QtWidgets import QGroupBox
+    from PySide6.QtWidgets import QGroupBox
 
     from glider.vision.camera_manager import CameraManager
     from glider.vision.cv_processor import CVProcessor
@@ -381,7 +381,7 @@ def test_a_model_that_will_not_load_stops_the_rehearsal_not_glider(qtbot, monkey
     """A pose backend re-raises its model's own error, and GLIDER installs no
     excepthook -- so it escaping the Rehearse click aborted the whole app. It
     is reported instead, and no hardware is driven."""
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     import glider.vision.video_pump as video_pump
     from glider.vision.pose.spec import PoseModelError

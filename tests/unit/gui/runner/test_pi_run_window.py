@@ -8,8 +8,8 @@ are elsewhere, and the camera box only appears when a stream is running.
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QPoint
-from PyQt6.QtWidgets import QStatusBar
+from PySide6.QtCore import QPoint
+from PySide6.QtWidgets import QStatusBar
 
 from glider.gui.main_window import PAGE_OPERATOR
 from glider.gui.runner.run_page import PiRunPage

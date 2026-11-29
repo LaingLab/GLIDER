@@ -19,9 +19,9 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
     QPushButton,
@@ -59,9 +59,9 @@ class CameraStatusTable(QTableWidget):
     """One row per camera: is it on, is it keeping up, and has it lost anything."""
 
     #: The operator ticked or unticked a camera: ``(camera_id, on)``.
-    enabled_toggled = pyqtSignal(str, bool)
+    enabled_toggled = Signal(str, bool)
     #: The operator pressed a camera's Record / Stop button.
-    record_toggled = pyqtSignal(str)
+    record_toggled = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)

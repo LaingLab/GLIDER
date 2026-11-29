@@ -30,9 +30,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
-from PyQt6.QtCore import QObject, Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QAction, QFont, QKeySequence, QShortcut
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QObject, Qt, QThread, Signal
+from PySide6.QtGui import QAction, QFont, QKeySequence, QShortcut
+from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QFrame,
@@ -116,9 +116,9 @@ class _SpeedWorker(QObject):
     it takes the process down.
     """
 
-    loaded = pyqtSignal(object, object)  # video, SessionSpeed
-    failed = pyqtSignal(object, str)  # video, reason
-    finished = pyqtSignal()
+    loaded = Signal(object, object)  # video, SessionSpeed
+    failed = Signal(object, str)  # video, reason
+    finished = Signal()
 
     def __init__(self, video: Path, pose_csv: Path, px_per_mm: float | None):
         super().__init__()
@@ -1017,13 +1017,21 @@ class AnnotatorWindow(QMainWindow):
         thread.finished.connect(thread.deleteLater)
         # Keep the worker alive. It has no parent (moveToThread does not set
         # one), so once this method returns the only Python reference would be
-        # gone, PyQt would drop the underlying C++ object, and
+        # gone, Qt would drop the underlying C++ object, and
         # thread.started would fire into nothing -- leaving the trace on
         # "loading pose data…" for the rest of the session.
         self._speed_workers.append(worker)
-        worker.finished.connect(lambda w=worker: self._forget_speed_worker(w))
+        # A bound method, so it runs on this (the GUI) thread under PySide6; a
+        # lambda would run on the worker's thread and race _stop_speed_threads
+        # over the list. sender() is the worker that finished.
+        worker.finished.connect(self._on_speed_worker_finished)
         self._speed_threads.append(thread)
         thread.start()
+
+    def _on_speed_worker_finished(self) -> None:
+        worker = self.sender()
+        if worker is not None:
+            self._forget_speed_worker(worker)
 
     def _forget_speed_worker(self, worker: _SpeedWorker) -> None:
         if worker in self._speed_workers:

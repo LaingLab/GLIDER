@@ -4,7 +4,7 @@ GLIDER Test Configuration and Fixtures.
 Provides shared fixtures for unit and integration tests.
 """
 
-# Preload torch before anything imports PyQt6. On Windows, if PyQt6 is loaded
+# Preload torch before anything imports Qt. On Windows, if Qt is loaded
 # into the process first, torch's native DLLs (c10.dll) fail to load with
 # WinError 1114. This must run at the top of the root conftest so it happens
 # before pytest-qt or any test pulls in Qt. Guarded so machines without torch
@@ -402,7 +402,7 @@ def sample_zone_config():
 
 
 # =============================================================================
-# PyQt Fixtures (for GUI tests)
+# Qt Fixtures (for GUI tests)
 # =============================================================================
 
 
@@ -460,3 +460,27 @@ def create_async_context_manager(return_value=None):
     cm.__aenter__ = AsyncMock(return_value=return_value)
     cm.__aexit__ = AsyncMock(return_value=False)
     return cm
+
+
+@pytest.fixture
+def capture_menu_exec(monkeypatch):
+    """Intercept ``QMenu.exec`` in a module, so a context menu never blocks.
+
+    PySide6 ignores ``QMenu.exec`` patched onto the class: ``exec`` has a
+    static and an instance overload, and an instance call bypasses the class
+    attribute, so the real modal menu opens and the test hangs. A subclass
+    method does take effect, so this swaps the module's ``QMenu`` name for one.
+
+    Call it as ``capture_menu_exec(module, on_exec)``; ``on_exec(menu, *args)``
+    runs in place of the menu's event loop.
+    """
+    from PySide6.QtWidgets import QMenu
+
+    def install(module, on_exec):
+        class _CapturingMenu(QMenu):
+            def exec(self, *args, **kwargs):
+                return on_exec(self, *args, **kwargs)
+
+        monkeypatch.setattr(module, "QMenu", _CapturingMenu)
+
+    return install

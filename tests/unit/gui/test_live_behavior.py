@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from PyQt6.QtCore import QObject, QThread, pyqtSignal
+from PySide6.QtCore import QObject, QThread, Signal
 
 from glider.gui.panels.live_behavior import (
     KeypointMismatchError,
@@ -205,8 +205,8 @@ def test_reset_rearms_warmup(tiny_behavior_model):
 class _Driver(QObject):
     """Emits into the worker's slots so calls hop threads via queued connections."""
 
-    init = pyqtSignal(str, str, list)
-    frame = pyqtSignal(object)
+    init = Signal(str, str, list)
+    frame = Signal(object)
 
 
 def test_classifier_takes_its_names_from_the_backend(tiny_behavior_model):

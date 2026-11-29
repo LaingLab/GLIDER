@@ -1,6 +1,6 @@
 import pytest
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QLabel
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QLabel
 
 from glider.gui.node_graph.graph_view import NodeGraphView
 from glider.gui.runner.pi_dashboard import PiDashboard

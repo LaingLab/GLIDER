@@ -19,8 +19,8 @@ from __future__ import annotations
 from importlib.resources import files
 from pathlib import Path
 
-from PyQt6.QtCore import QSize
-from PyQt6.QtGui import QIcon
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QIcon
 
 # Sizes actually shipped under this directory. Keep in sync with the PNG files
 # on disk; Qt picks the best match for the current display DPI.

@@ -43,9 +43,9 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QSettings, Qt, pyqtSignal
-from PyQt6.QtGui import QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSettings, Qt, Signal
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import (
     QBoxLayout,
     QFrame,
     QLabel,
@@ -245,11 +245,11 @@ class LandingPage(QWidget):
         install_requested: A tool card's Install pressed, with the extra.
     """
 
-    new_requested = pyqtSignal()
-    open_requested = pyqtSignal()
-    recent_requested = pyqtSignal(str)
-    tool_chosen = pyqtSignal(str)
-    install_requested = pyqtSignal(str)
+    new_requested = Signal()
+    open_requested = Signal()
+    recent_requested = Signal(str)
+    tool_chosen = Signal(str)
+    install_requested = Signal(str)
 
     def __init__(
         self,

@@ -9,8 +9,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import numpy as np
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
     QHeaderView,
@@ -47,12 +47,12 @@ def _num(value: float) -> str:
 
 
 class RetrievalPanel(QWidget):
-    set_trial_start = pyqtSignal()
-    redraw_nest = pyqtSignal()
-    remove_nest = pyqtSignal(int)  # index into the nest periods
-    jump_to = pyqtSignal(float)  # seconds from the video's first frame
-    set_scale = pyqtSignal()
-    edit_protocol = pyqtSignal()
+    set_trial_start = Signal()
+    redraw_nest = Signal()
+    remove_nest = Signal(int)  # index into the nest periods
+    jump_to = Signal(float)  # seconds from the video's first frame
+    set_scale = Signal()
+    edit_protocol = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)

@@ -26,8 +26,8 @@ import math
 from dataclasses import dataclass, field
 
 import numpy as np
-from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import (
+from PySide6.QtCore import QLineF, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import (
     QBrush,
     QColor,
     QMouseEvent,
@@ -38,7 +38,7 @@ from PyQt6.QtGui import (
     QPolygonF,
     QWheelEvent,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QGraphicsEllipseItem,
     QGraphicsItem,
     QGraphicsLineItem,
@@ -95,9 +95,9 @@ class SegmentCanvas(QGraphicsView):
             :meth:`prompts` and answer with :meth:`set_proposal`.
     """
 
-    changed = pyqtSignal()
-    state_changed = pyqtSignal()
-    prompt_changed = pyqtSignal()
+    changed = Signal()
+    state_changed = Signal()
+    prompt_changed = Signal()
 
     def __init__(self, class_names: list[str], parent=None):
         super().__init__(parent)

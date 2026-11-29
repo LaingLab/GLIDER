@@ -5,8 +5,8 @@ from __future__ import annotations
 import cv2
 import numpy as np
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QSettings, Qt
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPoint, QPointF, QSettings, Qt
+from PySide6.QtWidgets import QApplication
 
 from glider.analysis.behavior.keypoint_schema import KeypointSchema
 from glider.gui.animal_annotator.canvas import LabelCanvas
@@ -195,7 +195,7 @@ def test_extract_label_and_export(qtbot, window, tmp_path):
     assert window._project.counts()["skipped"] == 1
     assert StudioProject.load(project.folder).frames[-1].skipped
 
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     shown = []
     qtbot_patch = pytest.MonkeyPatch()
@@ -238,7 +238,7 @@ def test_reopens_the_last_project(qtbot, tmp_path):
 
 
 def test_removing_a_video_drops_its_frames(qtbot, window, tmp_path, monkeypatch):
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     project = StudioProject.create(tmp_path / "proj", "Test", MOUSE)
     window.open_project(project.folder)
@@ -250,7 +250,7 @@ def test_removing_a_video_drops_its_frames(qtbot, window, tmp_path, monkeypatch)
 
 
 def _select(window, rows):
-    from PyQt6.QtCore import QItemSelectionModel
+    from PySide6.QtCore import QItemSelectionModel
 
     gallery = window._grid.gallery
     for row in rows:
@@ -486,7 +486,7 @@ def test_stepping_from_a_frame_the_filter_now_hides(qtbot, window, tmp_path):
 
 
 def test_question_mark_lists_shortcuts(window):
-    from PyQt6.QtWidgets import QLabel
+    from PySide6.QtWidgets import QLabel
 
     dialog = window._shortcuts_dialog()
     text = " ".join(label.text() for label in dialog.findChildren(QLabel))
@@ -557,7 +557,7 @@ def test_several_videos_in_one_extract_do_not_leak(qtbot, window, tmp_path):
 
 
 def test_videos_that_yield_no_frames_are_not_left_registered(qtbot, window, tmp_path, monkeypatch):
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
     project = StudioProject.create(tmp_path / "proj", "Test", MOUSE)
@@ -580,8 +580,8 @@ def test_file_actions_are_disabled_while_extracting(qtbot, window, tmp_path):
 
 
 def test_split_combo_ignores_the_wheel(qtbot, window, tmp_path):
-    from PyQt6.QtCore import QPoint, QPointF
-    from PyQt6.QtGui import QWheelEvent
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
 
     project = StudioProject.create(tmp_path / "proj", "Test", MOUSE)
     window.open_project(project.folder)
@@ -615,7 +615,7 @@ def test_stale_sam_status_leaves_the_hint_alone(qtbot, window, tmp_path):
 
 
 def test_removing_a_video_clears_undo(qtbot, window, tmp_path, monkeypatch):
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     project = StudioProject.create(tmp_path / "proj", "Test", MOUSE)
     window.open_project(project.folder)
@@ -659,7 +659,7 @@ def test_delete_selected_images(qtbot, window, tmp_path):
 
 
 def test_delete_key_and_bar_button_ask_to_delete_the_selection(qtbot, window, tmp_path):
-    from PyQt6.QtCore import Qt as _Qt
+    from PySide6.QtCore import Qt as _Qt
 
     project = StudioProject.create(tmp_path / "proj", "Test", MOUSE)
     window.open_project(project.folder)

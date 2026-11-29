@@ -14,7 +14,7 @@ instead flash the [prebuilt SD-card image](../runner/pi-kiosk.md).
     GLIDER runs on **Python 3.12**, the version CI tests. `uv` installs
     Python 3.12 for you, so you don't need to manage Python yourself. The Raspberry Pi is the
     exception: it uses the OS's own Python (3.11 on Bookworm) so it can see the
-    system's PyQt6.
+    system's OpenCV.
 
 ## From source
 
@@ -90,14 +90,15 @@ and Python version.
 
 === "Raspberry Pi"
 
-    On the Pi, PyQt6 comes from the system package manager (it's intentionally
-    *not* a core dependency), so the virtual environment must be the system
-    Python's, with access to its packages. Install with `uv pip` and start the
-    venv's own `glider`: `uv sync` and `uv run` would swap the venv for one on
-    the Python that `.python-version` pins, which cannot see apt's PyQt6.
+    On the Pi, OpenCV comes from the system package manager, so the virtual
+    environment must be the system Python's, with access to its packages.
+    Install with `uv pip` and start the venv's own `glider`: `uv sync` and
+    `uv run` would swap the venv for one on the Python that `.python-version`
+    pins, which cannot see apt's packages. Qt (PySide6) comes from pip with the
+    `rpi` extra.
 
     ```bash
-    sudo apt install python3-pyqt6 python3-pyqt6.qtsvg python3-pyqt6.qtopengl
+    sudo apt install python3-opencv libxcb-cursor0
     git clone https://github.com/LaingLab/glider.git
     cd glider
     uv venv --system-site-packages --python /usr/bin/python3
@@ -134,8 +135,8 @@ the `uv sync` command, e.g. `uv sync --extra pc --extra vision`.
 
 | Extra | What it adds |
 |---|---|
-| `pc` | PyQt6 + audio — the standard desktop install |
-| `rpi` | Raspberry Pi GPIO (gpiozero, lgpio) |
+| `pc` | PySide6 + audio — the standard desktop install |
+| `rpi` | PySide6 + Raspberry Pi GPIO (gpiozero, lgpio) |
 | `vision` | Pose/object [tracking](../camera-behavior/tracking.md) (YOLO / ultralytics) |
 | `audio` | Audio recording/playback |
 | `i2c` | I²C devices (ADS1x15, smbus2) — Linux/Pi only at runtime |

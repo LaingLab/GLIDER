@@ -10,10 +10,10 @@ import types
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
-from PyQt6.QtCore import QSettings  # noqa: E402
-from PyQt6.QtWidgets import QMainWindow, QMessageBox  # noqa: E402
+from PySide6.QtCore import QSettings  # noqa: E402
+from PySide6.QtWidgets import QMainWindow, QMessageBox  # noqa: E402
 
 from glider.first_run import FIRST_RUN_COMPLETE_KEY  # noqa: E402
 from glider.gui import main_window as main_window_module  # noqa: E402

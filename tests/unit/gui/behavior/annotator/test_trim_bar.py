@@ -69,9 +69,9 @@ _APP = None  # module-global so the QApplication wrapper isn't GC'd mid-test
 def _app():
     global _APP
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError:
-        pytest.skip("PyQt6 required")
+        pytest.skip("PySide6 required")
     _APP = QApplication.instance() or QApplication([])
     return _APP
 

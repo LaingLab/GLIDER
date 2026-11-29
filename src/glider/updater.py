@@ -37,9 +37,9 @@ from pathlib import Path
 from typing import NamedTuple
 
 import httpx
-from PyQt6.QtCore import QObject, QSettings, QThread, QUrl, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import QMessageBox, QWidget
+from PySide6.QtCore import QObject, QSettings, QThread, QUrl, Signal, Slot
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QMessageBox, QWidget
 
 from glider._version import __version__
 from packaging import version
@@ -258,7 +258,7 @@ class _UpdateFetcher(QThread):
     is trivial. The parent :class:`UpdateChecker` owns this thread.
     """
 
-    result = pyqtSignal(object)  # emits UpdateInfo | None
+    result = Signal(object)  # emits UpdateInfo | None
 
     def run(self) -> None:  # pragma: no cover — thin wrapper; logic in fetch_latest_release
         self.result.emit(fetch_update())
@@ -280,7 +280,7 @@ class UpdateChecker(QObject):
     # Emitted after every check, regardless of outcome. Mostly useful for
     # tests, but also consumed by e.g. a status-bar "last checked" indicator
     # if anyone wants to wire one up later.
-    check_complete = pyqtSignal(object)  # UpdateInfo | None
+    check_complete = Signal(object)  # UpdateInfo | None
 
     def __init__(
         self,
@@ -315,7 +315,7 @@ class UpdateChecker(QObject):
 
     # --- Internals ---
 
-    @pyqtSlot(object)
+    @Slot(object)
     def _on_result(self, info: UpdateInfo | None) -> None:
         """Handle the worker's result on the GUI thread."""
         self.check_complete.emit(info)
@@ -410,7 +410,7 @@ def schedule_startup_check(main_window: QWidget, *, delay_ms: int = 3000) -> Upd
     would be garbage-collected mid-flight). Callers should store the returned
     reference on the main window.
     """
-    from PyQt6.QtCore import QTimer
+    from PySide6.QtCore import QTimer
 
     checker = UpdateChecker(main_window)
     # Delay so the first-paint isn't competing with a cold-start network

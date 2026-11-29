@@ -23,8 +23,8 @@ import logging
 from pathlib import Path
 
 import pandas as pd
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QFrame,
@@ -59,7 +59,7 @@ class AnalysisPanel(QWidget):
 
     # Fires after a recording successfully loads — useful for hosts that
     # want to react (status bar updates, window title changes, etc.).
-    recording_loaded = pyqtSignal(Path)
+    recording_loaded = Signal(Path)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)

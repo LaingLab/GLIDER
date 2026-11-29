@@ -8,8 +8,8 @@ of nodes, connections, and interactive editing.
 import logging
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import (
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import (
     QBrush,
     QDragEnterEvent,
     QDragMoveEvent,
@@ -21,7 +21,7 @@ from PyQt6.QtGui import (
     QTransform,
     QWheelEvent,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QGraphicsProxyWidget,
     QGraphicsScene,
     QGraphicsView,
@@ -207,15 +207,15 @@ class NodeGraphView(QGraphicsView):
     """
 
     # Signals
-    node_created = pyqtSignal(str, float, float)  # node_type, x, y
-    node_deleted = pyqtSignal(str)  # node_id
-    node_selected = pyqtSignal(str)  # node_id
-    node_moved = pyqtSignal(str, float, float)  # node_id, x, y
-    connection_created = pyqtSignal(
+    node_created = Signal(str, float, float)  # node_type, x, y
+    node_deleted = Signal(str)  # node_id
+    node_selected = Signal(str)  # node_id
+    node_moved = Signal(str, float, float)  # node_id, x, y
+    connection_created = Signal(
         str, int, str, int, str
     )  # from_node, from_port, to_node, to_port, conn_type
-    connection_deleted = pyqtSignal(str)  # connection_id
-    locked_changed = pyqtSignal(bool)  # emitted only when the lock actually flips
+    connection_deleted = Signal(str)  # connection_id
+    locked_changed = Signal(bool)  # emitted only when the lock actually flips
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)

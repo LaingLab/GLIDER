@@ -10,8 +10,8 @@ import logging
 import uuid
 from typing import TYPE_CHECKING, Any
 
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
@@ -82,9 +82,9 @@ def merge_behavior_setting(state: dict, behavior_key: str, field_key: str, value
 class NodeEditorController(QObject):
     """Controller for node graph callbacks and properties panel."""
 
-    flow_functions_changed = pyqtSignal()
-    undo_redo_changed = pyqtSignal()
-    status_message = pyqtSignal(str, int)  # message, timeout_ms
+    flow_functions_changed = Signal()
+    undo_redo_changed = Signal()
+    status_message = Signal(str, int)  # message, timeout_ms
 
     def __init__(
         self,
@@ -728,7 +728,7 @@ class NodeEditorController(QObject):
                 )
                 props_layout.addRow(f"PWM Value ({lo}-{hi}):", pwm_spin)
             else:
-                from PyQt6.QtWidgets import QRadioButton
+                from PySide6.QtWidgets import QRadioButton
 
                 value_layout = QHBoxLayout()
                 high_radio = QRadioButton("HIGH")

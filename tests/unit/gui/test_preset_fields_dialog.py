@@ -1,5 +1,5 @@
 import pytest
-from PyQt6.QtCore import Qt
+from PySide6.QtCore import Qt
 
 from glider.core.experiment_session import RunField
 from glider.gui.dialogs.preset_fields_dialog import PresetFieldsDialog

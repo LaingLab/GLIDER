@@ -1,7 +1,7 @@
 """
 GLIDER GUI Shell
 
-The PyQt6 application that provides the visual interface.
+The PySide6 application that provides the visual interface.
 Acts as the View and Controller in the MVC paradigm.
 
 Supports two distinct modes:

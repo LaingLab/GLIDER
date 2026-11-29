@@ -29,8 +29,8 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -108,8 +108,8 @@ class ToolsPage(QWidget):
             button is pressed.
     """
 
-    tool_chosen = pyqtSignal(str)
-    install_requested = pyqtSignal(str)
+    tool_chosen = Signal(str)
+    install_requested = Signal(str)
 
     def __init__(
         self,

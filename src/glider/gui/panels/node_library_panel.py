@@ -8,9 +8,9 @@ custom device, flow function, and zone node sections.
 import logging
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QMimeData, Qt, pyqtSignal
-from PyQt6.QtGui import QDrag
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QMimeData, Qt, Signal
+from PySide6.QtGui import QDrag
+from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMenu,
@@ -113,7 +113,7 @@ class EditableDraggableButton(DraggableNodeButton):
 class NodeLibraryPanel(QWidget):
     """Panel for the node library with draggable node items."""
 
-    status_message = pyqtSignal(str, int)  # message, timeout_ms
+    status_message = Signal(str, int)  # message, timeout_ms
 
     def __init__(self, session_fn, graph_view: "NodeGraphView", parent=None):
         """

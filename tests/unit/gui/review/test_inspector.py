@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
-from PyQt6.QtGui import QColor  # noqa: E402
+from PySide6.QtGui import QColor  # noqa: E402
 
 from glider.gui.review.inspector import Inspector, MarkerRow  # noqa: E402
 from glider.gui.styles import colors  # noqa: E402
@@ -90,7 +90,7 @@ def test_the_movement_prose_is_the_tiles_tooltip(inspector):
 
 
 def test_the_session_tab_holds_only_the_summary(inspector):
-    from PyQt6.QtWidgets import QAbstractButton, QAbstractSpinBox
+    from PySide6.QtWidgets import QAbstractButton, QAbstractSpinBox
 
     session = inspector.widget(2)
     assert inspector.tabText(2) == "Session"
@@ -237,8 +237,8 @@ def test_tab_titles_scroll_instead_of_eliding(qtbot):
     """macOS's style elides tab titles and drops the scroll arrows, so four
     tabs in a 300 px inspector read "Ra... Sess... Mark... Retrie...". The
     inspector must keep whole titles and scroll, whatever the style prefers."""
-    from PyQt6.QtCore import Qt
-    from PyQt6.QtWidgets import QApplication, QProxyStyle, QStyle
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication, QProxyStyle, QStyle
 
     class ElidingStyle(QProxyStyle):  # what the native macOS style answers
         def styleHint(self, hint, option=None, widget=None, data=None):

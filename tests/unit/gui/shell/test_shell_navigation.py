@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QSettings
+from PySide6.QtCore import QSettings
 
 from glider.gui.main_window import (
     PAGE_BUILDER,
@@ -268,7 +268,7 @@ def test_a_failed_open_from_landing_stays_on_landing(
 ):
     """A mis-click must not dump the user onto an empty Builder and call that
     'opened'."""
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     window = main_window_factory(desktop_mode=True)
     window.show()
@@ -290,7 +290,7 @@ def test_create_main_window_does_not_navigate_off_the_landing_page(qtbot, tmp_pa
     """
     import asyncio
 
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     from glider.__main__ import create_main_window
     from glider.core.glider_core import GliderCore
@@ -320,7 +320,7 @@ def test_startup_with_a_file_draws_its_graph(qtbot, tmp_path):
     import asyncio
     import shutil
 
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     from glider.core.glider_core import GliderCore
     from glider.gui.main_window import MainWindow
@@ -409,8 +409,8 @@ def test_an_unavailable_card_offers_to_install_its_extra(qtbot):
 
 
 def test_landing_title_has_no_subtitle_or_letter_spacing(qtbot, tmp_path):
-    from PyQt6.QtCore import QSettings
-    from PyQt6.QtWidgets import QLabel
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QLabel
 
     from glider.gui.styles import load_stylesheet
 

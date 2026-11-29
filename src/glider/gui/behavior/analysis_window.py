@@ -21,9 +21,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
-from PyQt6.QtCore import QPoint, QSettings, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QFontMetrics, QIcon, QKeySequence, QPainter, QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QPoint, QSettings, Qt, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor, QFontMetrics, QIcon, QKeySequence, QPainter, QPixmap
+from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QDialog,
@@ -131,7 +131,7 @@ logger = logging.getLogger(__name__)
 class _DropTarget(QWidget):
     """Takes dropped files and folders, and says which."""
 
-    dropped = pyqtSignal(list)
+    dropped = Signal(list)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -151,7 +151,7 @@ class _DropTarget(QWidget):
 class _ClickablePill(StatusPill):
     """A pill that does something when clicked (only while it is marked clickable)."""
 
-    clicked = pyqtSignal()
+    clicked = Signal()
 
     def set_clickable(self, on: bool, tip: str | None = None) -> None:
         """*tip* replaces the tooltip; None leaves whatever was set."""
@@ -422,7 +422,7 @@ class AnalysisWindow(QMainWindow):
 
     #: The experiment's type, as the user picked it in the top bar. Setting it
     #: from outside (:meth:`set_experiment_type`) does not announce it.
-    experiment_type_chosen = pyqtSignal(str)
+    experiment_type_chosen = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)

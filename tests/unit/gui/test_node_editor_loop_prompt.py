@@ -10,7 +10,7 @@ and read the built properties widget.
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QCheckBox
+from PySide6.QtWidgets import QCheckBox
 
 from glider.gui.panels.node_editor_controller import NodeEditorController
 
