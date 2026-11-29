@@ -2151,11 +2151,15 @@ class CameraPanel(QWidget):
         Looks the bar up rather than calling ``QMainWindow.statusBar()``, which
         would create one on a window built without it (the Pi's).
         """
-        bar = self.window().findChild(QStatusBar, options=Qt.FindChildOption.FindDirectChildrenOnly)
-        if bar is None:
+        window = self.window()
+        has_bar = window.findChild(QStatusBar, options=Qt.FindChildOption.FindDirectChildrenOnly)
+        if has_bar is None or not hasattr(window, "statusBar"):
             logger.info("%s", message)
             return
-        bar.showMessage(message, 5000)
+        # The window's own bar, not whichever child findChild meets first: a
+        # bar replaced by setStatusBar can still be a child until Qt deletes
+        # it, and PySide6 returns it first.
+        window.statusBar().showMessage(message, 5000)
 
     def _parse_keypoint_names(self) -> list[str]:
         """Split the keypoint-names field into a trimmed, non-empty name list."""

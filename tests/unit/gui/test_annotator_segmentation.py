@@ -32,10 +32,10 @@ def _view(canvas, x: float, y: float) -> QPoint:
 
 
 def _click(qtbot, canvas, x, y, button=Qt.MouseButton.LeftButton, modifier=None):
-    kwargs = {"pos": _view(canvas, x, y)}
-    if modifier is not None:
-        kwargs["modifier"] = modifier
-    qtbot.mouseClick(canvas.viewport(), button, **kwargs)
+    # Positional: PySide6's QTest names the modifier argument ``stateKey``.
+    if modifier is None:
+        modifier = Qt.KeyboardModifier.NoModifier
+    qtbot.mouseClick(canvas.viewport(), button, modifier, _view(canvas, x, y))
 
 
 def _drag(qtbot, canvas, start, end):

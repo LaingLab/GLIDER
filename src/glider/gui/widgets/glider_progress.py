@@ -17,6 +17,20 @@ from PySide6.QtWidgets import QProgressBar, QSizePolicy
 
 from glider.gui.styles import colors
 
+
+def _round_pen(color, width: float, *, join: bool = False) -> QPen:
+    """A pen with round caps (and, with *join*, round joins).
+
+    Built with setters: PySide6's ``QPen`` constructor takes no ``cap=`` or
+    ``join=`` keywords.
+    """
+    pen = QPen(color, width)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    if join:
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    return pen
+
+
 __all__ = ["GliderProgress"]
 
 FRAME_MS = 33
@@ -110,10 +124,10 @@ class GliderProgress(QProgressBar):
         x_track = left + (right - left) * self._shown
 
         # track and the distance flown
-        p.setPen(QPen(_TRACK, 3, cap=Qt.PenCapStyle.RoundCap))
+        p.setPen(_round_pen(_TRACK, 3))
         p.drawLine(QPointF(left, ground), QPointF(right, ground))
         if self._shown > 0.002:
-            p.setPen(QPen(_FILL, 3, cap=Qt.PenCapStyle.RoundCap))
+            p.setPen(_round_pen(_FILL, 3))
             p.drawLine(QPointF(left, ground), QPointF(x_track, ground))
         if label:
             p.setPen(_FG)
@@ -166,7 +180,7 @@ def _limb(
     shin = swing - fold
     ankle = knee + QPointF(math.sin(shin) * lower, math.cos(shin) * lower)
     toe = ankle + QPointF(width * 1.3, 0)
-    p.setPen(QPen(color, width, cap=Qt.PenCapStyle.RoundCap, join=Qt.PenJoinStyle.RoundJoin))
+    p.setPen(_round_pen(color, width, join=True))
     p.setBrush(Qt.BrushStyle.NoBrush)
     p.drawPolyline([hip, knee, ankle, toe])
 
@@ -203,7 +217,7 @@ def _draw_mouse(p: QPainter, x: float, y: float, scale: float, tick: int) -> Non
 
     tail = QPainterPath(QPointF(-56, 8))
     tail.cubicTo(-80, 16 + sway, -100, -2 - sway, -126, 6 + sway)
-    p.setPen(QPen(_FG, 3, cap=Qt.PenCapStyle.RoundCap))
+    p.setPen(_round_pen(_FG, 3))
     p.setBrush(Qt.BrushStyle.NoBrush)
     p.drawPath(tail)
 
@@ -225,7 +239,7 @@ def _draw_mouse(p: QPainter, x: float, y: float, scale: float, tick: int) -> Non
     p.drawEllipse(QPointF(62, -8), 3.5, 3.5)
     p.setBrush(_NOSE)
     p.drawEllipse(QPointF(96, 3), 3.5, 3.5)
-    p.setPen(QPen(_FAR, 1.2, cap=Qt.PenCapStyle.RoundCap))
+    p.setPen(_round_pen(_FAR, 1.2))
     p.drawLine(QPointF(84, 2), QPointF(108, -4))
     p.drawLine(QPointF(84, 5), QPointF(108, 7))
 

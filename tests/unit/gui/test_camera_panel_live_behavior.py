@@ -202,6 +202,9 @@ def test_live_behavior_valid_flow_updates_preview(
 
     with qtbot.waitSignal(worker.ready, timeout=5000):
         pass  # ready is emitted from initialize kicked off by the click
+    # waitSignal returns on the worker's thread under PySide6; the panel's own
+    # slot is queued to the main thread, so let it run before checking.
+    qtbot.waitUntil(lambda: panel._behavior_running, timeout=5000)
 
     # Vocab is pushed to the preview and the button flips to Stop/running.
     assert panel._preview._vocab == list(tiny_behavior_model.classes)

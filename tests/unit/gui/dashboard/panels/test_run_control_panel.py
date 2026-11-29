@@ -192,10 +192,13 @@ def test_run_clock_uses_the_ui_font_with_steady_digits(qtbot, mock_core):
     assert "mono" not in font.family().lower() and "menlo" not in font.family().lower()
     metrics = panel._timer.fontMetrics()
     widths = {metrics.horizontalAdvance(d) for d in "0123456789"}
-    if len(widths) > 1 and font.family() not in ("Helvetica Neue", "Segoe UI", "Roboto"):
+    # fontInfo() is the face actually drawn; font().family() can be the one
+    # the stylesheet asked for, installed or not.
+    drawn = panel._timer.fontInfo().family()
+    if len(widths) > 1 and drawn not in ("Helvetica Neue", "Segoe UI", "Roboto"):
         pytest.skip(
             f"none of the clock's fonts (Helvetica Neue, Segoe UI, Roboto) is installed; "
-            f"the fallback {font.family()!r} has proportional digits"
+            f"the fallback {drawn!r} has proportional digits"
         )
     assert len(widths) == 1, widths
 
