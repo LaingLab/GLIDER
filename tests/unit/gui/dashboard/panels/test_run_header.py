@@ -270,14 +270,14 @@ def test_touch_header_stays_without_title_after_a_refresh(qtbot, mock_core):
 
 
 def test_touch_header_lays_tags_out_in_two_columns(qtbot, mock_core):
-    from PyQt6.QtWidgets import QGridLayout
+    from PySide6.QtWidgets import QGridLayout
 
     h = _header(qtbot, mock_core, touch=True)
     assert isinstance(h._tags.layout(), QGridLayout)
 
 
 def test_desktop_header_keeps_title_picker_and_one_row(qtbot, mock_core):
-    from PyQt6.QtWidgets import QHBoxLayout
+    from PySide6.QtWidgets import QHBoxLayout
 
     h = _header(qtbot, mock_core)
     assert h._title.isVisibleTo(h) and h._picker.isVisibleTo(h)

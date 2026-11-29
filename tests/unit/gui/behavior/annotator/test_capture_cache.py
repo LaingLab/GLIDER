@@ -91,14 +91,14 @@ def test_clip_player_uses_injected_cache(monkeypatch, tmp_path):
     """When a VideoCaptureCache is passed to ClipPlayer, the player gets its
     cv2.VideoCapture from the cache instead of opening one privately.
 
-    Skips if PyQt6 / OpenCV aren't available.
+    Skips if PySide6 / OpenCV aren't available.
     """
     pytest = __import__("pytest")
     try:
         import cv2  # noqa: F401
-        from PyQt6.QtWidgets import QApplication  # noqa: F401
+        from PySide6.QtWidgets import QApplication  # noqa: F401
     except ImportError:
-        pytest.skip("PyQt6 + OpenCV required")
+        pytest.skip("PySide6 + OpenCV required")
     from glider.gui.behavior.annotator import capture_cache
     from glider.gui.behavior.annotator.clip_player import ClipPlayer
 
@@ -109,7 +109,7 @@ def test_clip_player_uses_injected_cache(monkeypatch, tmp_path):
     video = tmp_path / "fake.mp4"
     video.write_bytes(b"")
 
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     _app = QApplication.instance() or QApplication([])
     cache = capture_cache.VideoCaptureCache(max_open=2)

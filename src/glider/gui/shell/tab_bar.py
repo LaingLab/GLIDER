@@ -33,8 +33,8 @@ part carries an ``objectName`` and ``desktop.qss`` owns the appearance.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
     QHBoxLayout,
@@ -84,7 +84,7 @@ class ShellTabBar(QFrame):
             presses a tab. Never emitted by :meth:`set_current`.
     """
 
-    tab_selected = pyqtSignal(str)
+    tab_selected = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)

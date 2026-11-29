@@ -81,16 +81,16 @@ def clamp_trim_bounds(
 
 
 # ---------------------------------------------------------------------------
-# Widget (only defined when PyQt6 is available — the helpers above don't
+# Widget (only defined when PySide6 is available — the helpers above don't
 # need it, so importing this module stays cheap and Qt-free for tests).
 # ---------------------------------------------------------------------------
 try:
-    from PyQt6.QtCore import pyqtSignal
-    from PyQt6.QtGui import QColor, QPainter
-    from PyQt6.QtWidgets import QWidget
+    from PySide6.QtCore import Signal
+    from PySide6.QtGui import QColor, QPainter
+    from PySide6.QtWidgets import QWidget
 
     # Inside the guard with the Qt imports: colors builds QColor objects at
-    # module scope, so it is no more importable without PyQt6 than they are.
+    # module scope, so it is no more importable without PySide6 than they are.
     from glider.gui.styles import colors
 
     _HAVE_QT = True
@@ -111,7 +111,7 @@ if _HAVE_QT:
         player's loop bounds so the loop always previews the current trim.
         """
 
-        bounds_changed = pyqtSignal(int, int)
+        bounds_changed = Signal(int, int)
 
         def __init__(self, parent=None):
             super().__init__(parent)

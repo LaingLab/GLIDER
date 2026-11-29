@@ -7,8 +7,8 @@ import math
 import cv2
 import numpy as np
 import pytest
-from PyQt6.QtCore import QPointF, QSettings, Qt
-from PyQt6.QtWidgets import QMenu
+from PySide6.QtCore import QPointF, QSettings, Qt
+from PySide6.QtWidgets import QMenu
 
 from glider.gui.animal_annotator.canvas import SKELETON, LabelCanvas
 from glider.gui.animal_annotator.window import AnimalAnnotatorWindow
@@ -277,7 +277,7 @@ def test_new_projects_store_the_template_layout(tmp_path):
 
 
 def test_no_connection_lines_are_drawn(qtbot, canvas):
-    from PyQt6.QtWidgets import QGraphicsLineItem
+    from PySide6.QtWidgets import QGraphicsLineItem
 
     from glider.gui.animal_annotator.canvas import SEQUENTIAL
 

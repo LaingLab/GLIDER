@@ -27,7 +27,7 @@ classifiers = [
 ]
 
 dependencies = [
-    # GLIDER itself (PyQt6, pyqtgraph, numpy, OpenCV, Ultralytics) is the host
+    # GLIDER itself (PySide6, pyqtgraph, numpy, OpenCV, Ultralytics) is the host
     # application, not a dependency: depending on it would make the two versions
     # fight at install time, as for glider-maimu. The depth model additionally
     # needs ultralytics>=8.4.192; without it the lift runs on the mask and

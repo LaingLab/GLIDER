@@ -169,7 +169,7 @@ def _form(qtbot, **meta):
 
 
 def test_the_protocol_box_is_the_type_dropdown(qtbot):
-    from PyQt6.QtWidgets import QFormLayout
+    from PySide6.QtWidgets import QFormLayout
 
     form, _md = _form(qtbot)
     combo, layout = form._protocol_combo, form._info_layout

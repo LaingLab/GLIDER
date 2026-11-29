@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 RECORDING = os.environ.get("GLIDER_REVIEW_RECORDING")
 
@@ -28,7 +28,7 @@ pytestmark = [
 
 
 def test_a_real_recording_opens_and_measures(qtbot, tmp_path, monkeypatch):
-    from PyQt6.QtCore import QSettings
+    from PySide6.QtCore import QSettings
 
     import glider.gui.behavior.analysis_window as review
     from glider.analysis import Session

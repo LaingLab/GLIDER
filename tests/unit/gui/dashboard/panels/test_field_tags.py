@@ -1,5 +1,5 @@
 import pytest
-from PyQt6.QtCore import Qt
+from PySide6.QtCore import Qt
 
 from glider.gui.dashboard.panels.field_tags import FieldTags, TagField
 
@@ -94,7 +94,7 @@ def test_escape_then_focus_loss_does_not_commit(qtbot, tags):
 
 
 def test_rebuild_leaves_only_current_chips(tags):
-    from PyQt6.QtWidgets import QPushButton
+    from PySide6.QtWidgets import QPushButton
 
     tags.set_fields([TagField("a", "A"), TagField("b", "B"), TagField("c", "C")])
     tags.set_fields([TagField("a", "A")])
@@ -150,7 +150,7 @@ def test_grid_survives_a_rebuild_and_a_cancelled_edit(qtbot):
 
 
 def test_default_is_still_a_single_row(qtbot, tags):
-    from PyQt6.QtWidgets import QHBoxLayout
+    from PySide6.QtWidgets import QHBoxLayout
 
     assert isinstance(tags.layout(), QHBoxLayout)
 

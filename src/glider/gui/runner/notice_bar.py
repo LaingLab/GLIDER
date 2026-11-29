@@ -12,9 +12,9 @@ seen it, not be buried by a "Saved".
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QMouseEvent, QTextLayout, QTextOption
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QMouseEvent, QTextLayout, QTextOption
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton
 
 from glider.gui.styles import restyle
 

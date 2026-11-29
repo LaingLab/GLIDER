@@ -75,7 +75,7 @@ _Scope: the principal runtime ownership model. The chart shows responsibility bo
 
 ```mermaid
 flowchart TB
-    UI[PyQt6 Builder or Runner UI] --> Core[GliderCore]
+    UI[PySide6 Builder or Runner UI] --> Core[GliderCore]
     Core --> Session[ExperimentSession]
     Core --> Flow[FlowEngine]
     Core --> Hardware[HardwareManager]
@@ -226,11 +226,11 @@ Directory-based plugins are also supported, but they execute Python code and are
 
 ## Installation, environments, and deployment
 
-GLIDER runs on Python 3.12, the only version CI tests; the Raspberry Pi runs on its operating system's own Python (3.11 on Bookworm) so that the system PyQt6 is visible. The base package keeps several capability groups optional so an installation can match the machine and experiment:
+GLIDER runs on Python 3.12, the only version CI tests; the Raspberry Pi runs on its operating system's own Python (3.11 on Bookworm) so that the system OpenCV is visible. The base package keeps several capability groups optional so an installation can match the machine and experiment:
 
 | Extra | Adds |
 | --- | --- |
-| `pc` | PyQt6 and desktop audio dependencies. |
+| `pc` | PySide6 and desktop audio dependencies. |
 | `rpi` | Raspberry Pi GPIO dependencies. |
 | `vision` | Ultralytics YOLO and ByteTrack's `lap` dependency. |
 | `audio` | Audio recording and playback dependencies. |
@@ -239,7 +239,7 @@ GLIDER runs on Python 3.12, the only version CI tests; the Raspberry Pi runs on 
 | `behavior` | UMAP, HDBSCAN, scikit-learn, LightGBM, matplotlib, and YAML support. |
 | `dev` | Development and test tooling plus the broad desktop/vision/behavior stack. |
 
-Desktop installation targets Windows, macOS, and Linux. Raspberry Pi deployment uses system PyQt6 and a virtual environment with access to system site packages. The repository also contains packaging for a Pi kiosk image; macOS and Windows install from source. A prebuilt Pi kiosk can auto-start Runner mode, but deployment documentation should be checked against the particular release image rather than assumed from source alone.
+Desktop installation targets Windows, macOS, and Linux. Raspberry Pi deployment installs PySide6 from pip and uses a virtual environment with access to system site packages for OpenCV. The repository also contains packaging for a Pi kiosk image; macOS and Windows install from source. A prebuilt Pi kiosk can auto-start Runner mode, but deployment documentation should be checked against the particular release image rather than assumed from source alone.
 
 ## Testing and evidence boundaries
 

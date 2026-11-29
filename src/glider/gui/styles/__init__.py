@@ -6,7 +6,7 @@ import re
 import warnings
 from pathlib import Path
 
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtWidgets import QWidget
 
 from glider.gui.styles import (
     colors,  # noqa: F401

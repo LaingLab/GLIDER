@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtGui import QPalette
-from PyQt6.QtWidgets import (
+from PySide6.QtGui import QPalette
+from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractScrollArea,
     QScrollArea,
@@ -139,7 +139,7 @@ def test_the_pi_scrolls_its_panels_by_finger_and_desktop_does_not(qtbot, main_wi
     animals = w._experiment_page.built_sections()["animals"].findChild(QAbstractItemView)
     assert animals.verticalScrollMode() == QAbstractItemView.ScrollMode.ScrollPerPixel
     # Headers are left alone: a drag on one resizes a column.
-    from PyQt6.QtWidgets import QHeaderView, QScroller
+    from PySide6.QtWidgets import QHeaderView, QScroller
 
     headers = w._hardware_panel.findChildren(QHeaderView) + animals.parentWidget().findChildren(
         QHeaderView
@@ -152,7 +152,7 @@ def test_the_pi_scrolls_its_panels_by_finger_and_desktop_does_not(qtbot, main_wi
 
 def _moves_reach(qtbot, widget) -> int:
     """Mouse moves a quick drag across ``widget`` delivers to it."""
-    from PyQt6.QtCore import QEvent, QObject, QPoint, Qt
+    from PySide6.QtCore import QEvent, QObject, QPoint, Qt
 
     class _Count(QObject):
         moves = 0
@@ -175,7 +175,7 @@ def _moves_reach(qtbot, widget) -> int:
 
 
 def test_the_desktop_switch_releases_the_pi_scrollers(qtbot, main_window_factory):
-    from PyQt6.QtWidgets import QLabel
+    from PySide6.QtWidgets import QLabel
 
     w = _pi(qtbot, main_window_factory)
     w.switch_to_builder()
@@ -242,8 +242,8 @@ def test_the_first_dashboard_visit_fits_the_flow(qtbot, main_window_factory):
 def test_taps_still_reach_controls_inside_the_finger_scrolled_areas(
     qtbot, main_window_factory, monkeypatch
 ):
-    from PyQt6.QtCore import Qt
-    from PyQt6.QtWidgets import QPushButton
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QPushButton
 
     w = _pi(qtbot, main_window_factory)
     assert w._load_experiment_path(str(_EXAMPLE))

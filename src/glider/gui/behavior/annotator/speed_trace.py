@@ -23,9 +23,9 @@ status line says why.
 from __future__ import annotations
 
 import numpy as np
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen
-from PyQt6.QtWidgets import QSizePolicy, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
+from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from glider.gui.behavior.annotator.speed_source import SessionSpeed
 from glider.gui.behavior.annotator.trim_bar import TRACK_MARGIN, frame_to_x, track_width

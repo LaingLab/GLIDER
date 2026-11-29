@@ -14,9 +14,9 @@ from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
-from PyQt6.QtCore import QPoint, QSettings, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPixmap, QResizeEvent
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QPoint, QSettings, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPixmap, QResizeEvent
+from PySide6.QtWidgets import (
     QBoxLayout,
     QButtonGroup,
     QCheckBox,
@@ -130,11 +130,11 @@ class ZonePreviewWidget(QLabel):
     arrow keys nudge it (Shift for bigger steps).
     """
 
-    zone_defined = pyqtSignal(object)  # Emits Zone object
+    zone_defined = Signal(object)  # Emits Zone object
     #: The selected zone's id, or None when the selection is cleared.
-    zone_selected = pyqtSignal(object)
+    zone_selected = Signal(object)
     #: A zone's id after a drag or nudge has moved it.
-    zone_moved = pyqtSignal(str)
+    zone_moved = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -640,7 +640,7 @@ class ZoneDialog(QDialog):
             logger, the node library's zone list) need telling as it happens.
     """
 
-    zones_changed = pyqtSignal()
+    zones_changed = Signal()
 
     def __init__(
         self,

@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from PyQt6.QtCore import QSize
-    from PyQt6.QtWidgets import QApplication, QWidget
+    from PySide6.QtCore import QSize
+    from PySide6.QtWidgets import QApplication, QWidget
 
 logger = logging.getLogger(__name__)
 
@@ -78,13 +78,13 @@ class ViewManager:
     def screen_size(self) -> "QSize":
         """Get the primary screen size."""
         if self._screen_size is None:
-            from PyQt6.QtWidgets import QApplication
+            from PySide6.QtWidgets import QApplication
 
             screen = QApplication.primaryScreen()
             if screen:
                 self._screen_size = screen.size()
             else:
-                from PyQt6.QtCore import QSize
+                from PySide6.QtCore import QSize
 
                 self._screen_size = QSize(1920, 1080)
         return self._screen_size
@@ -227,7 +227,7 @@ class ViewManager:
 
     def get_window_flags(self):
         """Get appropriate window flags for current mode."""
-        from PyQt6.QtCore import Qt
+        from PySide6.QtCore import Qt
 
         if self.is_runner_mode:
             # Frameless fullscreen for kiosk mode
@@ -240,7 +240,7 @@ class ViewManager:
         if not self.is_runner_mode:
             return
 
-        from PyQt6.QtWidgets import QScroller
+        from PySide6.QtWidgets import QScroller
 
         # Enable kinetic scrolling
         QScroller.grabGesture(widget, QScroller.ScrollerGestureType.LeftMouseButtonGesture)

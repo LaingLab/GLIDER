@@ -16,7 +16,7 @@ they just typed.
 """
 
 import pytest
-from PyQt6.QtCore import Qt
+from PySide6.QtCore import Qt
 
 from glider.core.experiment_session import Subject
 from glider.core.vocabulary import DEFAULT_ROUTES, DEFAULT_SEXES, Vocabulary, load, save
@@ -613,7 +613,7 @@ def test_typing_a_term_that_is_a_prefix_of_a_longer_one_records_what_was_typed(
 def test_every_vocabulary_combo_completes_in_a_popup(dialog, vocab):
     """The mechanism, pinned for all five: inline completion is the default,
     so a combo built without changing it silently gets the old behaviour."""
-    from PyQt6.QtWidgets import QCompleter
+    from PySide6.QtWidgets import QCompleter
 
     d = dialog(vocabulary=vocab)
 

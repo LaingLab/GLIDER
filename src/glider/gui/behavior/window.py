@@ -1,7 +1,7 @@
 """Behavior Analysis window: Annotate / Train / Apply tabs.
 
 Drives the Qt-free behavior cores (:mod:`glider.analysis.behavior`) through
-the :class:`~PyQt6.QtCore.QThread` workers in :mod:`glider.gui.behavior.workers`,
+the :class:`~PySide6.QtCore.QThread` workers in :mod:`glider.gui.behavior.workers`,
 following the worker-on-a-thread shape used throughout GLIDER (see
 ``glider.gui.panels.camera_panel``'s tracking-run thread).
 
@@ -21,8 +21,8 @@ import logging
 from pathlib import Path
 from typing import NamedTuple
 
-from PyQt6.QtCore import Qt, QThread, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
@@ -308,7 +308,7 @@ class BehaviorAnalysisWindow(QMainWindow):
 
     #: An Apply output folder to open in Session Review. The main window owns
     #: that window, so this one only says which folder.
-    open_in_session_review = pyqtSignal(str)
+    open_in_session_review = Signal(str)
 
     def __init__(self, project_dir: Path | None = None, parent=None):
         super().__init__(parent)
@@ -327,6 +327,11 @@ class BehaviorAnalysisWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.setObjectName("StepTabs")
         self.tabs.setDocumentMode(True)
+        # No native tab-bar base: on macOS it paints its own grey bar and a
+        # raised selected tab, so the steps would not match the other tools'
+        # step strips (tools.qss draws the bar instead).
+        self.tabs.tabBar().setDrawBase(False)
+        self.tabs.tabBar().setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.annotate_tab = AnnotateTab(self.project_dir)
         self.tabs.addTab(self.annotate_tab, "Annotate")
         self.train_tab = TrainTab()
@@ -337,7 +342,7 @@ class BehaviorAnalysisWindow(QMainWindow):
         self.tabs.addTab(self.review_tab, "Review")
         self.apply_tab = ApplyTab()
         self.tabs.addTab(self.apply_tab, "Apply")
-        self.apply_tab.scored.connect(lambda _n: self.set_step_done(3, True))
+        self.apply_tab.scored.connect(self._on_apply_scored)
         self.apply_tab.open_in_session_review.connect(self.open_in_session_review)
 
         # A finished run opens its own report. The Train tab does not know
@@ -436,6 +441,9 @@ class BehaviorAnalysisWindow(QMainWindow):
     def step_badge(self, index: int) -> QLabel:
         return self._step_badges[index]
 
+    def _on_apply_scored(self, _n: int) -> None:
+        self.set_step_done(3, True)
+
     def set_step_done(self, index: int, done: bool) -> None:
         """Tick a step whose output exists (labels, a model, a report, an ethogram)."""
         self._step_done[index] = bool(done)
@@ -483,7 +491,7 @@ class AnnotateTab(QWidget):
     DEFAULT_CLIP_COUNT = 50
 
     #: Whether the chosen folders already hold labelling (the step is done).
-    labelling_found = pyqtSignal(bool)
+    labelling_found = Signal(bool)
 
     def __init__(self, project_dir: Path, parent=None):
         super().__init__(parent)
@@ -1193,10 +1201,10 @@ class TrainTab(QWidget):
     #: is on disk. The tab announces the run rather than reaching for the
     #: Review tab itself: which tab shows it is the window's business, and a
     #: TrainTab built on its own in a test must not need one to exist.
-    run_reported = pyqtSignal(object, object)
+    run_reported = Signal(object, object)
     #: The path a finished run saved its model bundle to. Cross-validation
     #: alone saves none, so it never fires this.
-    model_saved = pyqtSignal(object)
+    model_saved = Signal(object)
 
     _DEFAULT_SEED = 42
 
@@ -1430,12 +1438,27 @@ class TrainTab(QWidget):
             "Dominant frequency and spectral flatness per kinematic column —\n"
             "for rhythmic behaviors such as grooming."
         )
-        features.addRow(_button_row(self._traj_check, self._motion_check, self._freq_check))
+        self._image_lane_check = QCheckBox("Image lane")
+        self._image_lane_check.setToolTip(
+            "Adds an embedding of the animal crop from the source video: mask\n"
+            "shape, DINOv2 and the pose model's neck features (the classifier\n"
+            "the GLIDER paper reports). Needs mouse_seg.pt and mmv2.pt in\n"
+            "~/.glider/models/image_lane (or $GLIDER_IMAGE_LANE_MODELS), and a\n"
+            "GPU to keep up in real time.\n\n"
+            "Cannot be combined with mirror augmentation, for the same reason\n"
+            "as motion features: the video is not mirrored."
+        )
+        features.addRow(
+            _button_row(
+                self._traj_check, self._motion_check, self._image_lane_check, self._freq_check
+            )
+        )
         # train_model raises on motion + mirror together, and the raise lands
         # minutes into a fit with the model lost. Enforce it here, where the
         # click happens, rather than letting the run start and fail.
         self._mirror_check.toggled.connect(self._on_motion_mirror_toggled)
         self._motion_check.toggled.connect(self._on_motion_mirror_toggled)
+        self._image_lane_check.toggled.connect(self._on_motion_mirror_toggled)
         self._motion_mirror_hint = hint("")
         features.addRow(self._motion_mirror_hint)
         self._on_motion_mirror_toggled()
@@ -1508,6 +1531,7 @@ class TrainTab(QWidget):
             self._mirror_check.toggled,
             self._traj_check.toggled,
             self._motion_check.toggled,
+            self._image_lane_check.toggled,
             self._freq_check.toggled,
             self._embedding_combo.currentIndexChanged,
             self._test_split_spin.valueChanged,
@@ -1561,6 +1585,7 @@ class TrainTab(QWidget):
             for name, box in (
                 ("trajectory", self._traj_check),
                 ("motion", self._motion_check),
+                ("image lane", self._image_lane_check),
                 ("frequency", self._freq_check),
             )
             if box.isChecked()
@@ -1589,31 +1614,35 @@ class TrainTab(QWidget):
         self._refresh_counts()
 
     def _on_motion_mirror_toggled(self, *_args) -> None:
-        """Keep motion features and mirror augmentation mutually exclusive.
+        """Keep the video-read features and mirror augmentation mutually exclusive.
 
         The pipeline mirrors the pose but not the source video, so motion
-        features read from the video would disagree with the mirrored pose;
-        ``train_model`` refuses the pair. Whichever the operator picked most
-        recently wins, and the other is cleared and greyed out with the reason
-        on screen — a disabled box with no explanation reads as a bug.
+        features and the image lane, both read from the video, would disagree
+        with the mirrored pose; ``train_model`` refuses either pair. Whichever
+        the operator picked most recently wins, and the other is cleared and
+        greyed out with the reason on screen — a disabled box with no
+        explanation reads as a bug.
         """
-        mirror, motion = self._mirror_check, self._motion_check
-        # Signals are blocked while clearing so the two handlers do not
-        # bounce the state between them.
-        if mirror.isChecked() and motion.isChecked():
-            loser = motion if self.sender() is mirror else mirror
-            loser.blockSignals(True)
-            loser.setChecked(False)
-            loser.blockSignals(False)
+        mirror = self._mirror_check
+        video = [self._motion_check, self._image_lane_check]
+        # Signals are blocked while clearing so the handlers do not bounce the
+        # state between them.
+        if mirror.isChecked() and any(box.isChecked() for box in video):
+            losers = [b for b in video if b.isChecked()] if self.sender() is mirror else [mirror]
+            for loser in losers:
+                loser.blockSignals(True)
+                loser.setChecked(False)
+                loser.blockSignals(False)
 
-        motion.setEnabled(not mirror.isChecked())
-        mirror.setEnabled(not motion.isChecked())
+        for box in video:
+            box.setEnabled(not mirror.isChecked())
+        mirror.setEnabled(not any(box.isChecked() for box in video))
         if mirror.isChecked():
-            note = "Motion features are unavailable while mirror augment is on."
-        elif motion.isChecked():
-            note = "Mirror augment is unavailable while motion features are on."
+            note = "Motion features and the image lane are unavailable while mirror augment is on."
+        elif any(box.isChecked() for box in video):
+            note = "Mirror augment is unavailable while a video feature is on."
         else:
-            note = "Motion features and mirror augment cannot be used together."
+            note = "Motion features and the image lane cannot be used with mirror augment."
         self._motion_mirror_hint.setText(note)
 
     def _refresh_window_hint(self) -> None:
@@ -1753,6 +1782,7 @@ class TrainTab(QWidget):
             "random_state": int(self._seed_spin.value()),
             "traj_features": self._traj_check.isChecked(),
             "motion_features": self._motion_check.isChecked(),
+            "image_lane": self._image_lane_check.isChecked(),
             "freq_features": self._freq_check.isChecked(),
             "embedding": self._embedding_combo.currentData(),
             # 0 is the spin box's "auto": leave fps unset and let the pipeline
@@ -1909,9 +1939,9 @@ class ApplyTab(QWidget):
     """Classify recorded video(s) with a trained model and write the ethogram."""
 
     #: The output folder, when "Open in Session Review" is clicked.
-    open_in_session_review = pyqtSignal(str)
+    open_in_session_review = Signal(str)
     #: How many videos a finished run scored (only emitted when at least one).
-    scored = pyqtSignal(int)
+    scored = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -2218,8 +2248,8 @@ class ApplyTab(QWidget):
         self._footer.set_message(f"Ready: {n} video{'' if n == 1 else 's'}, {poses}.")
 
     def _on_show_files(self) -> None:
-        from PyQt6.QtCore import QUrl
-        from PyQt6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
 
         if self._scored_dir is not None:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._scored_dir)))
@@ -3211,10 +3241,11 @@ class ApplyTab(QWidget):
         )
         self._cohort_worker.moveToThread(self._cohort_thread)
         self._cohort_thread.started.connect(self._cohort_worker.run)
-        self._cohort_worker.progress.connect(lambda done, _total: self._progress.setValue(done))
-        self._cohort_worker.finished.connect(
-            lambda thresholds, path=out: self._on_cohort_done(thresholds, path)
-        )
+        # Bound methods, not lambdas: under PySide6 a lambda connected to a
+        # worker's signal runs on the worker's thread, and these touch widgets.
+        self._cohort_out = out
+        self._cohort_worker.progress.connect(self._on_cohort_progress)
+        self._cohort_worker.finished.connect(self._on_cohort_worker_finished)
         self._cohort_worker.failed.connect(self._on_cohort_failed)
         # The thread retires itself rather than being parented to this widget:
         # closing the tab mid-pool would otherwise destroy a running QThread.
@@ -3228,6 +3259,12 @@ class ApplyTab(QWidget):
         self._progress.setVisible(False)
         self._run_btn.setEnabled(True)
         self._refresh_blocker()
+
+    def _on_cohort_progress(self, done: int, _total: int) -> None:
+        self._progress.setValue(done)
+
+    def _on_cohort_worker_finished(self, thresholds) -> None:
+        self._on_cohort_done(thresholds, self._cohort_out)
 
     def _on_cohort_done(self, thresholds, path) -> None:
         self._end_cohort_run()
@@ -3366,10 +3403,13 @@ class ApplyTab(QWidget):
         self._apply_worker.moveToThread(self._apply_thread)
         self._apply_thread.started.connect(self._apply_worker.run)
         self._apply_worker.progress.connect(self._on_apply_progress)
-        self._apply_worker.finished.connect(
-            lambda result, v=video, out=video_output_dir: self._on_apply_finished(result, v, out)
-        )
-        self._apply_worker.failed.connect(lambda msg, v=video: self._on_apply_failed(msg, v))
+        # Bound methods, not lambdas: under PySide6 a lambda connected to a
+        # worker's signal runs on the worker's thread, and these tear the
+        # thread down, update widgets and start the next video.
+        self._apply_video = video
+        self._apply_out = video_output_dir
+        self._apply_worker.finished.connect(self._on_apply_worker_finished)
+        self._apply_worker.failed.connect(self._on_apply_worker_failed)
 
         self._progress.setRange(0, 0)  # indeterminate until this video finishes
         self._apply_thread.start()
@@ -3378,6 +3418,12 @@ class ApplyTab(QWidget):
         if total > 0:
             self._progress.setRange(0, total)
             self._progress.setValue(done)
+
+    def _on_apply_worker_finished(self, result: object) -> None:
+        self._on_apply_finished(result, self._apply_video, self._apply_out)
+
+    def _on_apply_worker_failed(self, message: str) -> None:
+        self._on_apply_failed(message, self._apply_video)
 
     def _on_apply_finished(self, result: object, video: Path, output_dir: Path) -> None:
         self._teardown_apply_thread()

@@ -76,8 +76,8 @@ def window(qtbot):
 
 def _drop_on(widget, *paths):
     """Deliver a real file drop to *widget*."""
-    from PyQt6.QtCore import QMimeData, QPointF, Qt, QUrl
-    from PyQt6.QtGui import QDropEvent
+    from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+    from PySide6.QtGui import QDropEvent
 
     mime = QMimeData()
     mime.setUrls([QUrl.fromLocalFile(str(p)) for p in paths])
@@ -93,7 +93,7 @@ def _drop_on(widget, *paths):
 
 
 def test_there_is_no_separate_videos_list(window):
-    from PyQt6.QtWidgets import QListWidget
+    from PySide6.QtWidgets import QListWidget
 
     assert not window.findChildren(QListWidget)
     assert window._cal_table.acceptDrops() is True
@@ -157,7 +157,7 @@ def test_removed_video_stays_out_until_its_folder_is_added_again(window, tmp_pat
 
 
 def test_empty_table_says_what_to_do(window):
-    from PyQt6.QtWidgets import QLabel
+    from PySide6.QtWidgets import QLabel
 
     texts = [w.text() for w in window._cal_table.viewport().findChildren(QLabel)]
     assert "Drop video folders here, or Add Folder…" in texts
@@ -520,7 +520,8 @@ def test_step_strip_tracks_progress(window, tmp_path):
         window._calibrations.set_arena(video, _arena_cal())
     window._validate()
 
-    assert window._steps.steps_text() == ["Model ✓", "Videos · 5 ✓", "Arenas · 2 of 5", "Track"]
+    assert window._steps.steps_text() == ["Model", "Videos · 5", "Arenas · 2 of 5", "Track"]
+    assert window._steps.done() == [True, True, False, False]  # ticks are in the badges
     assert window._steps.current() == 2
 
 
@@ -592,7 +593,7 @@ def test_remove_all_drops_arenas(window, tmp_path, monkeypatch):
 
 
 def test_remove_all_declined_keeps_everything(window, tmp_path, monkeypatch):
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     _touch(tmp_path / "a.mp4")
     window._sources.add_paths([tmp_path])
@@ -613,7 +614,7 @@ def test_remove_all_without_arenas_does_not_ask(window, tmp_path, monkeypatch):
 
 
 def _yes():
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     return QMessageBox.StandardButton.Yes
 

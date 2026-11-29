@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
-from PyQt6.QtCore import QPoint, Qt  # noqa: E402
+from PySide6.QtCore import QPoint, Qt  # noqa: E402
 
 from glider.analysis import markers as mk  # noqa: E402
 from glider.gui.review.marker_editor import COHORT_NEEDS_A_FOLDER, MarkerEditor  # noqa: E402

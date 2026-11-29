@@ -10,7 +10,7 @@ actually runs end-to-end (the resulting QPixmap differs when overlays are set).
 import numpy as np
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 from glider.gui.panels.camera_panel import CameraPreviewWidget
 
@@ -86,8 +86,6 @@ def test_update_frame_runs_overlay_path(qtbot):
     # The rendered pixmaps must differ once overlays are drawn.
     def _bytes(img):
         img = img.convertToFormat(img.format())
-        ptr = img.bits()
-        ptr.setsize(img.sizeInBytes())
-        return bytes(ptr)
+        return bytes(img.constBits())
 
     assert _bytes(before) != _bytes(after)

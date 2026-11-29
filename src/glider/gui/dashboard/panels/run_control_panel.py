@@ -17,8 +17,8 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from glider.core.config import get_config
 from glider.gui.runner.readiness import compute_readiness
@@ -35,14 +35,14 @@ _LIVE_STATES = ("RUNNING", "PAUSED")
 class RunControlPanel(QWidget):
     """Rail run box: clock, Start/Pause/Resume/Stop, readiness hint."""
 
-    start_requested = pyqtSignal()
-    pause_requested = pyqtSignal()
-    resume_requested = pyqtSignal()
-    stop_requested = pyqtSignal()
-    elapsed_updated = pyqtSignal(str)
+    start_requested = Signal()
+    pause_requested = Signal()
+    resume_requested = Signal()
+    stop_requested = Signal()
+    elapsed_updated = Signal(str)
     # Board + runnable flow (not the run fields): feeds the header's
     # READY / NOT READY pill so it never contradicts a disabled Start.
-    readiness_changed = pyqtSignal(bool)
+    readiness_changed = Signal(bool)
 
     def __init__(self, core: "GliderCore", parent=None, *, touch: bool = False):
         """``touch``: the Pi's run box. The page shows the clock itself, so this
@@ -215,6 +215,8 @@ class RunControlPanel(QWidget):
                 if self._touch
                 else "Connect the board to start (Hardware > Connect All)."
             )
+        elif r.identity_message:
+            self._not_ready_hint.setText(r.identity_message.rstrip(".") + ".")
         else:
             self._not_ready_hint.setText("Add a Start Experiment node to the flow to start.")
         self._not_ready_hint.setVisible(not ready and not live)

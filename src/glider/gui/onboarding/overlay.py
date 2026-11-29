@@ -14,9 +14,9 @@ drives it via :meth:`show_step` and the ``next_requested`` / ``back_requested``
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QRect, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QKeyEvent, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QKeyEvent, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -38,9 +38,9 @@ _CALLOUT_WIDTH = 340
 class TourOverlay(QWidget):
     """Full-window scrim + spotlight cutout + step callout."""
 
-    next_requested = pyqtSignal()
-    back_requested = pyqtSignal()
-    skip_requested = pyqtSignal()
+    next_requested = Signal()
+    back_requested = Signal()
+    skip_requested = Signal()
 
     def __init__(self, host: QWidget):
         super().__init__(host)
@@ -115,7 +115,7 @@ class TourOverlay(QWidget):
         card.move(x, y)
 
     def eventFilter(self, obj, event):  # noqa: N802 (Qt signature)
-        from PyQt6.QtCore import QEvent
+        from PySide6.QtCore import QEvent
 
         if obj is self._host and event.type() in (
             QEvent.Type.Resize,

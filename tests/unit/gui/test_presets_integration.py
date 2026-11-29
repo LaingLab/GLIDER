@@ -144,7 +144,7 @@ def test_a_built_in_preset_applies_to_the_open_experiment(window, qtbot, monkeyp
 
 
 def test_a_built_in_preset_is_refused_while_running(window, monkeypatch):
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     from glider.core.experiment_session import SessionState
 

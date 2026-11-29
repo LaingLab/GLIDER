@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import types
 
-from PyQt6.QtWidgets import QMainWindow
+from PySide6.QtWidgets import QMainWindow
 
 
 def _menu_only_window():

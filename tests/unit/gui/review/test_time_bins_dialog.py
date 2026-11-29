@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 from glider.gui.review.time_bins_dialog import SHEETS, TimeBinsDialog  # noqa: E402
 

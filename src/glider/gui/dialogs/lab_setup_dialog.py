@@ -40,9 +40,9 @@ leaves the caller's object as untouched as the file.
 import logging
 from pathlib import Path
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QKeyEvent, QShowEvent
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeyEvent, QShowEvent
+from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QGroupBox,

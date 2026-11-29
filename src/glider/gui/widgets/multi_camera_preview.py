@@ -10,9 +10,9 @@ import math
 
 import cv2
 import numpy as np
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QImage, QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -60,8 +60,8 @@ class CameraPreviewTile(QFrame):
     - update_frame() creates QPixmap which is not thread-safe
     """
 
-    clicked = pyqtSignal(str)  # camera_id when clicked
-    rename_requested = pyqtSignal(str)  # camera_id double-clicked
+    clicked = Signal(str)  # camera_id when clicked
+    rename_requested = Signal(str)  # camera_id double-clicked
 
     def __init__(self, camera_id: str, is_primary: bool = False, parent=None):
         super().__init__(parent)
@@ -256,9 +256,9 @@ class MultiCameraPreviewWidget(QWidget):
     - Frame updates from CameraPanel are marshaled to main thread via signals
     """
 
-    primary_changed = pyqtSignal(str)  # camera_id of new primary
-    focus_changed = pyqtSignal(str)  # camera_id now focused, or "" for the grid
-    rename_requested = pyqtSignal(str)  # camera_id the operator wants to rename
+    primary_changed = Signal(str)  # camera_id of new primary
+    focus_changed = Signal(str)  # camera_id now focused, or "" for the grid
+    rename_requested = Signal(str)  # camera_id the operator wants to rename
 
     #: How many columns the focused tile spans. The rest of the cameras sit
     #: in a single column beside it, still live -- the point of focusing is

@@ -1,6 +1,6 @@
 import pytest
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from glider.gui.runner.notice_bar import NoticeBar
 

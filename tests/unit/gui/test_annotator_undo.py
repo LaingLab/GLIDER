@@ -5,8 +5,8 @@ from __future__ import annotations
 import cv2
 import numpy as np
 import pytest
-from PyQt6.QtCore import QSettings, Qt
-from PyQt6.QtGui import QKeySequence
+from PySide6.QtCore import QSettings, Qt
+from PySide6.QtGui import QKeySequence
 
 from glider.gui.animal_annotator.history import LABELS, Edit, History
 from glider.gui.animal_annotator.window import AnimalAnnotatorWindow

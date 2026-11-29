@@ -7,8 +7,8 @@ that switching it back off restores the desktop look.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QLabel
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QLabel
 
 from glider.gui.shell.status_strip import STRIP_HEIGHT, StatusStrip
 from glider.gui.shell.tab_bar import ShellTabBar

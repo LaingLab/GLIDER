@@ -29,8 +29,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -125,10 +125,10 @@ class PluginCard(QFrame):
         output: Verbatim pip output. Hidden when empty.
     """
 
-    install_requested = pyqtSignal(str)
-    enable_requested = pyqtSignal(str)
-    disable_requested = pyqtSignal(str)
-    reload_requested = pyqtSignal(str)
+    install_requested = Signal(str)
+    enable_requested = Signal(str)
+    disable_requested = Signal(str)
+    reload_requested = Signal(str)
 
     def __init__(
         self,

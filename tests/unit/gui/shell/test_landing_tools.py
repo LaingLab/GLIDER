@@ -16,8 +16,8 @@ import time
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QSettings
-from PyQt6.QtWidgets import QLabel
+from PySide6.QtCore import QSettings
+from PySide6.QtWidgets import QLabel
 
 from glider.gui.main_window import PAGE_LANDING
 from glider.gui.panels.tools_page import ToolCard

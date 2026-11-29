@@ -9,7 +9,7 @@ appears in Add Device. See ``glider.hal.declarative_device``.
 
 import logging
 
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,

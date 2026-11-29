@@ -8,8 +8,8 @@ and analog/digital input reading with continuous polling support.
 import logging
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal, pyqtSlot
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, QTimer, Signal, Slot
+from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFormLayout,
@@ -40,8 +40,8 @@ logger = logging.getLogger(__name__)
 class DeviceControlPanel(QWidget):
     """Panel for direct device I/O control."""
 
-    status_message = pyqtSignal(str, int)  # message, timeout_ms
-    analog_value_received = pyqtSignal(int, int)  # pin, value
+    status_message = Signal(str, int)  # message, timeout_ms
+    analog_value_received = Signal(int, int)  # pin, value
 
     # Device types whose live value can be read from this panel's Read controls.
     READABLE_DEVICE_TYPES = ("DigitalInput", "AnalogInput", "ADS1115", "GenericI2C")
@@ -754,7 +754,7 @@ class DeviceControlPanel(QWidget):
         self._analog_callback_pin = None
         self._analog_callback_func = None
 
-    @pyqtSlot(int, int)
+    @Slot(int, int)
     def _on_analog_value_received(self, pin: int, value: int) -> None:
         """Handle real-time analog value updates."""
         device = self._get_selected_device()

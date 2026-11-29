@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 from glider.gui.behavior.annotator.speed_source import SessionSpeed  # noqa: E402
 from glider.gui.behavior.annotator.speed_trace import SpeedTrace  # noqa: E402
@@ -190,7 +190,7 @@ def test_readout_says_freezing_below_the_freeze_line(qtbot):
     ],
 )
 def test_paints_without_raising(qtbot, prepare):
-    from PyQt6.QtGui import QPixmap
+    from PySide6.QtGui import QPixmap
 
     trace = SpeedTrace()
     qtbot.addWidget(trace)

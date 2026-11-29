@@ -8,7 +8,7 @@ this is what puts them where an operator can see them mid-session.
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import Qt
+from PySide6.QtCore import Qt
 
 from glider.gui.multi_camera.status_table import CameraStatusTable
 
@@ -193,7 +193,7 @@ class TestButtonsFit:
         # button down to "ecor", and then the tool theme's item padding still
         # shrank the button inside a row tall enough for it. The padding here
         # is exaggerated so the test does not depend on the installed fonts.
-        from PyQt6.QtWidgets import QApplication, QMainWindow
+        from PySide6.QtWidgets import QApplication, QMainWindow
 
         window = QMainWindow()
         qtbot.addWidget(window)

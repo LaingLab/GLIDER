@@ -197,10 +197,10 @@ def run(
     disable it.
     """
     try:
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
     except ImportError as e:
         print(
-            "PyQt6 isn't installed. Install with: pip install glider[pc]",
+            "PySide6 isn't installed. Install with: pip install glider[pc]",
             file=sys.stderr,
         )
         raise SystemExit(1) from e
@@ -345,8 +345,8 @@ def run(
             except CohortSpeedError as e:
                 print(f"  warning: couldn't read cohort thresholds: {e}")
 
-    # Deferred so the PyQt6 ImportError check above can run first — importing
-    # AnnotatorWindow at module top would pull PyQt6 and produce a less
+    # Deferred so the PySide6 ImportError check above can run first — importing
+    # AnnotatorWindow at module top would pull PySide6 and produce a less
     # friendly traceback for users who haven't installed the [ui] extra.
     from glider.gui.behavior.annotator.main_window import AnnotatorWindow
 

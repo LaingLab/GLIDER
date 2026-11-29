@@ -8,8 +8,8 @@ and managing subjects/animals for recording sessions.
 import logging
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
     QDialog,
@@ -67,12 +67,12 @@ class ExperimentDialog(QDialog):
         edit_subject_requested: Emitted when user wants to edit a subject
     """
 
-    metadata_changed = pyqtSignal()
-    active_subject_changed = pyqtSignal(str)  # subject_id
-    subject_added = pyqtSignal(object)  # Subject
-    subject_removed = pyqtSignal(str)  # subject_id
-    edit_subject_requested = pyqtSignal(str)  # subject_id
-    recording_directory_changed = pyqtSignal(str)  # directory path
+    metadata_changed = Signal()
+    active_subject_changed = Signal(str)  # subject_id
+    subject_added = Signal(object)  # Subject
+    subject_removed = Signal(str)  # subject_id
+    edit_subject_requested = Signal(str)  # subject_id
+    recording_directory_changed = Signal(str)  # directory path
 
     def __init__(
         self,

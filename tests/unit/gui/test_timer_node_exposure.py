@@ -1,8 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import QPoint
-from PyQt6.QtWidgets import QMenu
+from PySide6.QtCore import QPoint
 
 from glider.gui.node_graph.graph_view import NodeGraphView
 from glider.gui.node_graph.port_item import PortType
@@ -39,9 +38,11 @@ def test_timer_node_keeps_its_settings_off_the_canvas():
     ]
 
 
-def test_graph_context_menu_offers_timer_node(qtbot, monkeypatch):
+def test_graph_context_menu_offers_timer_node(qtbot, capture_menu_exec):
+    from glider.gui.node_graph import graph_view
+
     captured = {}
-    monkeypatch.setattr(QMenu, "exec", lambda menu, _position: captured.setdefault("menu", menu))
+    capture_menu_exec(graph_view, lambda menu, _position: captured.setdefault("menu", menu))
     graph_view = NodeGraphView()
     qtbot.addWidget(graph_view)
     event = SimpleNamespace(pos=lambda: QPoint(), globalPos=lambda: QPoint())

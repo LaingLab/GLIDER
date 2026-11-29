@@ -1,9 +1,9 @@
 """Touch pan and the edit lock on the node graph (Pi touchscreen Runner layout)."""
 
 import pytest
-from PyQt6.QtCore import QMimeData, QPoint, QPointF, Qt
-from PyQt6.QtGui import QContextMenuEvent, QDropEvent, QKeyEvent, QMouseEvent
-from PyQt6.QtWidgets import QGraphicsView, QMenu
+from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt
+from PySide6.QtGui import QContextMenuEvent, QDropEvent, QKeyEvent, QMouseEvent
+from PySide6.QtWidgets import QGraphicsView
 
 from glider.gui.node_graph.graph_view import NodeGraphView
 
@@ -96,9 +96,11 @@ def test_locked_view_ignores_delete(qtbot, view, monkeypatch):
         view.keyPressEvent(key)
 
 
-def test_locked_view_has_no_context_menu(view, monkeypatch):
+def test_locked_view_has_no_context_menu(view, capture_menu_exec):
+    from glider.gui.node_graph import graph_view
+
     shown = []
-    monkeypatch.setattr(QMenu, "exec", lambda self, *a: shown.append(self))
+    capture_menu_exec(graph_view, lambda menu, *a: shown.append(menu))
     view.set_locked(True)
     view.contextMenuEvent(QContextMenuEvent(QContextMenuEvent.Reason.Mouse, QPoint(5, 5)))
     assert shown == []

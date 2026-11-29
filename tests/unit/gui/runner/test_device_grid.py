@@ -81,7 +81,7 @@ def test_state_poll_runs_only_while_live(qtbot, mock_core):
 
 
 def test_the_scroll_area_is_vertical_only(qtbot, mock_core):
-    from PyQt6.QtCore import Qt
+    from PySide6.QtCore import Qt
 
     grid = _grid(qtbot, mock_core, 1)
     assert grid._scroll.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff

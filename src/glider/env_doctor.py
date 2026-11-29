@@ -4,7 +4,7 @@ Checks the install, not a recording -- for what is wrong with a project's
 data, see ``tools/project.py doctor``.
 
 Nothing here imports Qt at module level: ``glider.__main__`` dispatches to this
-before it loads PyQt6, because a Qt that will not load is one of the things
+before it loads PySide6, because a Qt that will not load is one of the things
 this has to be able to report.
 
 Every module is really *imported*, never looked up with
@@ -33,7 +33,7 @@ import warnings
 #: import too: a half-present stack is how a bundle missing hdbscan greyed out
 #: the whole Behavior menu.
 DEP_STACKS: list[tuple[str, str, list[str]]] = [
-    ("Core", "-", ["PyQt6.QtWidgets", "cv2", "numpy", "ryvencore"]),
+    ("Core", "-", ["PySide6.QtWidgets", "cv2", "numpy", "ryvencore"]),
     ("Behavior analysis", "behavior", ["umap", "hdbscan", "sklearn", "yaml"]),
     ("Behavior plots", "behavior", ["lightgbm", "matplotlib"]),
     ("Pose tracking (YOLO)", "vision", ["ultralytics", "torch", "lap"]),

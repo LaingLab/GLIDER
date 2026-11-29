@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
     QTableWidget,
@@ -38,8 +38,8 @@ class CalibrationTable(QTableWidget):
     reported through ``paths_dropped`` and the window decides what they expand to.
     """
 
-    arena_requested = pyqtSignal(object)  # Path
-    paths_dropped = pyqtSignal(list)  # list[Path]
+    arena_requested = Signal(object)  # Path
+    paths_dropped = Signal(list)  # list[Path]
 
     def __init__(self, parent=None):
         super().__init__(parent)

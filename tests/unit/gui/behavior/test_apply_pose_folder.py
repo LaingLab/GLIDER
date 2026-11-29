@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 pytest.importorskip("sklearn")
 
 from glider.gui.behavior.window import ApplyTab  # noqa: E402
@@ -139,7 +139,7 @@ class TestTheRunGate:
         assert tab._confirm_unmatched_poses() is True
 
     def test_it_asks_before_tracking_from_scratch(self, tab, tmp_path, monkeypatch):
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         videos, poses = tmp_path / "videos", tmp_path / "poses"
         tab._videos = [_video(videos, "t0"), _video(videos, "t1")]
@@ -303,7 +303,7 @@ class TestScaleAdvisories:
         assert tab._confirm_scale_advisories() is True
 
     def test_an_advisory_is_shown_and_can_be_declined(self, tab, monkeypatch):
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         monkeypatch.setattr(tab, "_scale_advisories", lambda: ["the animal is tiny"])
         seen = {}

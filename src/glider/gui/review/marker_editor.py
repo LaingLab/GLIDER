@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from PyQt6.QtCore import QPoint, Qt, pyqtSignal
-from PyQt6.QtGui import QIcon, QPainter, QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QFrame,
@@ -51,8 +51,8 @@ def _swatch_icon(name: str, size: int = 14) -> QIcon:
 class MarkerEditor(QFrame):
     """Edit one marker. ``done`` hands back an edited copy; ``deleted`` its id."""
 
-    done = pyqtSignal(object)  # mk.Marker
-    deleted = pyqtSignal(str)  # marker id
+    done = Signal(object)  # mk.Marker
+    deleted = Signal(str)  # marker id
 
     def __init__(
         self,

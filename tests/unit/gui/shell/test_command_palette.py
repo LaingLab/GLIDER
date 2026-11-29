@@ -31,9 +31,9 @@ drop the host and Qt destroys it and, with it, the widget under test.
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QPoint, Qt
-from PyQt6.QtGui import QAction, QKeySequence, QPalette
-from PyQt6.QtWidgets import QLabel, QMenuBar, QVBoxLayout, QWidget
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QAction, QKeySequence, QPalette
+from PySide6.QtWidgets import QLabel, QMenuBar, QVBoxLayout, QWidget
 
 from glider.gui.shell.command_palette import (
     Command,
