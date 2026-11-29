@@ -342,7 +342,7 @@ class BehaviorAnalysisWindow(QMainWindow):
         self.tabs.addTab(self.review_tab, "Review")
         self.apply_tab = ApplyTab()
         self.tabs.addTab(self.apply_tab, "Apply")
-        self.apply_tab.scored.connect(lambda _n: self.set_step_done(3, True))
+        self.apply_tab.scored.connect(self._on_apply_scored)
         self.apply_tab.open_in_session_review.connect(self.open_in_session_review)
 
         # A finished run opens its own report. The Train tab does not know
@@ -440,6 +440,9 @@ class BehaviorAnalysisWindow(QMainWindow):
 
     def step_badge(self, index: int) -> QLabel:
         return self._step_badges[index]
+
+    def _on_apply_scored(self, _n: int) -> None:
+        self.set_step_done(3, True)
 
     def set_step_done(self, index: int, done: bool) -> None:
         """Tick a step whose output exists (labels, a model, a report, an ethogram)."""
@@ -3238,10 +3241,11 @@ class ApplyTab(QWidget):
         )
         self._cohort_worker.moveToThread(self._cohort_thread)
         self._cohort_thread.started.connect(self._cohort_worker.run)
-        self._cohort_worker.progress.connect(lambda done, _total: self._progress.setValue(done))
-        self._cohort_worker.finished.connect(
-            lambda thresholds, path=out: self._on_cohort_done(thresholds, path)
-        )
+        # Bound methods, not lambdas: under PySide6 a lambda connected to a
+        # worker's signal runs on the worker's thread, and these touch widgets.
+        self._cohort_out = out
+        self._cohort_worker.progress.connect(self._on_cohort_progress)
+        self._cohort_worker.finished.connect(self._on_cohort_worker_finished)
         self._cohort_worker.failed.connect(self._on_cohort_failed)
         # The thread retires itself rather than being parented to this widget:
         # closing the tab mid-pool would otherwise destroy a running QThread.
@@ -3255,6 +3259,12 @@ class ApplyTab(QWidget):
         self._progress.setVisible(False)
         self._run_btn.setEnabled(True)
         self._refresh_blocker()
+
+    def _on_cohort_progress(self, done: int, _total: int) -> None:
+        self._progress.setValue(done)
+
+    def _on_cohort_worker_finished(self, thresholds) -> None:
+        self._on_cohort_done(thresholds, self._cohort_out)
 
     def _on_cohort_done(self, thresholds, path) -> None:
         self._end_cohort_run()
@@ -3393,10 +3403,13 @@ class ApplyTab(QWidget):
         self._apply_worker.moveToThread(self._apply_thread)
         self._apply_thread.started.connect(self._apply_worker.run)
         self._apply_worker.progress.connect(self._on_apply_progress)
-        self._apply_worker.finished.connect(
-            lambda result, v=video, out=video_output_dir: self._on_apply_finished(result, v, out)
-        )
-        self._apply_worker.failed.connect(lambda msg, v=video: self._on_apply_failed(msg, v))
+        # Bound methods, not lambdas: under PySide6 a lambda connected to a
+        # worker's signal runs on the worker's thread, and these tear the
+        # thread down, update widgets and start the next video.
+        self._apply_video = video
+        self._apply_out = video_output_dir
+        self._apply_worker.finished.connect(self._on_apply_worker_finished)
+        self._apply_worker.failed.connect(self._on_apply_worker_failed)
 
         self._progress.setRange(0, 0)  # indeterminate until this video finishes
         self._apply_thread.start()
@@ -3405,6 +3418,12 @@ class ApplyTab(QWidget):
         if total > 0:
             self._progress.setRange(0, total)
             self._progress.setValue(done)
+
+    def _on_apply_worker_finished(self, result: object) -> None:
+        self._on_apply_finished(result, self._apply_video, self._apply_out)
+
+    def _on_apply_worker_failed(self, message: str) -> None:
+        self._on_apply_failed(message, self._apply_video)
 
     def _on_apply_finished(self, result: object, video: Path, output_dir: Path) -> None:
         self._teardown_apply_thread()

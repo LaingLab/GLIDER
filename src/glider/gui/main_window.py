@@ -422,6 +422,9 @@ class MainWindow(QMainWindow):
     # bleak callback and from a background reconnect task, neither of which is
     # on this thread's call stack.
     _device_link_changed = Signal(str, object)
+    # The node the running flow is executing; fires on the flow loop thread
+    # when that setting is on.
+    _node_active_changed = Signal(str, bool)
     _session_dirtied = Signal()
     # Core session replaced; queued so it is safe from the flow loop thread.
     _session_replaced = Signal(object)
@@ -2716,9 +2719,12 @@ class MainWindow(QMainWindow):
 
         self._core.on_state_change(lambda state: self._core_state_changed.emit(state))
         self._core.on_error(lambda source, error: self._core_error_occurred.emit(source, error))
-        # Same thread (qasync), so no signal hop needed.
+        # Through a signal like the callbacks above: with the flow on its own
+        # loop thread this fires there, and the graph must be touched here.
+        # From the GUI thread (the default) the signal delivers directly.
+        self._node_active_changed.connect(self._on_node_active_changed)
         self._core.flow_engine.on_node_active(
-            lambda node_id, active: self._graph_view.set_node_active(node_id, active)
+            lambda node_id, active: self._node_active_changed.emit(node_id, active)
         )
         self._core.hardware_manager.on_connection_change(
             lambda board_id, state: self._hardware_connection_changed.emit(board_id, state)
@@ -2934,6 +2940,9 @@ class MainWindow(QMainWindow):
         self._show_hardware_disconnection_dialog(board_id, state)
 
     @Slot(str, object)
+    def _on_node_active_changed(self, node_id: str, active: bool) -> None:
+        self._graph_view.set_node_active(node_id, active)
+
     def _on_device_link_change(self, device_id: str, state) -> None:
         """A peripheral's own link moved.
 

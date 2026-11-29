@@ -1021,9 +1021,17 @@ class AnnotatorWindow(QMainWindow):
         # thread.started would fire into nothing -- leaving the trace on
         # "loading pose data…" for the rest of the session.
         self._speed_workers.append(worker)
-        worker.finished.connect(lambda w=worker: self._forget_speed_worker(w))
+        # A bound method, so it runs on this (the GUI) thread under PySide6; a
+        # lambda would run on the worker's thread and race _stop_speed_threads
+        # over the list. sender() is the worker that finished.
+        worker.finished.connect(self._on_speed_worker_finished)
         self._speed_threads.append(thread)
         thread.start()
+
+    def _on_speed_worker_finished(self) -> None:
+        worker = self.sender()
+        if worker is not None:
+            self._forget_speed_worker(worker)
 
     def _forget_speed_worker(self, worker: _SpeedWorker) -> None:
         if worker in self._speed_workers:
