@@ -221,3 +221,43 @@ def test_new_experiment_stops_watching(qtbot, main_window_factory, tmp_path):
     assert window._on_new()
 
     assert window._file_watcher.path is None
+
+
+def test_a_change_is_applied_when_ready_arrives_under_the_stop_lock(
+    qtbot, main_window_factory, tmp_path, monkeypatch
+):
+    """stop_experiment sets READY while it still holds the experiment lock, so
+    the window sees READY with is_experiment_busy True. No state callback
+    follows; the pending change must still be applied once the lock is free."""
+    from glider.core.experiment_session import SessionState
+
+    window, path = _open_in_window(main_window_factory, tmp_path)
+    busy = [False]
+    monkeypatch.setattr(type(window._core), "is_experiment_busy", property(lambda _s: busy[0]))
+    window._core.session.state = SessionState.RUNNING
+
+    _agent_adds_a_node(path)
+    qtbot.waitUntil(lambda: window._pending_external_change, timeout=5000)
+
+    busy[0] = True  # the stop's `async with self._experiment_lock`
+    window._core.session.state = SessionState.READY
+    assert "agent_delay" not in window._graph_view.nodes
+    busy[0] = False  # the stop returns and releases the lock
+
+    qtbot.waitUntil(lambda: "agent_delay" in window._graph_view.nodes, timeout=5000)
+
+
+def test_a_change_during_a_function_run_is_applied_after_it(
+    qtbot, main_window_factory, tmp_path
+):
+    """A Control-tab function run is live with the session IDLE; it ends with no
+    state change, so nothing else would pick the change up."""
+    window, path = _open_in_window(main_window_factory, tmp_path)
+    window._manual_run_busy = True
+
+    _agent_adds_a_node(path)
+    qtbot.waitUntil(lambda: window._pending_external_change, timeout=5000)
+    assert "agent_delay" not in window._graph_view.nodes
+    window._manual_run_busy = False
+
+    qtbot.waitUntil(lambda: "agent_delay" in window._graph_view.nodes, timeout=5000)

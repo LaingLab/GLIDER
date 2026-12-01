@@ -2914,8 +2914,15 @@ class MainWindow(QMainWindow):
             self._live_run_folder = None
         self._refresh_run_info()
 
-        if self._pending_external_change and not self._run_is_live():
-            self._apply_external_change()
+        if self._pending_external_change:
+            if self._run_is_live():
+                # READY is set while the stop still holds the experiment lock
+                # (is_experiment_busy), and no state callback follows it, so a
+                # check made only here would drop the change. Look again once
+                # the lock is released.
+                self._schedule_external_change_retry()
+            else:
+                self._apply_external_change()
 
         # Update toolbar status indicator
         if self._toolbar_status is not None:
@@ -3474,6 +3481,9 @@ class MainWindow(QMainWindow):
             self._show_status_message(
                 "The experiment file changed outside GLIDER; it will update when the run ends."
             )
+            # A start/stop mid-flight or a Control-tab function run ends with
+            # no state change to pick the change up; see _retry_external_change.
+            self._schedule_external_change_retry(500)
             return
         self._apply_external_change()
 
@@ -3483,9 +3493,7 @@ class MainWindow(QMainWindow):
             # fields, Save Changes?, …) would write into the session a reload
             # just replaced. Hold the change until the dialog is gone.
             self._pending_external_change = True
-            if not getattr(self, "_external_change_retry", False):
-                self._external_change_retry = True
-                QTimer.singleShot(500, self._retry_external_change)
+            self._schedule_external_change_retry(500)
             return
         self._pending_external_change = False
         session = self._core.session
@@ -3494,10 +3502,26 @@ class MainWindow(QMainWindow):
             return
         self._on_reload_external_change()
 
+    def _schedule_external_change_retry(self, delay_ms: int = 0) -> None:
+        """Look at a pending outside change again after *delay_ms* (one timer at a time)."""
+        if not getattr(self, "_external_change_retry", False):
+            self._external_change_retry = True
+            QTimer.singleShot(delay_ms, self._retry_external_change)
+
     def _retry_external_change(self) -> None:
+        from glider.core.experiment_session import SessionState
+
         self._external_change_retry = False
-        if self._pending_external_change and not self._run_is_live():
+        if not self._pending_external_change:
+            return
+        if not self._run_is_live():
             self._apply_external_change()
+        elif self._core.state not in (SessionState.RUNNING, SessionState.PAUSED):
+            # Live only for a moment: a start/stop holding the experiment lock,
+            # or a function run. Neither ends with a state callback that would
+            # apply the change, so keep looking. A real run is picked up by the
+            # state callback when it ends.
+            self._schedule_external_change_retry(500)
 
     def _on_reload_external_change(self) -> None:
         path = self._file_watcher.path
