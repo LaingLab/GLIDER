@@ -4650,7 +4650,10 @@ class MainWindow(QMainWindow):
         from glider.gui.onboarding import start_tour
 
         # The overlay covers the whole window, Stop included, until Skip / Esc.
-        if self._refuse_while_running("replay the tutorial"):
+        # (No core yet means nothing can be running: first-run can get here early.)
+        if getattr(self, "_core", None) is not None and self._refuse_while_running(
+            "replay the tutorial"
+        ):
             return
         # The walkthrough moves through every page; put the person back on the
         # one they were on when it ends, rather than stranding them on Tools.
