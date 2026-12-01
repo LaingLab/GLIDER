@@ -2949,10 +2949,11 @@ class MainWindow(QMainWindow):
         self._run_async(self._core.pause())
         self._show_hardware_disconnection_dialog(board_id, state)
 
-    @Slot(str, object)
+    @Slot(str, bool)
     def _on_node_active_changed(self, node_id: str, active: bool) -> None:
         self._graph_view.set_node_active(node_id, active)
 
+    @Slot(str, object)
     def _on_device_link_change(self, device_id: str, state) -> None:
         """A peripheral's own link moved.
 
