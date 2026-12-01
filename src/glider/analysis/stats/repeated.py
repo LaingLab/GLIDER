@@ -223,7 +223,10 @@ def run_repeated(
     if n < 3:
         warnings.append("n < 3 animals: too few for a dependable test")
     if test == "rm_anova":
-        f = (ss_epoch / df1) / (ss_error / df2) if ss_error > 0 else float("nan")
+        # An error term of float rounding alone is no error term: an exact
+        # ``> 0`` let it through as F near 1e30.
+        noise = n * k * (1e-12 * float(np.abs(matrix).max())) ** 2
+        f = (ss_epoch / df1) / (ss_error / df2) if ss_error > noise else float("nan")
         p_unc = float(stats.f.sf(f, df1, df2)) if not math.isnan(f) else float("nan")
         p, dfs = p_unc, (float(df1), float(df2))
         if spher.violated:
@@ -470,13 +473,23 @@ def _simple_effects(cells, epochs, metric, correction, factor) -> pd.DataFrame:
 
 
 def compare_mixed(
-    tidy: pd.DataFrame, metric: str, epochs: list[str], *, correction: str = "holm"
+    tidy: pd.DataFrame,
+    metric: str,
+    epochs: list[str],
+    *,
+    correction: str = "holm",
+    include_partial: bool = False,
 ) -> MixedResult:
-    """Group x epoch on ``metric`` from the tidy frame; incomplete animals are dropped."""
+    """Group x epoch on ``metric`` from the tidy frame; incomplete animals are dropped.
+
+    So are animals with a clipped epoch, unless ``include_partial``.
+    """
     groups = list(between_cells(tidy[tidy["range"].isin(epochs)], metric)[0])
     cells, dropped = {}, []
     for group in groups:
-        matrix, _kept, lost = within_matrix(tidy, metric, list(epochs), group=group)
+        matrix, _kept, lost = within_matrix(
+            tidy, metric, list(epochs), group=group, include_partial=include_partial
+        )
         dropped += lost
         if len(matrix):
             cells[group] = matrix
