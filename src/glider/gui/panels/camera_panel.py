@@ -419,6 +419,7 @@ class CameraPanel(QWidget):
         # Camera controls locked while a recorder is writing (LL-105), and the
         # enabled state each had before, restored when the recording ends.
         self._camera_locked = False
+        self._recording_shown = False  # REC label state
         self._lock_saved: list[tuple[QWidget, bool, str]] = []
 
         # Video-file source state (offline tracking)
@@ -1213,6 +1214,9 @@ class CameraPanel(QWidget):
         under the recorder (LL-105).
         """
         locked = self._recording_active()
+        # The REC label follows the recorders too: nothing called
+        # set_recording(), so it never showed.
+        self._show_recording_indicator(locked)
         if locked == self._camera_locked:
             return
         self._camera_locked = locked
@@ -1373,7 +1377,7 @@ class CameraPanel(QWidget):
         # canonical frame index that joins the device-state CSV, the event
         # log, and the tracking CSV against the MP4. The existing heartbeat
         # path inside log_frame handles the "no detections, no motion" case.
-        if self._tracking_logger is not None and self._tracking_logger.is_recording:
+        if self._tracking_logger is not None and self._tracking_logger.in_session:
             h, w = frame.shape[:2]
             self._tracking_logger.set_frame_size(w, h)
             self._tracking_logger.set_calibration(self._calibration)
@@ -1393,7 +1397,7 @@ class CameraPanel(QWidget):
             # of whether CV produced any tracked objects — otherwise an
             # empty CV result would silently drop the device CSV row for
             # that frame. Failures must not crash the CV pipeline.
-            self._dispatch_frame_tick(self._tracking_logger.frame_count, timestamp)
+            self._dispatch_frame_tick(self._tracking_logger.last_frame, timestamp)
 
     def _submit_to_cv(self, frame_data: FrameData) -> None:
         """Hand a frame to the CV worker, queueing a bounded number behind it.
@@ -1448,10 +1452,10 @@ class CameraPanel(QWidget):
             self._process_frame_on_main_thread(frame_data, detections, tracked, motion)
         # Evicted frames follow the one just logged in capture order.
         dropped, self._cv_dropped_ts = self._cv_dropped_ts, []
-        if self._tracking_logger is not None and self._tracking_logger.is_recording:
+        if self._tracking_logger is not None and self._tracking_logger.in_session:
             for ts in dropped:
                 self._tracking_logger.log_frame(ts, [])
-                self._dispatch_frame_tick(self._tracking_logger.frame_count, ts)
+                self._dispatch_frame_tick(self._tracking_logger.last_frame, ts)
 
     def _draw_calibration_lines(self, frame: np.ndarray) -> np.ndarray:
         """Draw the arena outline on a frame for video recording."""
@@ -1591,8 +1595,20 @@ class CameraPanel(QWidget):
         # operator switched off must not turn up in the run's files.
         switched_off = CameraSelection().disabled()
 
+        # Cameras the Multi-Camera window already connected: add_camera refuses
+        # them ("already exists"), which left this panel with no tile and no
+        # frames for them, and its CV with nothing to process.
+        existing = list(self._multi_cam.cameras)
+        for camera_id in existing:
+            is_primary = camera_id == self._multi_cam.primary_camera_id
+            self._multi_preview.add_camera(camera_id, is_primary)
+            self._multi_cam.remove_frame_callback(camera_id, self._on_multi_camera_frame)
+            self._multi_cam.on_frame(camera_id, self._on_multi_camera_frame)
+
         for cam_info in cameras:
             camera_id = self._multi_cam.camera_id_from_index(cam_info.index)
+            if camera_id in existing:
+                continue
             if camera_id in switched_off:
                 logger.info(f"Skipping {camera_id}: switched off in the Multi-Camera window")
                 continue
@@ -1736,7 +1752,7 @@ class CameraPanel(QWidget):
             # frame counter advances once per processed frame, and we
             # dispatch unconditionally so the device CSV gets one row per
             # frame regardless of CV output.
-            if self._tracking_logger is not None and self._tracking_logger.is_recording:
+            if self._tracking_logger is not None and self._tracking_logger.in_session:
                 h, w = frame.shape[:2]
                 self._tracking_logger.set_frame_size(w, h)
                 self._tracking_logger.set_calibration(self._calibration)
@@ -1749,7 +1765,7 @@ class CameraPanel(QWidget):
                 self._tracking_logger.log_frame(
                     timestamp, tracked or [], motion_detected, motion_area
                 )
-                self._dispatch_frame_tick(self._tracking_logger.frame_count, timestamp)
+                self._dispatch_frame_tick(self._tracking_logger.last_frame, timestamp)
 
     def _on_primary_camera_changed(self, camera_id: str) -> None:
         """Handle primary camera change from UI."""
@@ -1846,11 +1862,13 @@ class CameraPanel(QWidget):
     def set_recording(self, recording: bool) -> None:
         """Update recording indicator."""
         self._update_recording_lock()
-        if recording:
-            self._recording_indicator.show()
-        else:
-            self._recording_indicator.hide()
+        self._show_recording_indicator(recording or self._recording_active())
 
+    def _show_recording_indicator(self, recording: bool) -> None:
+        if recording == self._recording_shown:
+            return
+        self._recording_shown = recording
+        self._recording_indicator.setVisible(recording)
         # Update multi-camera preview recording indicators
         if self._multi_camera_mode:
             self._multi_preview.set_recording(recording)

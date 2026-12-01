@@ -34,7 +34,7 @@ from glider.vision.cv_processor import CVProcessor, CVSettings
 from glider.vision.multi_camera_manager import MultiCameraManager
 from glider.vision.multi_video_recorder import MultiVideoRecorder
 from glider.vision.tracking_logger import TrackingDataLogger
-from glider.vision.video_recorder import VideoRecorder
+from glider.vision.video_recorder import ACTIVE_STATES, VideoRecorder
 
 if TYPE_CHECKING:
     from glider.plugins.plugin_manager import PluginManager
@@ -154,6 +154,13 @@ class GliderCore:
         self._camera_manager.on_error(lambda msg: self._notify_error("camera", RuntimeError(msg)))
         self._multi_camera_manager.on_error(
             lambda cid, msg: self._notify_error(f"camera:{cid}", RuntimeError(msg))
+        )
+        # A writer that dies mid-run (disk full, share dropped) otherwise only
+        # reaches the log while the run carries on recording nothing.
+        self._video_recorder.set_error_callback(lambda exc: self._notify_error("video", exc))
+        self._multi_video_recorder.set_error_callback(lambda exc: self._notify_error("video", exc))
+        self._tracking_logger.set_writer_error_callback(
+            lambda exc: self._notify_error("tracking", exc)
         )
         self._flow_engine.on_flow_complete(self._on_flow_complete)
         self._flow_engine.on_node_update(self._on_node_update)
@@ -1193,6 +1200,10 @@ class GliderCore:
                 # the settings arrived — dialog, .glider load, or default.
                 self._tracking_logger.set_keypoint_names(self._cv_processor.settings.keypoint_names)
                 self._tracking_logger.set_identity_columns(self._cv_processor.identity_active)
+                self._tracking_logger.set_frame_index_source(self._video_frame_index_source())
+                # A new run starts with fresh tracker ids, background model and
+                # zone state, not whatever the last animal left behind.
+                self._cv_processor.reset(keep_identity=True)
                 tracking_path = await self._tracking_logger.start(
                     experiment_name, session=self._session
                 )
@@ -1378,8 +1389,10 @@ class GliderCore:
             else:
                 logger.warning(f"Some muxes failed — keeping {audio_path} for manual retry")
 
-        # Stop tracking logger
-        if self._tracking_logger.is_recording:
+        # Stop tracking logger. in_session, not is_recording: a logger that
+        # failed on write errors is no longer "recording" but its file is
+        # still open and needs closing.
+        if self._tracking_logger.in_session:
             try:
                 # Pass the authoritative flow duration so the CSV footer's
                 # ``# Duration (s)`` line reflects the flow's logical
@@ -1394,6 +1407,21 @@ class GliderCore:
                 await self._export_identity(tracking_path, single_video)
             except Exception as e:
                 logger.error(f"Failed to stop tracking logger: {e}")
+
+    def _video_frame_index_source(self):
+        """Capture timestamp -> raw-video frame index for this run, or None if no video.
+
+        The tracking logger follows the camera the panel tracks: the single
+        camera, or the multi-camera primary.
+        """
+        if self._video_recorder.state in ACTIVE_STATES:
+            return self._video_recorder.frame_index_of
+        multi = self._multi_video_recorder
+        if multi.state in ACTIVE_STATES:
+            primary = self._multi_camera_manager.primary_camera_id
+            if primary is not None:
+                return lambda ts: multi.frame_index_of(primary, ts)
+        return None
 
     async def _export_identity(self, tracking_path: Path | None, video: Path | None) -> None:
         """Lay a live identity run out as Batch Pose files beside its video.

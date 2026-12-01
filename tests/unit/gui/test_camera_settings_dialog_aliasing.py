@@ -207,7 +207,12 @@ def test_a_model_that_will_not_load_is_reported_not_fatal(monkeypatch):
 
     monkeypatch.setattr(proc, "update_settings", _fail)
     window = SimpleNamespace(
-        _core=SimpleNamespace(camera_manager=CameraManager(), cv_processor=proc),
+        _core=SimpleNamespace(
+            camera_manager=CameraManager(),
+            cv_processor=proc,
+            video_recorder=SimpleNamespace(state=None),
+            multi_video_recorder=SimpleNamespace(state=None),
+        ),
         _view_manager=None,
         _on_camera_calibration=lambda: None,
         _on_zones_requested=lambda: None,
