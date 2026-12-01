@@ -45,8 +45,11 @@ packaging/pi/
 ## Building locally (optional — CI is the canonical builder)
 
 ```bash
-# Clone pi-gen (once).
-git clone https://github.com/RPi-Distro/pi-gen
+# Clone pi-gen (once), pinned to the bookworm arm64 ref that build.sh and
+# release-pi.yml use. The default and `arm64` branches build trixie, which
+# does not match RELEASE="bookworm" in pi-gen-config.
+git clone --depth 1 --branch 2026-12-01-raspios-bookworm-arm64 \
+    https://github.com/RPi-Distro/pi-gen
 cd pi-gen
 
 # Copy this directory's config and stage into pi-gen.

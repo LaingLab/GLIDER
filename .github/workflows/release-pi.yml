@@ -46,20 +46,17 @@ jobs:
           fi
 
       - name: Install pi-gen build deps
-        # Matches pi-gen's arm64-branch ./depends file. Two Ubuntu gotchas:
-        #   1. qemu-user-binfmt and qemu-user-static conflict — they both
-        #      register the same binfmt handlers. pi-gen's arm64 depends
-        #      file explicitly names qemu-user-binfmt, so that's the one
-        #      to install. Don't list qemu-user-static alongside it.
-        #   2. binfmt-support provides the binfmt-registration machinery
-        #      that qemu-user-binfmt plugs into.
+        # Matches the ./depends file of the pinned bookworm-arm64 pi-gen ref,
+        # which checks for qemu-arm-static (from qemu-user-static).
+        # qemu-user-static and qemu-user-binfmt conflict on Ubuntu (both
+        # register the same binfmt handlers), so install only the former.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            coreutils quilt parted qemu-user-binfmt binfmt-support \
+            coreutils quilt parted qemu-user-static binfmt-support \
             qemu-utils debootstrap zerofree zip dosfstools libarchive-tools \
             libcap2-bin grep rsync xz-utils file git curl bc arch-test \
-            kpartx gpg pigz fdisk wget
+            kpartx gpg pigz fdisk wget xxd
 
       - name: Install current Debian archive keyring
         # Ubuntu 22.04's debian-archive-keyring predates Debian 12 (bookworm).
@@ -81,7 +78,12 @@ jobs:
           dpkg -l debian-archive-keyring | tail -1
 
       - name: Clone pi-gen
-        run: git clone --depth 1 --branch arm64 https://github.com/RPi-Distro/pi-gen.git
+        # Pinned to a bookworm arm64 release tag to match RELEASE="bookworm"
+        # in pi-gen-config. Upstream's `arm64` branch now builds trixie and
+        # pulls trixie-only packages. Keep in sync with packaging/pi/build.sh.
+        run: >-
+          git clone --depth 1 --branch 2026-12-01-raspios-bookworm-arm64
+          https://github.com/RPi-Distro/pi-gen.git
 
       - name: Wire stage-glider into pi-gen
         run: |
@@ -89,90 +91,6 @@ jobs:
           cp -r glider/packaging/pi/stage-glider pi-gen/
           chmod +x pi-gen/stage-glider/00-run.sh
           chmod +x pi-gen/stage-glider/files/glider-update.sh
-
-      - name: Strip unavailable rpi-* packages from pi-gen stages
-        # pi-gen's arm64 branch references rpi-swap, rpi-loop-utils, and
-        # rpi-usb-gadget, but those aren't currently published to
-        # archive.raspberrypi.com for bookworm arm64. The reference is
-        # NOT in *-packages files (those are line-delimited package lists) —
-        # it's embedded inline in stage2/01-sys-tweaks/00-packages (which
-        # turned out to be a newer shell-script-style stage, not a list).
-        # Strategy: do a broad grep for every occurrence of the three
-        # package names across pi-gen/, then sed each matching file,
-        # handling both whole-word boundaries and bare-line forms.
-        run: |
-          set -euo pipefail
-          MISSING=(rpi-swap rpi-loop-utils rpi-usb-gadget)
-
-          echo "=== Before patch: all occurrences of offending packages ==="
-          grep -rn -E "\b(rpi-swap|rpi-loop-utils|rpi-usb-gadget)\b" pi-gen/ \
-            || { echo "  (no matches anywhere in pi-gen/)"; exit 1; }
-
-          echo
-          echo "=== Applying patches ==="
-          # Enumerate every file containing any of the three names. Use -l
-          # to list unique filenames, then sed each one twice per package:
-          # once for "bare line" form (for *-packages list files) and once
-          # for whole-word inline form (for shell scripts that apt-install
-          # them via a space-separated list).
-          FILES=$(grep -rlE "\b(rpi-swap|rpi-loop-utils|rpi-usb-gadget)\b" pi-gen/ \
-                  || true)
-          if [ -z "$FILES" ]; then
-            echo "  nothing to patch"
-            exit 1
-          fi
-          for f in $FILES; do
-            echo "  patching $f"
-            for pkg in "${MISSING[@]}"; do
-              # (1) Delete the exact bare-line form (list files)
-              sed -i "/^${pkg}\$/d" "$f"
-              # (2) Remove the word from any in-line shell list — leaving
-              # the surrounding command intact. The word-boundary regex
-              # plus an optional trailing space keeps argv spacing sane.
-              sed -i -E "s/\b${pkg}\b ?//g" "$f"
-            done
-          done
-
-          echo
-          echo "=== After patch: re-check ==="
-          if grep -rn -E "\b(rpi-swap|rpi-loop-utils|rpi-usb-gadget)\b" pi-gen/; then
-            echo "ERROR: offending packages still present after patch"
-            exit 1
-          else
-            echo "  clean — all three scrubbed"
-          fi
-
-      - name: Neutralize missing rpi-resize.service enable
-        # pi-gen's stage2/01-sys-tweaks/01-run.sh runs
-        #     systemctl enable rpi-resize.service
-        # inside the chroot, but the service file isn't present in the
-        # current bookworm/arm64 package set (likely pulled by a meta
-        # package that isn't published, same class of drift as the
-        # rpi-swap/loop-utils/usb-gadget issue). Pi Imager already does
-        # first-boot partition expansion itself during flashing, so the
-        # service is cosmetic here. Patch the enable command to tolerate
-        # missing units (`|| true`) instead of trying to install a package
-        # we don't have.
-        run: |
-          set -euo pipefail
-          echo "=== Before patch: rpi-resize occurrences ==="
-          grep -rn "rpi-resize" pi-gen/ || echo "  (not found)"
-
-          FILES=$(grep -rlE "systemctl[[:space:]]+enable[[:space:]]+rpi-resize" pi-gen/ \
-                  || true)
-          if [ -z "$FILES" ]; then
-            echo "  nothing to patch (may be a different failure mode)"
-          else
-            for f in $FILES; do
-              echo "  patching $f"
-              # Replace the bare systemctl enable with a soft-fail wrapper.
-              sed -i -E "s@(systemctl[[:space:]]+enable[[:space:]]+rpi-resize[^[:space:]]*)@\1 || true@g" "$f"
-            done
-          fi
-
-          echo
-          echo "=== After patch: rpi-resize occurrences ==="
-          grep -rn "rpi-resize" pi-gen/ || true
 
       - name: Inject fresh keyring into stage0's chroot
         # Symptom without this: stage0/00-configure-apt fails with NO_PUBKEY
