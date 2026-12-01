@@ -399,3 +399,59 @@ class TestUpdateCheckerResultHandling:
         checker._silent = False
         checker._on_result(None)
         assert shown == ["info"]
+
+
+class TestUpdateCheckerAgain:
+    """Help → Check for Updates after the startup check (LL-58).
+
+    The checker held on to the startup check's thread after Qt had deleted it,
+    so the manual check raised inside the menu action and showed nothing.
+    """
+
+    @staticmethod
+    def _drain(qtbot, checker) -> None:
+        qtbot.waitUntil(lambda: checker._thread is None, timeout=5000)
+
+    def test_a_second_check_after_the_first_finished_still_answers(
+        self, qtbot, isolated_settings, monkeypatch
+    ) -> None:
+        shown = []
+        monkeypatch.setattr(
+            "glider.updater.fetch_update",
+            lambda: UpdateInfo("1.0.0", "https://x", ""),
+        )
+        monkeypatch.setattr(
+            "glider.updater.QMessageBox.information", lambda *a, **k: shown.append(a[2])
+        )
+        checker = UpdateChecker(parent=None, current_version="1.0.0", settings=isolated_settings)
+
+        checker.check(silent=True)
+        self._drain(qtbot, checker)
+        assert shown == []
+
+        checker.check(silent=False)
+        self._drain(qtbot, checker)
+        assert len(shown) == 1 and "latest update" in shown[0]
+
+    def test_a_manual_check_joining_a_silent_one_is_answered(
+        self, qtbot, isolated_settings, monkeypatch
+    ) -> None:
+        import threading
+
+        release = threading.Event()
+        shown = []
+
+        def slow_fetch():
+            release.wait(5)
+            return UpdateInfo("1.0.0", "https://x", "")
+
+        monkeypatch.setattr("glider.updater.fetch_update", slow_fetch)
+        monkeypatch.setattr(
+            "glider.updater.QMessageBox.information", lambda *a, **k: shown.append(a[2])
+        )
+        checker = UpdateChecker(parent=None, current_version="1.0.0", settings=isolated_settings)
+        checker.check(silent=True)
+        checker.check(silent=False)  # while the startup check is still out
+        release.set()
+        self._drain(qtbot, checker)
+        assert len(shown) == 1

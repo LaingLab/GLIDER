@@ -4488,7 +4488,13 @@ class MainWindow(QMainWindow):
         start_action = getattr(self, "_start_action", None)
         if toolbar is not None and start_action is not None:
             start_btn = toolbar.widgetForAction(start_action)
+        landing = getattr(self, "_landing_page", None)
         return {
+            "landing": landing.findChild(QFrame, "landingCard") if landing is not None else None,
+            "experiment_page": getattr(self, "_experiment_page", None),
+            "tab_bar": getattr(self, "_tab_bar", None),
+            "run_page": getattr(self, "_operator_view", None),
+            "tools_page": getattr(self, "_tools_page", None),
             "node_library": self._node_library_panel,
             "dock_tabs": self._panel_tab_strip("left"),
             "canvas": getattr(self, "_graph_view", None),
@@ -4514,6 +4520,11 @@ class MainWindow(QMainWindow):
         """Launch the interactive walkthrough (Help ▸ Replay Tutorial)."""
         from glider.gui.onboarding import start_tour
 
+        # The walkthrough moves through every page; put the person back on the
+        # one they were on when it ends, rather than stranding them on Tools.
+        # A replay started mid-tour keeps the page the first one started from.
+        if getattr(self, "_active_tour", None) is None and self._stack is not None:
+            self._page_before_tour = self._stack.currentIndex()
         tour = start_tour(self)
         # Lab Setup follows the walkthrough rather than racing it. Gating on the
         # flag alone would never fire: nothing else asks after the tour resolves,
@@ -4521,11 +4532,27 @@ class MainWindow(QMainWindow):
         tour.finished.connect(self._on_tour_finished)
 
     def _on_tour_finished(self) -> None:
-        """Offer the one-time lab setup now the walkthrough has resolved."""
+        """Return to the starting page and offer the one-time lab setup."""
+        # Deferred: a replay started mid-tour finishes this one before it
+        # registers itself, and must not have the page yanked out from under it.
+        QTimer.singleShot(0, self._restore_page_after_tour)
         # Deferred a tick: the overlay is deleteLater'd, and a replay started
         # from the Tutorial button finishes the previous tour before registering
         # itself, so an immediate offer could land on top of the new one.
         QTimer.singleShot(0, self.offer_lab_setup_once)
+
+    def _restore_page_after_tour(self) -> None:
+        """Go back to the page the walkthrough started from, once none is running."""
+        if getattr(self, "_active_tour", None) is not None:
+            return  # a replay took over; it restores at its own end
+        page = getattr(self, "_page_before_tour", None)
+        self._page_before_tour = None
+        if page is None or self._stack is None:
+            return
+        if page == PAGE_LANDING:
+            self._show_landing()
+        else:
+            self._stack.setCurrentIndex(page)
 
     def offer_lab_setup_once(self, settings: QSettings | None = None) -> bool:
         """Show the lab setup form the first time, and never again.

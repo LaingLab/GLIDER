@@ -102,20 +102,27 @@ if ! $PI; then
 fi
 
 say "Checking the install"
-HEALTHY=true
-if $GLIDER doctor; then
+# doctor: 0 all good, 1 an optional extra is broken (GLIDER still runs),
+# 2 GLIDER itself cannot start.
+CAN_START=true
+DOCTOR=0
+$GLIDER doctor || DOCTOR=$?
+if [ "$DOCTOR" -eq 0 ]; then
     say "Done. Start GLIDER with:"
+elif [ "$DOCTOR" -eq 1 ]; then
+    say "Installed. doctor found problems (above) in optional features; GLIDER runs without them. Start it with:"
 else
-    HEALTHY=false
-    say "Installed, but doctor found problems (above). Once they are fixed, start GLIDER with:"
+    CAN_START=false
+    say "Installed, but GLIDER cannot start until the problems above are fixed. Then start it with:"
 fi
 echo "    cd $DIR && $GLIDER"
 $PI || echo "or search for GLIDER in Spotlight / your app menu."
 
-# Open it, so the install ends in the app rather than in a terminal (#219). Not
-# when doctor failed, since it would only fail again, and not without a display
-# to open on (an install over ssh).
-if $HEALTHY && [ "${GLIDER_NO_LAUNCH:-}" != 1 ]; then
+# Open it, so the install ends in the app rather than in a terminal (#219). Also
+# when doctor only found a broken extra or no FFmpeg (LL-58), which leave GLIDER
+# usable. Not when the core is broken, since it would only fail again, and not
+# without a display to open on (an install over ssh).
+if $CAN_START && [ "${GLIDER_NO_LAUNCH:-}" != 1 ]; then
     if [ "$(uname -s)" = Darwin ] && [ -d "$HOME/Applications/GLIDER.app" ]; then
         say "Starting GLIDER"
         open "$HOME/Applications/GLIDER.app"

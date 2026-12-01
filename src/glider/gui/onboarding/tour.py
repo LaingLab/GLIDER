@@ -43,61 +43,98 @@ class TourStep:
 
 
 def golden_path_steps() -> list[TourStep]:
-    """The v1 golden path: build a tiny experiment, then run it."""
+    """The main walkthrough: every section of the window, then how to run.
+
+    Ordered by where each target lives, not only by importance: the landing
+    page hides the tab bar, so the first step past it raises a tabbed page
+    (Experiment) before the tab bar itself is pointed at.
+    """
     return [
         TourStep(
             None,
             "Welcome to GLIDER",
-            "Let's build and run a tiny experiment together — about a minute. "
+            "Here's a quick look at each part of GLIDER — about a minute. "
             "You can leave the tour anytime with Skip or Esc.",
         ),
         TourStep(
+            "landing",
+            "1 · Start here",
+            "Every session starts on this page. Click New Experiment to begin one, "
+            "Open Experiment… to load a saved .glider file, or pick a recent one.",
+        ),
+        TourStep(
+            "experiment_page",
+            "2 · The Experiment tab",
+            "Name the experiment and enter who is in it — subjects, groups and "
+            "notes. This is what makes a recording identifiable afterwards.",
+        ),
+        TourStep(
+            "tab_bar",
+            "3 · The four sections",
+            "Experiment, Dashboard, Run and Tools. Switch between them here at "
+            "any time; the tour visits each one.",
+        ),
+        TourStep(
             "node_library",
-            "1 · The Node Library",
-            "Experiments are built from blocks. You drag these onto the canvas — "
-            "every experiment starts with a “Start Experiment” node.",
+            "4 · Dashboard: the Node Library",
+            "The Dashboard is where you build the experiment from blocks. Drag "
+            "these onto the canvas — every experiment starts with a "
+            "“Start Experiment” node.",
         ),
         TourStep(
             "dock_tabs",
-            "2 · Switch panels",
+            "5 · Switch panels",
             "Panels share space as tabs. Click a tab at the top of the panel to "
             "switch between Nodes, Hardware, Control, and Files.",
         ),
         TourStep(
             "hardware",
-            "3 · Connect Hardware",
+            "6 · Connect Hardware",
             "Add your Arduino or Raspberry Pi here. Nodes like “Output” and "
             "“Input” drive the pins on these boards during a run.",
         ),
         TourStep(
             "canvas",
-            "4 · The Canvas",
+            "7 · The Canvas",
             "This is your experiment flow. Drop nodes here and connect them "
             "left-to-right to define what happens, and in what order.",
         ),
         TourStep(
             "properties",
-            "5 · Node Properties",
+            "8 · Node Properties",
             "Select a node on the canvas and its settings appear here — timings, "
             "pins, values. This is where you configure each step.",
         ),
         TourStep(
             "camera",
-            "6 · Camera & Vision",
+            "9 · Camera & Vision",
             "Live camera preview, recording, and computer-vision overlays live "
             "here — track your subject and score behavior while an experiment runs.",
         ),
         TourStep(
             "run",
-            "7 · Run It",
+            "10 · Start a run",
             "When your flow is ready, press Start to run the experiment. The "
             "status indicator turns green while it's running.",
         ),
         TourStep(
+            "run_page",
+            "11 · The Run tab",
+            "The view to watch while an experiment runs: live values, cameras "
+            "and controls, laid out to be read at a glance.",
+        ),
+        TourStep(
+            "tools_page",
+            "12 · Tools",
+            "Everything for after the run — annotate animals, batch pose "
+            "tracking, behavior analysis and session review — plus plugins.",
+        ),
+        TourStep(
             None,
             "You're set!",
-            "That's the core loop: build a flow, connect hardware, run it. "
-            "Replay this anytime from Help → Replay Tutorial.",
+            "That's GLIDER: start an experiment, describe it, build a flow, "
+            "run it, then analyze it in Tools. Replay this anytime from "
+            "Help → Replay Tutorial.",
         ),
     ]
 

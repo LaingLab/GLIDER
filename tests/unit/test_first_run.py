@@ -19,6 +19,8 @@ from PySide6.QtWidgets import QMessageBox
 from glider import first_run
 from glider.first_run import (
     FIRST_RUN_COMPLETE_KEY,
+    TOUR_OFFERED_KEY,
+    TOUR_REVISION,
     run_first_run_if_needed,
     show_welcome_dialog,
 )
@@ -125,8 +127,12 @@ def test_second_run_shows_nothing(monkeypatch, settings):
     dialog = Mock(return_value="start")
     monkeypatch.setattr(first_run, "show_welcome_dialog", dialog)
     settings.setValue(FIRST_RUN_COMPLETE_KEY, True)
+    settings.setValue(TOUR_OFFERED_KEY, TOUR_REVISION)
+    offer = Mock(return_value=True)
+    monkeypatch.setattr(first_run, "show_tour_offer", offer)
     run_first_run_if_needed(_builder_parent(), settings=settings)
     dialog.assert_not_called()
+    offer.assert_not_called()
 
 
 def test_tour_failure_does_not_break_first_run(monkeypatch, settings):
@@ -137,3 +143,59 @@ def test_tour_failure_does_not_break_first_run(monkeypatch, settings):
     # Must not raise, and must still mark completion.
     run_first_run_if_needed(parent, settings=settings)
     assert settings.value(FIRST_RUN_COMPLETE_KEY, False, type=bool) is True
+
+
+# --- the walkthrough offer for an install that has run before (LL-58) ---------
+
+
+def test_first_run_records_the_tour_revision(monkeypatch, settings):
+    """A fresh install's welcome is its tour offer; it must not be asked again."""
+    monkeypatch.setattr(first_run, "show_welcome_dialog", Mock(return_value="start"))
+    run_first_run_if_needed(_builder_parent(), settings=settings)
+    assert int(settings.value(TOUR_OFFERED_KEY)) == TOUR_REVISION
+
+
+def test_an_install_that_ran_before_is_offered_the_tour_once(monkeypatch, settings):
+    """QSettings outlives a reinstall, so first_run/complete alone hid the tour
+    from everyone who had ever opened GLIDER."""
+    settings.setValue(FIRST_RUN_COMPLETE_KEY, True)
+    welcome = Mock(return_value="start")
+    offer = Mock(return_value=True)
+    monkeypatch.setattr(first_run, "show_welcome_dialog", welcome)
+    monkeypatch.setattr(first_run, "show_tour_offer", offer)
+    parent = _builder_parent()
+
+    run_first_run_if_needed(parent, settings=settings)
+    welcome.assert_not_called()
+    offer.assert_called_once()
+    parent._start_tour.assert_called_once()
+
+    run_first_run_if_needed(parent, settings=settings)
+    offer.assert_called_once()  # not again
+
+
+def test_declining_the_offer_still_counts_as_offered(monkeypatch, settings):
+    settings.setValue(FIRST_RUN_COMPLETE_KEY, True)
+    offer = Mock(return_value=False)
+    monkeypatch.setattr(first_run, "show_tour_offer", offer)
+    parent = _builder_parent()
+    run_first_run_if_needed(parent, settings=settings)
+    parent._start_tour.assert_not_called()
+    run_first_run_if_needed(parent, settings=settings)
+    offer.assert_called_once()
+
+
+def test_runner_mode_is_not_offered_the_tour(monkeypatch, settings):
+    settings.setValue(FIRST_RUN_COMPLETE_KEY, True)
+    offer = Mock(return_value=True)
+    monkeypatch.setattr(first_run, "show_tour_offer", offer)
+    parent = types.SimpleNamespace(is_runner_mode=True, _start_tour=Mock())
+    run_first_run_if_needed(parent, settings=settings)
+    offer.assert_not_called()
+
+
+def test_tour_offer_buttons(qtbot, monkeypatch):
+    seen: list = []
+    _exec_clicking(monkeypatch, "Take the Tour", seen)
+    assert first_run.show_tour_offer(None) is True
+    assert {"Take the Tour", "Skip"} <= set(seen)
