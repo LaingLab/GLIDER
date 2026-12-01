@@ -31,6 +31,7 @@ from pathlib import Path
 import pandas as pd
 
 from glider.analysis._io import Artifacts, discover, parse_csv
+from glider.analysis.ethogram import TRACKING_GAP_PERIODS as _GAP
 
 # Empty-frame templates so callers don't have to special-case missing
 # artifacts. Column lists mirror the writers in event_logger /
@@ -284,49 +285,65 @@ class Session:
     # Convenience accessors (delegate to submodules)
     # ------------------------------------------------------------------
 
-    def ethogram(self, object_id: int = 0, **kwargs) -> pd.DataFrame:
-        """Run-length encode behavioral_state into intervals."""
+    def ethogram(self, object_id: int | None = 0, **kwargs) -> pd.DataFrame:
+        """Run-length encode behavioral_state into intervals.
+
+        ``object_id=None`` is the one animal across every track the tracker
+        gave it (``select_object``). A tracking gap ends a bout rather than
+        being charged to the state the animal was last seen in; pass
+        ``gap_periods=None`` to bridge every gap as before.
+        """
         from glider.analysis.ethogram import compute_intervals
 
+        kwargs.setdefault("gap_periods", _GAP)
         return compute_intervals(self.tracking, object_id=object_id, **kwargs)
 
-    def bouts(self, state: str | None = None, object_id: int = 0):
+    def bouts(self, state: str | None = None, object_id: int | None = 0):
         """Bout durations from this session's ethogram."""
         from glider.analysis.ethogram import compute_bouts
 
         return compute_bouts(self.ethogram(object_id=object_id), state=state)
 
-    def state_transitions(self, object_id: int = 0) -> pd.DataFrame:
+    def state_transitions(self, object_id: int | None = 0) -> pd.DataFrame:
         """Transition counts between consecutive behavioral states."""
         from glider.analysis.ethogram import compute_state_transitions
 
         return compute_state_transitions(self.ethogram(object_id=object_id))
 
-    def trajectory(self, object_id: int = 0, **kwargs) -> pd.DataFrame:
+    def trajectory(self, object_id: int | None = 0, **kwargs) -> pd.DataFrame:
         """Position trace for one object."""
         from glider.analysis.trajectory import compute_trajectory
 
         return compute_trajectory(self.tracking, object_id=object_id, **kwargs)
 
-    def occupancy(self, object_id: int = 0, **kwargs):
+    def occupancy(self, object_id: int | None = 0, **kwargs):
         """2D occupancy histogram. Returns ``(heatmap, x_edges, y_edges)``."""
         from glider.analysis.trajectory import compute_occupancy
 
         return compute_occupancy(self.tracking, object_id=object_id, **kwargs)
 
-    def zone_dwell(self, object_id: int = 0) -> pd.DataFrame:
-        """Per-zone dwell time + entry count + mean bout duration."""
+    def zone_dwell(
+        self, object_id: int | None = 0, gap_periods: float | None = _GAP
+    ) -> pd.DataFrame:
+        """Per-zone dwell time + entry count + mean bout duration.
+
+        A tracking gap is not charged to the zone before it (see ``ethogram``).
+        """
         from glider.analysis.trajectory import compute_zone_dwell
 
-        return compute_zone_dwell(self.tracking, object_id=object_id)
+        return compute_zone_dwell(self.tracking, object_id=object_id, gap_periods=gap_periods)
 
-    def zone_transitions(self, object_id: int = 0) -> pd.DataFrame:
-        """Transition counts between consecutive zone states."""
+    def zone_transitions(
+        self, object_id: int | None = 0, gap_periods: float | None = _GAP
+    ) -> pd.DataFrame:
+        """Transition counts between consecutive zone states, none across a gap."""
         from glider.analysis.trajectory import compute_zone_transitions
 
-        return compute_zone_transitions(self.tracking, object_id=object_id)
+        return compute_zone_transitions(self.tracking, object_id=object_id, gap_periods=gap_periods)
 
-    def velocity(self, object_id: int = 0, use_frame_rate: bool = True, **kwargs) -> pd.DataFrame:
+    def velocity(
+        self, object_id: int | None = 0, use_frame_rate: bool = True, **kwargs
+    ) -> pd.DataFrame:
         """Velocity vs flow time. With ``use_frame_rate=True`` (default)
         scales the raw px/frame values to px/s using ``self.frame_rate``."""
         from glider.analysis.kinematics import compute_velocity_series
@@ -337,7 +354,7 @@ class Session:
         )
 
     def speed_distribution(
-        self, object_id: int = 0, use_frame_rate: bool = True, **kwargs
+        self, object_id: int | None = 0, use_frame_rate: bool = True, **kwargs
     ) -> pd.DataFrame:
         """Speed histogram (bin_center, count)."""
         from glider.analysis.kinematics import compute_speed_distribution
@@ -347,7 +364,7 @@ class Session:
             self.tracking, object_id=object_id, frame_rate=frame_rate, **kwargs
         )
 
-    def cumulative_distance(self, object_id: int = 0, **kwargs) -> pd.DataFrame:
+    def cumulative_distance(self, object_id: int | None = 0, **kwargs) -> pd.DataFrame:
         """Cumulative distance traveled (mm if calibrated, px otherwise)."""
         from glider.analysis.kinematics import extract_cumulative_distance
 
@@ -366,7 +383,7 @@ class Session:
         value: str | None = None,
         window_ms: tuple[float, float] = (-1000.0, 5000.0),
         value_col: str = "velocity_px_frame",
-        object_id: int = 0,
+        object_id: int | None = 0,
     ) -> pd.DataFrame:
         """End-to-end event-triggered slice: filter events by
         source/value, then extract the per-trial window from tracking.

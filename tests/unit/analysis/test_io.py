@@ -213,3 +213,47 @@ def test_keypoints_beside_a_tracking_csv(tmp_path: Path):
     keypoints.write_text("frame\n", encoding="utf-8")
     assert keypoints_beside(tracking) == keypoints
     assert keypoints_beside(None) is None
+
+
+def test_excel_resaved_csv_is_still_a_glider_recording(tmp_path: Path):
+    """Excel's re-save adds a byte-order mark and pads rows with commas (LL-94)."""
+    rec = write_synthetic_recording(tmp_path / "rec", RecordingSpec())
+    csv = next(rec.glob("*_tracking.csv"))
+    lines = csv.read_text(encoding="utf-8").splitlines()
+    width = max(line.count(",") for line in lines)
+    padded = [line + "," * (width - line.count(",")) for line in lines]
+    csv.write_text("\n".join(padded) + "\n", encoding="utf-8-sig")
+
+    art = discover(rec)
+    assert art.tracking == csv
+    metadata, df = parse_csv(csv)
+    assert metadata["Pixels/mm"] == "4.0000"
+    assert len(df) == 150
+
+
+def _touch(path: Path, mtime: float) -> Path:
+    import os
+
+    path.write_bytes(b"")
+    os.utime(path, (mtime, mtime))
+    return path
+
+
+def test_discover_prefers_the_primary_camera_video(tmp_path: Path):
+    """A secondary camera closed last must not become the session video (LL-109)."""
+    primary = _touch(tmp_path / "exp_20261201_120000.mp4", 1000)
+    _touch(tmp_path / "exp_20261201_120000_cam1.mp4", 2000)
+    _touch(tmp_path / "exp_20261201_120000_TopView.mp4", 3000)
+    assert discover(tmp_path).video == primary
+
+
+def test_discover_keeps_newest_take_of_the_primary(tmp_path: Path):
+    _touch(tmp_path / "exp_20261201_120000.mp4", 1000)
+    take2 = _touch(tmp_path / "exp_20261201_120000_take2.mp4", 2000)
+    assert discover(tmp_path).video == take2
+
+
+def test_discover_with_only_unrelated_videos_still_picks_one(tmp_path: Path):
+    newest = _touch(tmp_path / "b.mp4", 2000)
+    _touch(tmp_path / "a.mp4", 1000)
+    assert discover(tmp_path).video == newest

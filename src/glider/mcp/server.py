@@ -57,11 +57,13 @@ def _register(fn: Callable) -> None:
     server.tool()(tool)
 
 
-async def plot(path: str, kind: str, out_path: str, object_id: int = 0) -> Image:
+async def plot(path: str, kind: str, out_path: str, object_id: int | None = None) -> Image:
     """Render a recording plot to a PNG at out_path and show it.
 
     kind: "ethogram", "trajectory", "occupancy", "zone_dwell" or "velocity".
     out_path: absolute path ending in .png; must not exist yet.
+    object_id: omit for the one animal across every track the tracker gave it;
+    pass a track id (session_summary lists them) when there are several animals.
     """
     png = analysis.plot(path, kind, out_path, object_id)
     return Image(data=png.read_bytes(), format="png")
