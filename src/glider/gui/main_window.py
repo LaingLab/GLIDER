@@ -77,6 +77,7 @@ from glider.gui.styles import colors
 from glider.gui.view_manager import ViewManager, ViewMode
 from glider.hal.base_board import BoardConnectionState
 from glider.vision.frame_provider import CameraFrameProvider
+from glider.vision.video_recorder import ACTIVE_STATES
 from glider.vision.zones import ZoneConfiguration
 
 if TYPE_CHECKING:
@@ -3836,7 +3837,21 @@ class MainWindow(QMainWindow):
 
         if dialog.exec() == QDialog.DialogCode.Accepted:
             camera_settings = dialog.get_camera_settings()
-            self._core.camera_manager.apply_settings(camera_settings)
+            # Mid-recording, a new resolution made the writer reject every
+            # later frame and a new rate put two rates in one file: the camera
+            # keeps its stream settings until the recording ends.
+            recorders = (self._core.video_recorder, self._core.multi_video_recorder)
+            recording = any(r.state in ACTIVE_STATES for r in recorders)
+            refused = self._core.camera_manager.apply_settings(
+                camera_settings, allow_restart=not recording
+            )
+            if refused:
+                QMessageBox.warning(
+                    self,
+                    "Camera Settings",
+                    "A recording is running, so these were not changed: "
+                    f"{', '.join(sorted(refused))}. Stop the run and set them again.",
+                )
             cv_settings = dialog.get_cv_settings()
             try:
                 self._core.cv_processor.update_settings(cv_settings)

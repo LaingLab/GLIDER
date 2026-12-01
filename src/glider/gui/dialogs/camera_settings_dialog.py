@@ -1130,6 +1130,9 @@ class CameraSettingsDialog(QDialog):
         self._camera_settings.resolution = self._resolution_combo.currentData()
         self._camera_settings.fps = self._fps_spin.value()
 
+        # auto_exposure is the flag the camera reads; left at its default True,
+        # unticking Auto never reached the camera.
+        self._camera_settings.auto_exposure = self._auto_exposure_cb.isChecked()
         if self._auto_exposure_cb.isChecked():
             self._camera_settings.exposure = -1
         else:
