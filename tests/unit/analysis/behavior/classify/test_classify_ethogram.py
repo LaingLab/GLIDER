@@ -143,6 +143,56 @@ def test_classify_missing_ethogram_with_producer_error_raises(tmp_path, monkeypa
         )
 
 
+def test_a_failed_rerun_does_not_report_the_previous_runs_ethogram(tmp_path, monkeypatch):
+    import glider.analysis.behavior.classify as mod
+
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "ethogram_raw.csv").write_text("frame,behavior\n0,rear\n1,rear\n")
+
+    class _SilentPipeline(_FakePipeline):
+        def run(self):  # writes nothing this time
+            pass
+
+    monkeypatch.setattr(mod, "LiveInferencePipeline", _SilentPipeline)
+    result = mod.classify(
+        video="clip.mp4",
+        model_path="model.pkl",
+        yolo_path="yolo.pt",
+        keypoint_names=["nose", "tail"],
+        output_dir=out,
+    )
+
+    assert result.intervals.empty
+    assert not (out / "ethogram_raw.csv").exists()
+
+
+def test_a_stage_failure_mid_run_raises_even_though_an_ethogram_was_written(tmp_path, monkeypatch):
+    import glider.analysis.behavior.classify as mod
+
+    class _TruncatedPipeline(_FakePipeline):
+        def __init__(self, config):
+            super().__init__(config)
+
+            class _Tracker:
+                error = "pose inference failed on frame 3: boom"
+
+            self.tracker = _Tracker()
+
+        def run(self):  # the classifier flushes the frames it had
+            super().run()
+
+    monkeypatch.setattr(mod, "LiveInferencePipeline", _TruncatedPipeline)
+    with pytest.raises(RuntimeError, match="pose inference failed on frame 3"):
+        mod.classify(
+            video="clip.mp4",
+            model_path="model.pkl",
+            yolo_path="yolo.pt",
+            keypoint_names=["nose", "tail"],
+            output_dir=tmp_path / "out",
+        )
+
+
 class TestFreezingIsAnOrdinaryState:
     """Freezing and darting override the postural label, so they are values of
     `behavior` — and every table that counts behaviours counts them too. No

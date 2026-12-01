@@ -76,6 +76,37 @@ def test_predict_window_blank_when_keypoint_missing_whole_window():
     assert model.predict_window(win) == ""
 
 
+def _dropout_pose(n_frames=120, start=60, length=20):
+    pose = _toy_pose(n_frames=n_frames)
+    pose.xy[start : start + length] = np.nan  # the animal is lost entirely
+    return pose
+
+
+def test_score_pose_labels_no_frame_inside_a_tracking_dropout():
+    """A dropout is missing information. Filling it from the last pose seen
+    labels frames nobody tracked, and a window starting inside it is a
+    frozen pose training never sees."""
+    model = _build_model(window=10)
+    labels = model.score_pose(_dropout_pose(start=60, length=20))
+
+    assert all(lbl == "" for lbl in labels[60:80])  # inside the dropout
+    # Windows reaching back into the dropout are unknown too...
+    assert all(lbl == "" for lbl in labels[80:89])
+    # ...and labelling resumes once the window is clear of it.
+    assert all(lbl in {"a", "b", "c"} for lbl in labels[89:])
+    assert all(lbl in {"a", "b", "c"} for lbl in labels[9:60])
+
+
+def test_predict_window_matches_score_pose_around_a_dropout():
+    """The live (per-window) and offline (whole-track) CNN paths must agree
+    on which frames are scored and what they are called."""
+    model = _build_model(window=10)
+    pose = _dropout_pose(start=60, length=20)
+    offline = model.score_pose(pose)
+    live = [model.predict_window(pose.xy[i - 9 : i + 1]) for i in range(9, len(pose.xy))]
+    assert live == offline[9:]
+
+
 def test_save_load_roundtrip_preserves_predictions(tmp_path):
     from glider.analysis.behavior.sequence import SequenceModel
 
@@ -157,6 +188,22 @@ def test_live_loader_dispatches_cnn_vs_tabular(tmp_path):
     tab_path = tmp_path / "tab.pkl"
     tab.save(tab_path)
     assert isinstance(_load_behavior_model(tab_path), BehaviorModel)
+
+
+def test_a_cnn_bundle_that_fails_to_load_reports_its_own_error(tmp_path, monkeypatch):
+    """Not the joblib loader's complaint about a file it was never meant to read."""
+    from glider.analysis.behavior.classify.pipeline import _load_behavior_model
+    from glider.analysis.behavior.sequence import SequenceModel
+
+    path = tmp_path / "cnn.pt"
+    _build_model().save(path)
+
+    def _skewed(cls, p):
+        raise RuntimeError("numpy.core.multiarray.scalar is not allowed")
+
+    monkeypatch.setattr(SequenceModel, "load", classmethod(_skewed))
+    with pytest.raises(ValueError, match="CNN sequence bundle.*multiarray.scalar"):
+        _load_behavior_model(path)
 
 
 def test_live_pipeline_builds_sequence_threads_for_cnn(tmp_path):

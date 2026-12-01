@@ -253,3 +253,35 @@ async def test_unsubscribes_cleanly_on_stop(tmp_path):
     assert (
         size_after == size_before
     ), "DeviceEventLogger appended rows to the events CSV after stop()"
+
+
+@pytest.mark.asyncio
+async def test_periodic_fsync_runs_off_the_hardware_write_path(tmp_path, monkeypatch):
+    # LL-92: every 200th row fsync-ed inline, stalling the output write it logs.
+    import os
+    import threading
+
+    from glider.core import event_logger as module
+
+    hw, _board, led, _beam = _make_hw()
+    logger = DeviceEventLogger(hw, output_dir=tmp_path)
+    await logger.start("fsync_test")
+    synced_on: list[str] = []
+    done = threading.Event()
+    real_fsync = os.fsync
+
+    def recording_fsync(fd):
+        synced_on.append(threading.current_thread().name)
+        done.set()
+        return real_fsync(fd)
+
+    monkeypatch.setattr(module.os, "fsync", recording_fsync)
+    try:
+        await led.initialize()
+        for i in range(module._FSYNC_INTERVAL_ROWS + 1):
+            await (led.turn_on() if i % 2 else led.turn_off())
+        assert done.wait(5.0), "the periodic fsync never ran"
+        assert threading.main_thread().name not in synced_on
+        assert "event-log-fsync" in synced_on
+    finally:
+        await logger.stop()

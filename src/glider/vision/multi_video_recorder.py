@@ -13,6 +13,7 @@ A run lasts from the first camera starting until the last one stops.
 import asyncio
 import logging
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -112,6 +113,9 @@ class MultiVideoRecorder:
         self._camera_labels: dict[str, str] = {}
         self._buffer_size: int | None = None
         self._writer_error: BaseException | None = None
+        self._error_callback: Callable[[BaseException], None] | None = None
+        #: camera_id -> {capture timestamp: 0-based index in that camera's file}.
+        self._frame_index: dict[str, dict[float, int]] = {}
         #: When each camera's current (or last) take started and stopped.
         #: Per camera, because cameras no longer necessarily start together.
         self._camera_started: dict[str, datetime] = {}
@@ -249,6 +253,7 @@ class MultiVideoRecorder:
         self._start_time = datetime.now()
         self._file_paths.clear()
         self._frame_counts.clear()
+        self._frame_index.clear()
         self._frames_dropped.clear()
         self._camera_started.clear()
         self._camera_stopped.clear()
@@ -290,6 +295,7 @@ class MultiVideoRecorder:
         self._writers[camera_id] = writer
         self._file_paths[camera_id] = file_path
         self._frame_counts[camera_id] = 0
+        self._frame_index[camera_id] = {}
         self._frames_dropped[camera_id] = 0
         self._clocks[camera_id] = FrameClock()
         self._camera_started[camera_id] = datetime.now()
@@ -333,6 +339,10 @@ class MultiVideoRecorder:
         if self._state == RecordingState.RECORDING:
             logger.warning("Recording already in progress")
             return self._file_paths
+        if self._state == RecordingState.FINALIZING:
+            # stop() is still finishing the last run's files from the same
+            # dicts a new run would reset under it.
+            raise RuntimeError("the previous recording is still being saved")
         if self._state in ACTIVE_STATES:
             # Paused or errored: finalize it rather than overwrite live writers.
             await self.stop()
@@ -527,6 +537,20 @@ class MultiVideoRecorder:
         if self._state in (RecordingState.RECORDING, RecordingState.PAUSED):
             self._state = RecordingState.ERROR
         logger.error(f"MultiVideoRecorder: writer aborted due to {exc!r}")
+        callback = self._error_callback
+        if callback is not None:
+            try:
+                callback(exc)
+            except Exception:
+                logger.exception("MultiVideoRecorder error callback raised")
+
+    def set_error_callback(self, callback: Callable[[BaseException], None] | None) -> None:
+        """Register a callback for a writer that aborted. Called on the writer thread."""
+        self._error_callback = callback
+
+    def frame_index_of(self, camera_id: str, timestamp: float) -> int | None:
+        """0-based index in *camera_id*'s current file of the frame captured at *timestamp*."""
+        return self._frame_index.get(camera_id, {}).get(timestamp)
 
     @property
     def writer_error(self) -> BaseException | None:
@@ -569,7 +593,9 @@ class MultiVideoRecorder:
         fwt = self._writer_threads.get(camera_id)
         if fwt is not None:
             if fwt.enqueue(frame.copy()):
-                self._frame_counts[camera_id] = self._frame_counts.get(camera_id, 0) + 1
+                index = self._frame_counts.get(camera_id, 0)
+                self._frame_index.setdefault(camera_id, {})[timestamp] = index
+                self._frame_counts[camera_id] = index + 1
                 clock = self._clocks.get(camera_id)
                 if clock is not None:
                     clock.tick(timestamp)
@@ -710,7 +736,15 @@ class MultiVideoRecorder:
             return {}
 
         self._state = RecordingState.FINALIZING
+        try:
+            return await self._stop_all()
+        finally:
+            # A cancelled or failed stop must not leave FINALIZING behind:
+            # start() refuses to begin while it is set, so every later
+            # recording was refused until the app was restarted.
+            self._state = RecordingState.IDLE
 
+    async def _stop_all(self) -> dict[str, Path]:
         takes = []
         for camera_id in list(self._writer_threads):
             take = self._detach(camera_id)
@@ -729,7 +763,6 @@ class MultiVideoRecorder:
         await self._wait_for_saves()
 
         saved_paths = self._file_paths.copy()
-        self._state = RecordingState.IDLE
 
         duration = (datetime.now() - self._start_time).total_seconds() if self._start_time else 0
         logger.info(f"Stopped multi-camera recording ({len(saved_paths)} files, {duration:.1f}s)")

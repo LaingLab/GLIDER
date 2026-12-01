@@ -318,19 +318,24 @@ class GenericSerialDevice(BaseDevice):
         The board here is the host's serial stack, which never drops, so a
         pulled cable otherwise left this device reading Connected forever.
         Ports the OS never enumerated (ptys, ``loop://``) are not judged.
+
+        Once gone, the device stays Disconnected until it is re-initialized,
+        even when the port is enumerated again. The handle opened before the
+        unplug is dead -- a re-plugged adapter is a new device behind the same
+        name -- so reporting Connected on it would show a link that every
+        write and read then fails on.
         """
-        if not self._initialized or not self._port_listed:
+        if not self._initialized or not self._port_listed or self._port_gone:
             return
-        gone = not await asyncio.to_thread(self._port_present)
-        if gone != self._port_gone:
-            self._port_gone = gone
-            logger.warning(
-                "GenericSerial %s: port %s %s",
-                self._name,
-                self._port,
-                "unplugged" if gone else "is back",
-            )
-            self._notify_link_state()
+        if await asyncio.to_thread(self._port_present):
+            return
+        self._port_gone = True
+        logger.warning(
+            "GenericSerial %s: port %s unplugged; reconnect the device once it is back",
+            self._name,
+            self._port,
+        )
+        self._notify_link_state()
 
     # --- lifecycle ---
 

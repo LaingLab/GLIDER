@@ -80,6 +80,17 @@ class HardwarePanel(QWidget):
     def _session(self):
         return self._session_fn()
 
+    def _run_is_live(self) -> bool:
+        """Whether the open experiment is running, paused or stopping."""
+        from glider.core.experiment_session import SessionState
+
+        session = self._session
+        return session is not None and session.state in (
+            SessionState.RUNNING,
+            SessionState.PAUSED,
+            SessionState.STOPPING,
+        )
+
     def _setup_ui(self):
         """Build the hardware panel UI."""
         layout = QVBoxLayout(self)
@@ -1353,6 +1364,9 @@ class HardwarePanel(QWidget):
         item_type, item_id = data
 
         menu = QMenu(self)
+        # Removing or re-pinning a board or device under a live run tears its
+        # driver out from under the flow; the desktop never locks the panel.
+        editable = self._editable and not self._run_is_live()
 
         if item_type == "board":
             if not self._run_live:
@@ -1362,7 +1376,7 @@ class HardwarePanel(QWidget):
                 disconnect_action = menu.addAction("Disconnect")
                 disconnect_action.triggered.connect(lambda: self._disconnect_board(item_id))
 
-            if self._editable:
+            if editable:
                 if not menu.isEmpty():
                     menu.addSeparator()
 
@@ -1372,7 +1386,7 @@ class HardwarePanel(QWidget):
                 remove_action = menu.addAction("Remove Board")
                 remove_action.triggered.connect(lambda: self._remove_board(item_id))
 
-        elif item_type == "device" and self._editable:
+        elif item_type == "device" and editable:
             edit_action = menu.addAction("Edit Device")
             edit_action.triggered.connect(lambda: self._on_edit_device(item_id))
 
@@ -1390,13 +1404,9 @@ class HardwarePanel(QWidget):
             try:
                 success = await self._hardware_manager.connect_board(board_id)
                 if success:
-                    for device_id, device in self._hardware_manager.devices.items():
-                        if hasattr(device, "board") and device.board is not None:
-                            if device.board.id == board_id:
-                                try:
-                                    await self._hardware_manager.initialize_device(device_id)
-                                except Exception as e:
-                                    logger.warning(f"Failed to initialize device {device_id}: {e}")
+                    # Only devices not yet initialized: "Connect" on a board
+                    # that is already up must not re-run initialize() mid-run.
+                    await self._hardware_manager.initialize_board_devices(board_id)
                     self.status_message.emit(f"Connected to {board_id}", 3000)
                 else:
                     self._notify("Connection Failed", f"Could not connect to {board_id}")

@@ -212,13 +212,19 @@ class TestCameraWiring:
 
     def test_subscribing_happens_once_per_camera(self, qtbot):
         # connect_cameras runs at construction and again on demand; a second
-        # subscribe would deliver every frame twice.
+        # subscribe would deliver every frame twice. Each one replaces its
+        # predecessor (remove, then add), since the camera panel may have
+        # removed the cameras, callbacks and all, in between.
         manager = _manager(0, available=2)
         win = MultiCameraWindow(manager, recorder=_recorder(), parent=None)
         qtbot.addWidget(win)
-        before = manager.on_frame.call_count
+        added = manager.on_frame.call_count
+        removed = manager.remove_frame_callback.call_count
         win.connect_cameras()
-        assert manager.on_frame.call_count == before
+        assert (
+            manager.on_frame.call_count - added
+            == manager.remove_frame_callback.call_count - removed
+        )
 
     def test_it_does_not_re_add_cameras_the_panel_already_set_up(self, window):
         # The camera panel and this window share the core's manager. Adding a

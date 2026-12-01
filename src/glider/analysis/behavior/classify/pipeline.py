@@ -52,6 +52,15 @@ def _is_hybrid_bundle(path) -> bool:
     return isinstance(payload, dict) and payload.get("kind") == "hybrid"
 
 
+def _is_torch_archive(path) -> bool:
+    import zipfile
+
+    try:
+        return zipfile.is_zipfile(path)
+    except OSError:
+        return False
+
+
 def _load_behavior_model(path):
     """Load either a CNN sequence bundle or a tabular BehaviorModel.
 
@@ -69,8 +78,14 @@ def _load_behavior_model(path):
         from glider.analysis.behavior.sequence import SequenceModel
 
         return SequenceModel.load(path)
-    except Exception:
-        pass
+    except Exception as e:
+        # A torch save that is a CNN bundle but would not load (torch/numpy
+        # version skew, a truncated file) is reported as itself. Falling
+        # through would show only the joblib loader's complaint about a file
+        # that was never a joblib bundle. torch saves are zip archives and
+        # joblib ones are not, which is what tells the two apart.
+        if _is_torch_archive(path) and "is not a CNN sequence bundle" not in str(e):
+            raise ValueError(f"could not load the CNN sequence bundle {path}: {e}") from e
     try:
         return BehaviorModel.load(path)
     except Exception:

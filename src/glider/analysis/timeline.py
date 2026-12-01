@@ -133,7 +133,7 @@ def build_frame_map(session: Session, flow_offset_ms: float = 0.0) -> FrameMap |
     if fps:
         # The first logged frame is video index 0 at time 0, whether the
         # logger counted from 0 or 1 -- as in the tracking map above.
-        first = float(_first_tracked_frame(tracking))
+        first = float(_first_tracked_frame(tracking, getattr(session, "metadata", None)))
         last = first + 1.0
         if not tracking.empty and "frame" in tracking.columns:
             last = max(last, float(tracking["frame"].max()))
@@ -392,16 +392,19 @@ def _flow_elapsed(session: Session, marker: str) -> float | None:
     return float(hit["elapsed_ms"].iloc[0])
 
 
-def _first_tracked_frame(tracking) -> int:
+def _first_tracked_frame(tracking, metadata: dict | None = None) -> int:
     """1 when the logger numbered this recording's frames from 1, else 0.
 
     The rule :meth:`SessionView.from_recording` uses for ``first_video_frame``:
     the tracking logger does ``_frame_count += 1`` before its first write,
-    while an ethogram counts video indices from 0.
+    while an ethogram counts video indices from 0. A file whose
+    ``# Frame Index`` header says ``video`` already holds video indices.
     """
     import pandas as pd
 
     if tracking.empty or "frame" not in tracking.columns:
+        return 0
+    if str((metadata or {}).get("Frame Index", "")).strip().lower() == "video":
         return 0
     frames = pd.to_numeric(tracking["frame"], errors="coerce").dropna()
     return 1 if len(frames) and frames.min() >= 1 else 0
@@ -448,7 +451,10 @@ def build_timeline(session: Session | None, view: SessionView | None = None) -> 
     # the time of video frame n - 1 and every device sat a frame off the video.
     shift = 0
     if view is not None:
-        shift = _first_tracked_frame(session.tracking) - view.first_video_frame
+        shift = (
+            _first_tracked_frame(session.tracking, getattr(session, "metadata", None))
+            - view.first_video_frame
+        )
     if shift and frame_map is not None:
         frame_map = FrameMap(
             frames=frame_map.frames - shift, ms=frame_map.ms, source=frame_map.source

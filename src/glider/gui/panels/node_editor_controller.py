@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QSpinBox,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -115,6 +116,9 @@ class NodeEditorController(QObject):
 
         # Properties dock reference (set by MainWindow)
         self._properties_dock = None
+        # The node whose form is on show, so it can be dropped when that node
+        # goes away rather than keep writing to whatever now has its id.
+        self._shown_node_id: str | None = None
 
     @property
     def _session(self):
@@ -138,6 +142,42 @@ class NodeEditorController(QObject):
     def set_zone_configuration(self, config: "ZoneConfiguration") -> None:
         """Set the zone configuration."""
         self._zone_config = config
+
+    @property
+    def shown_node_id(self) -> str | None:
+        """The node whose properties form is on show, if any."""
+        return self._shown_node_id
+
+    def clear_properties_panel(self) -> None:
+        """Put the "select a node" placeholder back in the properties panel.
+
+        For whenever the node on show is gone: a form left up keeps writing
+        ``update_node_state`` calls by id, which land on a same-id node in a
+        newly opened file, or nowhere.
+        """
+        self._shown_node_id = None
+        if self._properties_dock is None:
+            return
+        placeholder = QWidget()
+        layout = QVBoxLayout(placeholder)
+        layout.addWidget(QLabel("Select a node to view properties"))
+        layout.addStretch()
+        self._properties_dock.setWidget(placeholder)
+
+    def sync_properties_panel(self) -> None:
+        """Rebuild the form on show from the session, or clear it if its node went.
+
+        After an undo/redo the node may be gone, or back with a different
+        config than the one the form was built from.
+        """
+        node_id = self._shown_node_id
+        if node_id is None:
+            return
+        session = self._session
+        if node_id in self._graph_view.nodes and session and session.get_node(node_id):
+            self._update_properties_panel(node_id)
+        else:
+            self.clear_properties_panel()
 
     def setup_node_ports(self, node_item, node_type: str) -> None:
         """Set up input/output ports for a node based on its type."""
@@ -435,6 +475,8 @@ class NodeEditorController(QObject):
             command = DeleteNodeCommand(self, node_config, node_item.node_type, connections)
             self._undo_stack.push(command)
             self.undo_redo_changed.emit()
+        if node_id == self._shown_node_id:
+            self.clear_properties_panel()
 
         self.status_message.emit(f"Deleted node: {node_id}", 2000)
 
@@ -1415,6 +1457,7 @@ class NodeEditorController(QObject):
             self._render_node_schema(node_id, node_type, node_config, props_layout)
 
         self._properties_dock.setWidget(props_widget)
+        self._shown_node_id = node_id
 
     def _on_node_device_changed(self, node_id: str, device_id: str) -> None:
         """Handle device selection change for a node."""
