@@ -272,6 +272,65 @@ def call_on_flow_loop(fn: Callable[..., Any]) -> Callable[..., None]:
     return wrapper
 
 
+#: How long a GUI-thread call of a :func:`sync_on_flow_loop` method waits for
+#: the flow loop before running on the caller's thread instead.
+SYNC_HOP_TIMEOUT_S = 5.0
+
+
+def sync_on_flow_loop(fn: Callable[..., T]) -> Callable[..., T]:
+    """Run a sync method on the flow loop's thread and wait for its result.
+
+    For methods such as ``FlowEngine.clear`` that tear down state the flow
+    loop is using -- its tasks, its node dicts -- but are called from the GUI
+    thread (New/Open). ``Task.cancel`` from another thread is not thread-safe,
+    and the flow loop may be iterating the dicts being cleared. Hopping makes
+    the call one step of the flow loop instead.
+
+    The caller blocks, but only for one loop step: anything the flow loop
+    awaits on the GUI (:func:`call_on_gui`) is awaited, not blocked on, so the
+    loop stays free to run this. A wedged loop must not freeze the GUI too,
+    so after :data:`SYNC_HOP_TIMEOUT_S` the call runs on the caller's thread,
+    as it did before this existed.
+    """
+    if getattr(fn, "__glider_flow_loop__", False):
+        return fn
+
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> T:
+        fl = _should_hop()
+        if fl is None:
+            return fn(*args, **kwargs)
+        result: concurrent.futures.Future = concurrent.futures.Future()
+
+        def _run() -> None:
+            if not result.set_running_or_notify_cancel():
+                return
+            try:
+                result.set_result(fn(*args, **kwargs))
+            except BaseException as exc:  # noqa: BLE001 - re-raised on the caller
+                result.set_exception(exc)
+
+        try:
+            fl.call_soon(_run)
+            return result.result(SYNC_HOP_TIMEOUT_S)
+        except (concurrent.futures.TimeoutError, RuntimeError) as exc:
+            if not result.cancel():
+                # It started on the flow loop after all; wait for that run
+                # rather than run it twice.
+                return result.result()
+            logger.error(
+                "Flow loop did not run %s within %.1fs (%s); running it on the caller's thread",
+                fn.__qualname__,
+                SYNC_HOP_TIMEOUT_S,
+                exc.__class__.__name__,
+            )
+            with bypass_flow_loop():
+                return fn(*args, **kwargs)
+
+    wrapper.__glider_flow_loop__ = True  # type: ignore[attr-defined]
+    return wrapper
+
+
 def wrap_public_coroutines(cls: type) -> None:
     """Apply :func:`on_flow_loop` to every public coroutine method *cls* defines.
 
@@ -301,8 +360,9 @@ def bypass_flow_loop():
 async def run_estop(make_coro: Callable[[], Coroutine[Any, Any, T]]) -> T:
     """Run an e-stop on the flow loop, or locally if the flow loop is wedged.
 
-    *make_coro* is called once, on whichever loop the stop ends up on, so a
-    coroutine is never built and then dropped.
+    *make_coro* is called once per loop the stop runs on, so a coroutine is
+    never built and then dropped: once normally, twice when the flow loop is
+    wedged (the local stop, and the one queued for when it answers again).
     """
     fl = _should_hop()
     if fl is None:
@@ -313,8 +373,30 @@ async def run_estop(make_coro: Callable[[], Coroutine[Any, Any, T]]) -> T:
         "Flow loop did not answer within %.0f ms: running EMERGENCY STOP on the caller's loop",
         ESTOP_PING_TIMEOUT_S * 1000,
     )
+    # The local stop cannot reach anything bound to the flow loop: a BLE
+    # client, a device's asyncio.Lock, a plugin's safe-state task. Queue the
+    # same stop there too, so those outputs go safe the moment the loop
+    # answers again. It is queued first, so it runs before anything sent to
+    # the flow loop after this e-stop (a new start among them).
+    try:
+        queued = fl.submit(make_coro())
+    except RuntimeError:
+        queued = None
+    if queued is not None:
+        queued.add_done_callback(_log_queued_estop)
     with bypass_flow_loop():
         return await make_coro()
+
+
+def _log_queued_estop(fut: concurrent.futures.Future) -> None:
+    if fut.cancelled():
+        logger.error("Queued EMERGENCY STOP never ran: the flow loop shut down first")
+        return
+    exc = fut.exception()
+    if exc is not None:
+        logger.error("Queued EMERGENCY STOP on the flow loop failed: %s", exc, exc_info=exc)
+    else:
+        logger.warning("Queued EMERGENCY STOP ran on the flow loop once it answered again")
 
 
 def estop_entry(fn: Callable[..., Coroutine[Any, Any, T]]) -> Callable[..., Awaitable[T]]:

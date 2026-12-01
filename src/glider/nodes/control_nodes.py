@@ -527,6 +527,14 @@ class WaitForInputNode(GliderNode):
             await self._set_ramp_pwm(0)
             raise
 
+        except asyncio.CancelledError:
+            # Stop, e-stop, or New/Open (FlowEngine.clear cancels the task and
+            # stops no node) mid-wait. The motor this node was ramping would
+            # otherwise keep the last PWM it was given; nothing else knows to
+            # zero it.
+            await self._set_ramp_pwm(0)
+            raise
+
         finally:
             self._waiting = False
 

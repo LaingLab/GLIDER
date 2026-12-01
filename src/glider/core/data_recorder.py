@@ -5,8 +5,10 @@ Provides timestamped logging of all device states during experiment execution.
 """
 
 import asyncio
+import contextlib
 import csv
 import logging
+import threading
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
@@ -70,6 +72,11 @@ class DataRecorder:
         # the flow_elapsed_ms column, rows after carry the offset.
         self._flow_anchor: float | None = None
         self._sample_task: asyncio.Task | None = None
+        # Rows come from the flow loop (sampling task, stop) and from the GUI
+        # loop (record_at_frame); with the flow loop thread on
+        # (core/flow_loop.py) those are two threads sharing one csv writer.
+        # Held around every write and the close, never across an await.
+        self._write_lock = threading.Lock()
         self._device_columns: list[str] = []
         # Devices whose state_columns() raised or returned something
         # malformed. They fall back to a single column, and
@@ -603,11 +610,11 @@ class DataRecorder:
             elapsed_ms=elapsed_ms,
             flow_elapsed_cell=flow_elapsed_cell,
         )
-        if self._writer is None:
-            return  # stop() closed the file while the row was being built
-
-        self._writer.writerow(row)
-        self._file.flush()
+        with self._write_lock:
+            if self._writer is None:
+                return  # stop() closed the file while the row was being built
+            self._writer.writerow(row)
+            self._file.flush()
 
     async def record_at_frame(self, frame_no: int, frame_ts: float) -> None:
         """
@@ -641,11 +648,11 @@ class DataRecorder:
             elapsed_ms=elapsed_ms,
             flow_elapsed_cell=flow_elapsed_cell,
         )
-        if self._writer is None:
-            return  # stop() closed the file while the row was being built
-
-        self._writer.writerow(row)
-        self._file.flush()
+        with self._write_lock:
+            if self._writer is None:
+                return  # stop() closed the file while the row was being built
+            self._writer.writerow(row)
+            self._file.flush()
 
     async def stop(self) -> Path | None:
         """
@@ -657,23 +664,64 @@ class DataRecorder:
         if not self._recording:
             return None
 
-        # Cancel sampling task
-        if self._sample_task:
-            self._sample_task.cancel()
-            try:
-                await self._sample_task
-            except asyncio.CancelledError:
-                pass
-            self._sample_task = None
-
-        # Write final sample while _recording is still True
         try:
-            await self._record_sample()
-        except Exception:
-            pass
+            on_own_loop = await self._stop_sampling()
+            # Write final sample while _recording is still True. Not when
+            # stopping from another loop (the e-stop fallback for a wedged
+            # flow loop): the device reads would wait on that loop.
+            if on_own_loop:
+                try:
+                    await self._record_sample()
+                except Exception:
+                    pass
+        finally:
+            # Whatever happened above, the run is over: a recorder left
+            # "recording" refuses the next start, and that run silently has no
+            # device-state CSV.
+            self._recording = False
+            with self._write_lock:
+                file_path = self._finish_file()
+        return file_path
 
-        self._recording = False
+    async def _stop_sampling(self) -> bool:
+        """Stop the sampling task; True if it ran on the calling loop.
 
+        From another loop -- an e-stop run on the GUI loop because the flow
+        loop stopped answering -- the task can be neither awaited (it belongs
+        to that loop) nor cancelled directly (Task.cancel is not thread-safe),
+        so its cancellation is posted to its own loop.
+        """
+        task, self._sample_task = self._sample_task, None
+        if task is None:
+            return True
+        task_loop = task.get_loop()
+        if task_loop is not asyncio.get_running_loop():
+            with contextlib.suppress(RuntimeError):  # that loop has closed
+                task_loop.call_soon_threadsafe(task.cancel)
+            return False
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        return True
+
+    def _finish_file(self) -> Path | None:
+        """Write the footer and close the file. Called under the write lock."""
+        try:
+            self._write_footer()
+        finally:
+            # Close file, even if a footer row failed: an open handle keeps
+            # the CSV locked on Windows.
+            if self._file:
+                self._file.close()
+                self._file = None
+                self._writer = None
+
+        file_path = self._file_path
+        logger.info(f"Stopped recording. Data saved to {file_path}")
+
+        return file_path
+
+    def _write_footer(self) -> None:
         # Write footer
         if self._writer:
             # Warnings a device only learned during the run — a serial link
@@ -698,17 +746,6 @@ class DataRecorder:
             self._writer.writerow(["# End Time", end_time.isoformat()])
             self._writer.writerow(["# Duration (s)", f"{duration:.2f}"])
 
-        # Close file
-        if self._file:
-            self._file.close()
-            self._file = None
-            self._writer = None
-
-        file_path = self._file_path
-        logger.info(f"Stopped recording. Data saved to {file_path}")
-
-        return file_path
-
     async def record_event(self, event_name: str, details: str = "") -> None:
         """
         Record a custom event in the data file.
@@ -724,5 +761,8 @@ class DataRecorder:
         elapsed_ms = (now - self._start_time).total_seconds() * 1000 if self._start_time else 0
 
         # Write event as a comment row
-        self._writer.writerow([f"# EVENT: {event_name}", f"{elapsed_ms:.1f}ms", details])
-        self._file.flush()
+        with self._write_lock:
+            if self._writer is None:
+                return
+            self._writer.writerow([f"# EVENT: {event_name}", f"{elapsed_ms:.1f}ms", details])
+            self._file.flush()
