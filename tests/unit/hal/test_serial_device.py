@@ -567,9 +567,33 @@ async def test_unplugged_port_reads_as_disconnected(fake_serial):
     await device.poll_link()
     assert notified == [ConnectionState.DISCONNECTED]
 
+
+@pytest.mark.asyncio
+async def test_a_replugged_port_stays_disconnected_until_reinitialized(fake_serial):
+    """The handle opened before the unplug is dead; the port coming back does
+    not revive it, so the link must not read Connected on it."""
+    from glider.hal.base_board import ConnectionState
+
+    device = await _initialized()
+    present = [True]
+    device._port_present = lambda: present[0]
+    device._port_listed = True
+    notified = []
+    device.set_link_state_callback(lambda d: notified.append(d.link_state))
+
+    present[0] = False
+    await device.poll_link()
     present[0] = True
     await device.poll_link()
-    assert notified == [ConnectionState.DISCONNECTED, ConnectionState.CONNECTED]
+    assert device.link_state is ConnectionState.DISCONNECTED
+    assert notified == [ConnectionState.DISCONNECTED]
+
+    # Re-initializing opens a fresh handle, and only that clears it.
+    await device.shutdown()
+    await device.initialize()
+    device._port_present = lambda: present[0]
+    assert device.link_state is ConnectionState.CONNECTED
+    await device.shutdown()
 
 
 @pytest.mark.asyncio

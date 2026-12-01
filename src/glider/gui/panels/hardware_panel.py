@@ -1317,13 +1317,9 @@ class HardwarePanel(QWidget):
             try:
                 success = await self._hardware_manager.connect_board(board_id)
                 if success:
-                    for device_id, device in self._hardware_manager.devices.items():
-                        if hasattr(device, "board") and device.board is not None:
-                            if device.board.id == board_id:
-                                try:
-                                    await self._hardware_manager.initialize_device(device_id)
-                                except Exception as e:
-                                    logger.warning(f"Failed to initialize device {device_id}: {e}")
+                    # Only devices not yet initialized: "Connect" on a board
+                    # that is already up must not re-run initialize() mid-run.
+                    await self._hardware_manager.initialize_board_devices(board_id)
                     self.status_message.emit(f"Connected to {board_id}", 3000)
                 else:
                     self._notify("Connection Failed", f"Could not connect to {board_id}")
