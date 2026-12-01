@@ -9,6 +9,7 @@ Includes FFmpeg fallback for cameras that OpenCV cannot handle
 """
 
 import os
+import re
 
 # Suppress OpenCV warnings before importing cv2
 os.environ["OPENCV_LOG_LEVEL"] = "ERROR"
@@ -73,7 +74,15 @@ class FFmpegCapture:
     cameras with problematic formats like Y800 (grayscale).
     """
 
-    def __init__(self, device_name: str, width: int = 640, height: int = 480, fps: int = 30):
+    def __init__(
+        self,
+        device_name: str,
+        width: int = 640,
+        height: int = 480,
+        fps: int = 30,
+        *,
+        device_number: int = 0,
+    ):
         """
         Initialize FFmpeg capture.
 
@@ -82,8 +91,10 @@ class FFmpegCapture:
             width: Frame width
             height: Frame height
             fps: Frames per second
+            device_number: Which of several same-named devices (0 = first).
         """
         self._device_name = device_name
+        self._device_number = device_number
         self._width = width
         self._height = height
         self._fps = fps
@@ -114,6 +125,8 @@ class FFmpegCapture:
                 str(self._fps),
                 "-pixel_format",
                 "gray",  # Request grayscale input (Y800)
+                "-video_device_number",
+                str(self._device_number),
                 "-i",
                 f"video={self._device_name}",
                 "-f",
@@ -286,51 +299,82 @@ def _is_raspberry_pi() -> bool:
         return False
 
 
+_DSHOW_DEVICE_LINE = re.compile(r'^\[[^\]]*\]\s+"(?P<name>[^"]*)"(?:\s+\((?P<types>[^)]*)\))?\s*$')
+
+
+def _parse_dshow_video_names(output: str) -> list[str]:
+    """DirectShow video device names, in index order, from ``ffmpeg -list_devices``.
+
+    Two layouts exist. Old FFmpeg prints a "DirectShow video devices" header
+    and bare quoted names. FFmpeg 4.4+ drops the headers and tags each device
+    with its media types -- ``"Cam" (video)``, ``"Mic" (audio)``, and
+    ``"Virtual Cam" (none)`` for a video-category device that reports none --
+    and from 6.x the line prefix is ``[in#0 @ ...]`` rather than
+    ``[dshow @ ...]``. Video-category devices come first in both, in the order
+    OpenCV's DirectShow backend numbers them. "Alternative name" lines never
+    match: their quote does not follow the prefix.
+    """
+    names: list[str] = []
+    in_video_section = False
+    for line in output.splitlines():
+        if "DirectShow video devices" in line:
+            in_video_section = True
+            continue
+        if "DirectShow audio devices" in line:
+            in_video_section = False
+            continue
+        m = _DSHOW_DEVICE_LINE.match(line.strip())
+        if not m:
+            continue
+        types = m.group("types")
+        if types is None:
+            if in_video_section:
+                names.append(m.group("name"))
+        elif "video" in types or types.strip() == "none":
+            names.append(m.group("name"))
+    return names
+
+
+def _get_dshow_camera_names() -> list[str]:
+    """DirectShow video device names from FFmpeg, in device-index order.
+
+    Empty when FFmpeg is missing or lists nothing. Only these names are safe
+    to pair with a DirectShow index or to open a device by name.
+    """
+    if sys.platform != "win32":
+        return []
+    ffmpeg = find_executable("ffmpeg") or "ffmpeg"
+    try:
+        result = subprocess.run(
+            [ffmpeg, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        logger.debug(f"FFmpeg DirectShow listing failed: {e}")
+        return []
+    return _parse_dshow_video_names(result.stderr or "")  # ffmpeg writes to stderr
+
+
 def _get_windows_camera_names() -> list[str]:
     """
     Get camera device names on Windows using DirectShow enumeration.
 
+    Falls back to WMI when FFmpeg is unavailable. The WMI list is neither in
+    DirectShow order nor limited to DirectShow devices, so it serves as labels
+    only; never open a device by a name from here (use
+    :func:`_get_dshow_camera_names`).
+
     Returns:
         List of camera device names in order (index 0, 1, 2, ...)
     """
-    camera_names = []
-
     if sys.platform != "win32":
-        return camera_names
+        return []
 
+    camera_names = _get_dshow_camera_names()
     try:
-        # Use DirectShow device enumeration via ffmpeg/ffprobe if available
-        import subprocess
-
-        # Try ffmpeg device listing (most reliable for DirectShow order)
-        try:
-            result = subprocess.run(
-                ["ffmpeg", "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                creationflags=(
-                    subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0
-                ),
-            )
-            # Parse output - device names appear after "DirectShow video devices"
-            output = result.stderr  # ffmpeg outputs to stderr
-            in_video_section = False
-            for line in output.split("\n"):
-                if "DirectShow video devices" in line:
-                    in_video_section = True
-                    continue
-                if "DirectShow audio devices" in line:
-                    break
-                if in_video_section and ']  "' in line:
-                    # Extract name between quotes
-                    start = line.find('"') + 1
-                    end = line.rfind('"')
-                    if start > 0 and end > start:
-                        camera_names.append(line[start:end])
-        except FileNotFoundError:
-            pass  # ffmpeg not installed
-
         # Fallback: Use PowerShell WMI query
         if not camera_names:
             ps_command = """
@@ -1660,13 +1704,23 @@ class CameraManager:
 
             # Try FFmpeg DirectShow device input via OpenCV
             if sys.platform == "win32":
-                camera_names = _get_windows_camera_names()
+                # Opening by name: only FFmpeg's own listing is in DirectShow
+                # index order (the WMI fallback labels would pick another camera).
+                camera_names = _get_dshow_camera_names()
                 if self._settings.camera_index < len(camera_names):
                     device_name = camera_names[self._settings.camera_index]
+                    # Same-named cameras (two identical USB models): "video=<name>"
+                    # opens the first, so say which one by its number among them.
+                    device_number = camera_names[: self._settings.camera_index].count(device_name)
                     logger.info(f"Trying FFmpeg DirectShow input: video={device_name}")
                     self._cleanup_capture()  # the RGB-conversion attempt's handle
-                    self._capture = cv2.VideoCapture(f"video={device_name}", cv2.CAP_FFMPEG)
-                    if self._capture.isOpened():
+                    # OpenCV's FFmpeg URL cannot carry the device number.
+                    self._capture = (
+                        cv2.VideoCapture(f"video={device_name}", cv2.CAP_FFMPEG)
+                        if device_number == 0
+                        else None
+                    )
+                    if self._capture is not None and self._capture.isOpened():
                         time.sleep(0.5)
                         for _attempt in range(10):
                             ret, frame = self._capture.read()
@@ -1680,7 +1734,13 @@ class CameraManager:
                     # Final fallback: Use external FFmpeg process
                     logger.info(f"Trying external FFmpeg capture for '{device_name}'...")
                     width, height = self._settings.resolution
-                    ffmpeg_cap = FFmpegCapture(device_name, width, height, self._settings.fps)
+                    ffmpeg_cap = FFmpegCapture(
+                        device_name,
+                        width,
+                        height,
+                        self._settings.fps,
+                        device_number=device_number,
+                    )
                     if ffmpeg_cap.open():
                         # Test reading frames
                         for _attempt in range(5):
