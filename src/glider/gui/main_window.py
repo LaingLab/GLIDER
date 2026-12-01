@@ -820,6 +820,14 @@ class MainWindow(QMainWindow):
         self._status_strip.set_touch_mode(True)
         top.addWidget(self._status_strip, 1)
 
+        # The kiosk's Emergency Stop: in the header so it is on every tab and
+        # in every state; the same handler as the desktop's Run menu action.
+        from glider.gui.runner.estop import EmergencyStopButton
+
+        self._pi_estop_button = EmergencyStopButton(header)
+        self._pi_estop_button.clicked.connect(self._on_emergency_stop)
+        top.addWidget(self._pi_estop_button)
+
         self._gear_button = QToolButton(header)
         self._gear_button.setObjectName("piGearButton")
         self._gear_button.setText("⚙")
@@ -1526,6 +1534,13 @@ class MainWindow(QMainWindow):
             self._create_pi_run_view()
         else:
             self._create_dashboard_view()
+        # The run box's Stop doubles as the emergency stop whenever outputs may
+        # be live outside RUNNING / PAUSED (see RunControlPanel), including
+        # while a Control-tab function runs with the session still IDLE.
+        self._run_control_panel.emergency_stop_requested.connect(self._on_emergency_stop)
+        self._runner_device_controls.function_running_changed.connect(
+            self._run_control_panel.set_function_busy
+        )
 
     def _create_dashboard_view(self) -> None:
         """Create the desktop Run page: the camera cockpit.
@@ -1982,8 +1997,11 @@ class MainWindow(QMainWindow):
 
         The board dialog only edits the port each board uses, and START waits
         for a connected board, so this is the Pi's one tap path to connecting.
-        Not while a run is live: connecting sets the hardware up again.
+        Not while a run is live: connecting sets the hardware up again, and the
+        modal port dialog would cover Stop. Refused before the dialog opens.
         """
+        if self._refuse_while_running("connect the boards"):
+            return
         self._hardware_panel.show_board_settings_dialog()
         if not self._run_is_live():
             self._on_connect_hardware()
@@ -2873,6 +2891,11 @@ class MainWindow(QMainWindow):
                 graph.set_lock_enabled(True)
 
         self._refresh_strip_run_state(state_name)
+        # Connect / Disconnect on a board mid-run re-initialise or drop the
+        # outputs under the flow; the hardware tree withholds them meanwhile.
+        for panel in (self._hardware_panel, self._dash_hardware_panel):
+            if panel is not None:
+                panel.set_run_live(state_name in _PI_LOCKED_STATES)
 
         # The stop path is RUNNING -> STOPPING -> READY (or -> ERROR). Reset the
         # run values once the run has fully ended; after an ERROR keep them so
@@ -2908,7 +2931,10 @@ class MainWindow(QMainWindow):
 
         # Surface unsafe-state modal on transition INTO ERROR. Skip if we
         # were already in ERROR (e.g., repeat callback fired by a listener).
-        if state_name == "ERROR" and prev_state != "ERROR":
+        # Only out of a run or a stop: a failed connect (INITIALIZING -> ERROR)
+        # drove nothing, and on the Pi this critical notice would swallow the
+        # "Failed to connect: <board>" warning that says what actually failed.
+        if state_name == "ERROR" and prev_state in ("RUNNING", "PAUSED", "STOPPING"):
             self._notify_user(
                 "UNSAFE STATE — Hardware may still be active",
                 "The experiment session entered an ERROR state.\n\n"
@@ -3371,7 +3397,8 @@ class MainWindow(QMainWindow):
         # A runner-mode launch never built the menus (``_setup_menu`` returns
         # early), and the chrome row above hides the gear that held New, Open,
         # Save and Exit -- leaving an editable Builder with no way to save,
-        # undo or quit. Build them now that the mode is DESKTOP; once only.
+        # undo or quit, and no Run menu Emergency Stop. Build them now that the
+        # mode is DESKTOP; once only.
         if not self._menus:
             self._setup_menu()
             self._update_undo_redo_actions()
@@ -3432,8 +3459,12 @@ class MainWindow(QMainWindow):
     def _run_is_live(self) -> bool:
         from glider.core.experiment_session import SessionState
 
-        return self._core.state in (SessionState.RUNNING, SessionState.PAUSED) or bool(
-            self._core.is_experiment_busy
+        # A Control-tab function run drives hardware with the session IDLE;
+        # New/Open, or reconnecting the boards, under it is the same hazard.
+        return (
+            self._core.state in (SessionState.RUNNING, SessionState.PAUSED)
+            or bool(self._core.is_experiment_busy)
+            or getattr(self, "_manual_run_busy", False)
         )
 
     def _on_experiment_changed_externally(self, _path: str) -> None:
@@ -4719,6 +4750,12 @@ class MainWindow(QMainWindow):
         """Launch the interactive walkthrough (Help ▸ Replay Tutorial)."""
         from glider.gui.onboarding import start_tour
 
+        # The overlay covers the whole window, Stop included, until Skip / Esc.
+        # (No core yet means nothing can be running: first-run can get here early.)
+        if getattr(self, "_core", None) is not None and self._refuse_while_running(
+            "replay the tutorial"
+        ):
+            return
         # The walkthrough moves through every page; put the person back on the
         # one they were on when it ends, rather than stranding them on Tools.
         # A replay started mid-tour keeps the page the first one started from.

@@ -132,3 +132,22 @@ def test_no_session_fn_means_no_functions_section(qtbot):
     w.refresh()
     qtbot.addWidget(w)
     assert w._function_buttons == {}
+
+
+def test_function_running_is_announced_even_after_a_rebuild(qtbot):
+    """The run box shows Stop (as the e-stop) while a function runs (LL-106);
+    a refresh that rebuilt the buttons mid-run must not swallow the news."""
+    session = _session_with_flow(
+        nodes=[
+            _node("s1", "StartFunction", {"function_name": "Purge"}),
+            _node("e1", "EndFunction"),
+        ],
+        connections=[_conn("s1", "e1")],
+    )
+    w = _controls(session)
+    qtbot.addWidget(w)
+    seen = []
+    w.function_running_changed.connect(seen.append)
+    w.set_function_running("s1", True)
+    w.set_function_running("gone", False)  # no such button any more
+    assert seen == [True, False]

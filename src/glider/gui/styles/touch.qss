@@ -192,6 +192,23 @@ QPushButton[runnerAction="stop"]:disabled {
     color: #718096;                                 /* TEXT_MUTED */
 }
 
+/* Emergency stop: the header's STOP, and the run bar's Stop while it acts as
+   one (STARTING / STOPPING / ERROR, or a function running). Solid red with a
+   light rim so it never reads as the ordinary Stop beside it. */
+QPushButton[runnerAction="emergency"] {
+    background-color: #dc2626;
+    border: 2px solid #fecaca;
+    border-radius: @RADIUS_LARGE@;
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: bold;
+    padding: 0 10px;
+}
+
+QPushButton[runnerAction="emergency"]:pressed {
+    background-color: #991b1b;
+}
+
 /* The Pi's run bar: a card at the foot of the Run page. */
 QWidget#runControlPanel {
     background-color: #0b0f14;                      /* CHROME */

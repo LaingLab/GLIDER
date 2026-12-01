@@ -159,6 +159,105 @@ def test_locked_device_menu_has_no_edit_or_remove(qtbot, mock_hardware_manager, 
     assert _menu_texts(panel, capture_menu_exec, device_item) == []
 
 
+# --- LL-108: run-time Connect / Disconnect, board ports, moving a pin --------
+
+
+def test_board_menu_withholds_connect_and_disconnect_during_a_run(
+    qtbot, mock_hardware_manager, capture_menu_exec
+):
+    panel = _panel(qtbot, mock_hardware_manager)
+    panel.show()
+    panel.refresh_tree()
+    board_item = panel._hardware_tree.topLevelItem(0)
+
+    panel.set_run_live(True)
+    live = _menu_texts(panel, capture_menu_exec, board_item)
+    assert "Connect" not in live and "Disconnect" not in live
+
+    panel.set_run_live(False)
+    assert {"Connect", "Disconnect"} <= set(_menu_texts(panel, capture_menu_exec, board_item))
+
+
+def test_board_settings_save_writes_the_port_to_the_session(qtbot, monkeypatch):
+    """It used to reach for session.boards / board_config.config, which do not
+    exist: the AttributeError left the port unsaved and the Pi never connected."""
+    from PySide6.QtWidgets import QComboBox, QDialog
+
+    from glider.core.experiment_session import BoardConfig, ExperimentSession
+    from glider.core.hardware_manager import HardwareManager
+    from glider.gui.panels import hardware_panel
+    from glider.hal.mock_board import MockBoard
+
+    session = ExperimentSession()
+    session.add_board(BoardConfig(id="b1", driver_type="mock", port="OLD"))
+    session.add_board(BoardConfig(id="b2", driver_type="mock", port="OLD2"))
+    manager = HardwareManager()
+    for board_id, port in (("b1", "OLD"), ("b2", "OLD2")):
+        board = MockBoard(port=port)
+        board._id = board_id
+        manager._boards[board_id] = board
+
+    class _SaveDialog(QDialog):
+        def exec(self):
+            for combo in self.findChildren(QComboBox):
+                combo.setCurrentText(combo.currentText() + "_NEW")
+            return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(hardware_panel, "QDialog", _SaveDialog)
+    panel = HardwarePanel(manager, session_fn=lambda: session, run_async_fn=lambda c: None)
+    qtbot.addWidget(panel)
+    panel.show_board_settings_dialog()
+
+    assert session.get_board("b1").port == "OLD_NEW"
+    assert session.get_board("b2").port == "OLD2_NEW"
+    assert manager.boards["b2"]._port == "OLD2_NEW"
+    assert session.is_dirty
+
+
+def _real_manager(monkeypatch):
+    from glider.core.hardware_manager import HardwareManager
+    from glider.hal.mock_board import MockBoard
+
+    monkeypatch.setitem(HardwareManager._driver_registry, "mock", MockBoard)
+    manager = HardwareManager()
+    manager.add_board("b1", "mock")
+    manager.add_device("led", "DigitalOutput", "b1", pin=5)
+    manager.add_device("buzzer", "DigitalOutput", "b1", pin=6)
+    return manager
+
+
+async def test_moving_a_pin_drives_the_old_one_low_first(qtbot, monkeypatch):
+    """An output that was ON stayed ON on its old pin, with no device addressing it."""
+    manager = _real_manager(monkeypatch)
+    board = manager.get_board("b1")
+    await board.connect()
+    await manager.initialize_device("led")
+    led = manager.get_device("led")
+    await led.turn_on()
+    assert board.get_pin_state(5) is True
+
+    panel = HardwarePanel(manager, session_fn=lambda: None, run_async_fn=lambda c: None)
+    qtbot.addWidget(panel)
+    await panel._move_device_pins("led", {"output": 7})
+
+    assert board.get_pin_state(5) is False  # old pin safe
+    assert led.pins == {"output": 7}
+    pins = manager.get_pin_manager("b1")
+    assert pins.get_allocation(5) is None
+    assert pins.get_allocation(7).device_id == "led"
+    assert led.is_initialized  # re-initialised on the new pin
+
+
+def test_moving_onto_a_pin_in_use_is_refused(qtbot, monkeypatch):
+    manager = _real_manager(monkeypatch)
+    panel = HardwarePanel(manager, session_fn=lambda: None, run_async_fn=lambda c: None)
+    qtbot.addWidget(panel)
+    led = manager.get_device("led")
+    assert "buzzer" in panel._pin_conflict(led, {"output": 6})
+    assert panel._pin_conflict(led, {"output": 5}) is None  # its own pin
+    assert panel._pin_conflict(led, {"output": 9}) is None
+
+
 @pytest.mark.parametrize("state_name", ["RUNNING", "PAUSED", "STOPPING"])
 def test_a_live_run_drops_edit_and_remove_on_the_desktop(
     qtbot, mock_hardware_manager, capture_menu_exec, state_name
