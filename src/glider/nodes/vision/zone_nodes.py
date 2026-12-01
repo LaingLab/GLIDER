@@ -13,6 +13,7 @@ With an Animal set, the node follows only that named animal.
 
 import asyncio
 import logging
+import threading
 from collections.abc import Callable
 from typing import Any
 
@@ -100,6 +101,11 @@ class ZoneInputNode(InterfaceNode):
         self._animal: str = self.setting("animal")
         self._occupied = False
         self._object_count = 0
+        # update_zone_state runs on the CV thread, start/stop on the flow
+        # loop. _run_gen counts starts and stops, so an On Enter decided in
+        # one run and delivered after stop() (or in the next run) is dropped.
+        self._lock = threading.Lock()
+        self._run_gen = 0
         self._exec_callbacks: list[Callable[[int], None]] = []
         self._main_loop: asyncio.AbstractEventLoop | None = None
         self._bus: Any = None
@@ -115,6 +121,8 @@ class ZoneInputNode(InterfaceNode):
         where ``asyncio.get_event_loop()`` returns a fresh, non-running loop.
         """
         self._main_loop = asyncio.get_running_loop()
+        with self._lock:
+            self._run_gen += 1
         if self._bus is None:
             logger.warning(
                 "Zone Input '%s': no live signal bus attached; the node will not "
@@ -127,6 +135,8 @@ class ZoneInputNode(InterfaceNode):
     async def stop(self) -> None:
         """Unsubscribe so a stopped flow stops receiving zone updates."""
         self._unsubscribe()
+        with self._lock:
+            self._run_gen += 1
 
     def set_live_signals(self, bus: Any) -> None:
         """Injected by the flow engine at node creation (as for Behavior Input)."""
@@ -203,15 +213,28 @@ class ZoneInputNode(InterfaceNode):
             except Exception as e:
                 logger.error(f"Exec callback error: {e}")
 
-    def _post_output(self, index: int, value) -> None:
+    def _post_output(self, index: int, value, gen: int | None = None) -> None:
         """Set an output on the flow's loop: this runs on the vision thread.
 
         Data outputs propagate into downstream nodes synchronously, so they
         must not run on the vision thread. Posted in order with the exec
-        outputs, which go through the same loop queue.
+        outputs, which go through the same loop queue. With *gen*, dropped if
+        the node was stopped or restarted before it arrived.
         """
-        if not post_to_loop(self._main_loop, self.set_output, index, value):
+        if not post_to_loop(self._main_loop, self._set_output_in_run, gen, index, value):
             self.set_output(index, value)
+
+    def _set_output_in_run(self, gen: int | None, index: int, value) -> None:
+        if gen is None or gen == self._run_gen:
+            self.set_output(index, value)
+
+    async def _fire_exec_in_run(self, port_name: str, gen: int) -> None:
+        # Runs on the flow loop, the same thread as stop(): an On Enter
+        # decided just before a stop must not fire after it.
+        if gen != self._run_gen:
+            logger.debug("Zone '%s': dropping %s from a stopped run", self._zone_name, port_name)
+            return
+        await self._fire_exec_output(port_name)
 
     def update_zone_state(self, occupied: bool, object_count: int) -> None:
         """
@@ -229,13 +252,15 @@ class ZoneInputNode(InterfaceNode):
             occupied: Whether any objects are in the zone
             object_count: Number of objects in the zone
         """
-        was_occupied = self._occupied
-        self._occupied = occupied
-        self._object_count = object_count
+        with self._lock:
+            gen = self._run_gen
+            was_occupied = self._occupied
+            self._occupied = occupied
+            self._object_count = object_count
 
         # Update data outputs
-        self._post_output(0, occupied)  # Occupied
-        self._post_output(1, object_count)  # Object Count
+        self._post_output(0, occupied, gen)  # Occupied
+        self._post_output(1, object_count, gen)  # Object Count
 
         # Trigger exec outputs on events.  update_zone_state() is called from the
         # CV thread, so we need a reference to the main event loop captured at
@@ -249,11 +274,11 @@ class ZoneInputNode(InterfaceNode):
             return
 
         if occupied and not was_occupied:
-            asyncio.run_coroutine_threadsafe(self._fire_exec_output("On Enter"), loop)
+            asyncio.run_coroutine_threadsafe(self._fire_exec_in_run("On Enter", gen), loop)
             logger.debug(f"Zone '{self._zone_name}': On Enter triggered")
 
         if was_occupied and not occupied:
-            asyncio.run_coroutine_threadsafe(self._fire_exec_output("On Exit"), loop)
+            asyncio.run_coroutine_threadsafe(self._fire_exec_in_run("On Exit", gen), loop)
             logger.debug(f"Zone '{self._zone_name}': On Exit triggered")
 
     def update_event(self) -> None:

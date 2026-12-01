@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 from typing import Any
 
 from glider.core.flow_loop import post_to_loop
@@ -135,6 +136,14 @@ class BehaviorInputNode(InterfaceNode):
         self._last_behavior = ""
         self._match_run = 0  # consecutive frames matching the target
         self._miss_run = 0  # consecutive frames not matching
+        # handle_behavior_event runs on the vision thread, start/stop on the
+        # flow loop: the lock keeps the run state and _active consistent
+        # between them. _run_gen counts starts and stops, so an output decided
+        # in one run and delivered after stop() (or in the next run) is dropped.
+        # Reentrant: posting an output inline (already on the flow loop) runs
+        # downstream nodes while it is held.
+        self._lock = threading.RLock()
+        self._run_gen = 0
 
         self._bus: Any = None
         self._subscribed = False
@@ -153,7 +162,8 @@ class BehaviorInputNode(InterfaceNode):
         value = (value or "").strip()
         if value != self._target_behavior:
             self._target_behavior = value
-            self._reset_run_state()
+            with self._lock:
+                self._reset_run_state()
 
     @property
     def min_frames(self) -> int:
@@ -186,8 +196,10 @@ class BehaviorInputNode(InterfaceNode):
         it drops the exec output silently.
         """
         self._main_loop = asyncio.get_running_loop()
-        self._reset_run_state()
-        self._active = False
+        with self._lock:
+            self._run_gen += 1
+            self._reset_run_state()
+            self._active = False
         self.set_output(0, False)
 
         if self._bus is None:
@@ -202,9 +214,11 @@ class BehaviorInputNode(InterfaceNode):
     async def stop(self) -> None:
         """Unsubscribe so a stopped flow stops receiving frames."""
         self._unsubscribe()
-        self._reset_run_state()
-        if self._active:
-            self._active = False
+        with self._lock:
+            self._run_gen += 1
+            self._reset_run_state()
+            was_active, self._active = self._active, False
+        if was_active:
             self.set_output(0, False)
 
     def set_live_signals(self, bus: Any) -> None:
@@ -232,14 +246,19 @@ class BehaviorInputNode(InterfaceNode):
         self._subscribed = False
 
     # -- frame handling ---------------------------------------------------
-    def _post_output(self, index: int, value) -> None:
+    def _post_output(self, index: int, value, gen: int | None = None) -> None:
         """Set an output on the flow's loop: this runs on the vision thread.
 
         Data outputs propagate into downstream nodes synchronously, so they
         must not run on the vision thread. Posted in order with the exec
-        outputs, which go through the same loop queue.
+        outputs, which go through the same loop queue. With *gen*, dropped if
+        the node was stopped or restarted before it arrived.
         """
-        if not post_to_loop(self._main_loop, self.set_output, index, value):
+        if not post_to_loop(self._main_loop, self._set_output_in_run, gen, index, value):
+            self.set_output(index, value)
+
+    def _set_output_in_run(self, gen: int | None, index: int, value) -> None:
+        if gen is None or gen == self._run_gen:
             self.set_output(index, value)
 
     def handle_behavior_event(self, event: BehaviorEvent) -> None:
@@ -263,21 +282,41 @@ class BehaviorInputNode(InterfaceNode):
         # the guard above already returns when no target is configured.
         matched = bool(label) and label == self._target_behavior
 
-        if matched:
-            self._match_run += 1
-            self._miss_run = 0
-        else:
-            self._miss_run += 1
-            self._match_run = 0
+        port = None
+        with self._lock:
+            gen = self._run_gen
+            if matched:
+                self._match_run += 1
+                self._miss_run = 0
+            else:
+                self._miss_run += 1
+                self._match_run = 0
 
-        if not self._active and self._match_run >= self._min_frames:
-            self._active = True
-            self._post_output(0, True)
-            self._dispatch_exec("On Enter")
-        elif self._active and self._miss_run >= self._min_frames:
-            self._active = False
-            self._post_output(0, False)
-            self._dispatch_exec("On Exit")
+            if not self._active and self._match_run >= self._min_frames:
+                self._active = True
+                port = "On Enter"
+            elif self._active and self._miss_run >= self._min_frames:
+                self._active = False
+                port = "On Exit"
+
+            # Posted under the lock, so they carry the run they were decided
+            # in: a stop() between deciding and posting would otherwise stamp
+            # them with the next run's generation.
+            if port is not None:
+                self._post_output(0, port == "On Enter", gen)
+                self._dispatch_exec(port)
+
+    async def _fire_exec_in_run(self, port_name: str, gen: int | None) -> None:
+        # Runs on the flow loop, the same thread as stop(): an On Enter
+        # decided just before a stop must not fire after it.
+        if gen is not None and gen != self._run_gen:
+            logger.debug(
+                "Behavior Input '%s': dropping %s from a stopped run",
+                self._target_behavior,
+                port_name,
+            )
+            return
+        await self._fire_exec_output(port_name)
 
     def _dispatch_exec(self, port_name: str) -> None:
         """Hand an exec output to the flow's loop from the vision thread."""
@@ -289,7 +328,7 @@ class BehaviorInputNode(InterfaceNode):
                 port_name,
             )
             return
-        asyncio.run_coroutine_threadsafe(self._fire_exec_output(port_name), loop)
+        asyncio.run_coroutine_threadsafe(self._fire_exec_in_run(port_name, self._run_gen), loop)
         logger.debug("Behavior Input '%s': %s triggered", self._target_behavior, port_name)
 
     def update_event(self) -> None:
@@ -308,7 +347,8 @@ class BehaviorInputNode(InterfaceNode):
         self._target_behavior = self.setting("target_behavior")
         self.min_frames = self.setting("min_frames")
         self._animal = self.setting("animal")
-        self._reset_run_state()
+        with self._lock:
+            self._reset_run_state()
 
     def get_display_name(self) -> str:
         if not self._target_behavior:

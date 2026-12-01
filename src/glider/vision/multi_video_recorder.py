@@ -11,6 +11,7 @@ A run lasts from the first camera starting until the last one stops.
 """
 
 import asyncio
+import concurrent.futures
 import logging
 import threading
 from dataclasses import dataclass
@@ -117,7 +118,11 @@ class MultiVideoRecorder:
         self._camera_started: dict[str, datetime] = {}
         self._camera_stopped: dict[str, datetime] = {}
         #: Cameras stopped on their own whose files are still being finished.
-        self._saving: dict[str, asyncio.Future] = {}
+        #: Thread futures, not asyncio ones: the Multi-Camera window stops a
+        #: camera from the GUI loop while the core may stop the run from the
+        #: flow loop thread (core/flow_loop.py), and an asyncio future can only
+        #: be awaited on the loop that made it.
+        self._saving: dict[str, concurrent.futures.Future] = {}
 
     @property
     def is_recording(self) -> bool:
@@ -459,10 +464,21 @@ class MultiVideoRecorder:
             if leftover is not None:
                 self._finalize_annotated(leftover, 0.0, None, 0)
 
-        saving = asyncio.ensure_future(asyncio.to_thread(_finish))
+        saving: concurrent.futures.Future = concurrent.futures.Future()
+        saving.set_running_or_notify_cancel()  # started: a cancelled waiter can't undo it
+
+        def _run() -> None:
+            try:
+                _finish()
+            except BaseException as exc:  # noqa: BLE001 - handed to the awaiting side
+                saving.set_exception(exc)
+            else:
+                saving.set_result(None)
+
+        threading.Thread(target=_run, name=f"video-save-{camera_id}").start()
         self._saving[camera_id] = saving
         try:
-            await saving
+            await asyncio.wrap_future(saving)
         finally:
             if self._saving.get(camera_id) is saving:
                 del self._saving[camera_id]
@@ -692,7 +708,7 @@ class MultiVideoRecorder:
 
     async def _wait_for_saves(self) -> None:
         """Wait for cameras stopped on their own to finish writing."""
-        pending = list(self._saving.values())
+        pending = [asyncio.wrap_future(f) for f in list(self._saving.values())]
         if pending:
             await asyncio.gather(*pending, return_exceptions=True)
 

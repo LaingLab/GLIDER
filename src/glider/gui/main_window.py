@@ -4450,7 +4450,7 @@ class MainWindow(QMainWindow):
     async def _run_function_async(self, start_node_id: str) -> None:
         """Run a graph function from a Runner Functions button.
 
-        Lazily instantiates the graph if the engine is idle, optionally prompts
+        Rebuilds the graph from the session, optionally prompts
         for a parameter (e.g. N revolutions), then runs the function through the
         flow engine's shared single-in-flight runner. Exec-flow propagation is
         gated on ``FlowState.RUNNING``, so the engine is briefly forced RUNNING
@@ -4458,7 +4458,6 @@ class MainWindow(QMainWindow):
         experiment or change session state.
         """
         from glider.core.experiment_session import SessionState
-        from glider.core.flow_engine import FlowState
         from glider.core.flow_loop import post_to_loop
         from glider.core.graph_functions import find_run_param
 
@@ -4481,9 +4480,10 @@ class MainWindow(QMainWindow):
         self._manual_run_busy = True
         engine = self._core.flow_engine
         try:
-            # Lazy load: instantiate the graph if idle (engine cleared on load).
-            if not engine.nodes:
-                self._core.setup_flow()
+            # Rebuild from the session every time: an engine graph left over
+            # from the last load/Start would run the function as it was then,
+            # not as edited since. Nothing is running (checked above).
+            self._core.setup_flow()
             if engine.get_node(start_node_id) is None:
                 self._runner_device_controls.show_status("That function is no longer in the graph")
                 return
@@ -4494,27 +4494,25 @@ class MainWindow(QMainWindow):
             if param is not None and not self._prompt_run_param(engine, param):
                 return  # operator cancelled the prompt
 
-            prev_state = engine.state
-            engine.state = FlowState.RUNNING
             self._runner_device_controls.set_function_running(start_node_id, True)
             try:
-                runner = engine.get_function_runner(start_node_id)
-                # execute() may run on the flow loop thread (core/flow_loop.py),
-                # so the timeout callback posts its widget update back here.
+                # run_function() flips the engine to RUNNING and back on the
+                # flow loop thread when that is on (core/flow_loop.py), so the
+                # timeout callback posts its widget update back here.
                 gui_loop = asyncio.get_running_loop()
-                completed = await runner.execute(
+                completed = await engine.run_function(
+                    start_node_id,
                     on_timeout=lambda: post_to_loop(
                         gui_loop,
                         lambda: self._runner_device_controls.show_status(
                             "Function is unresponsive — cancelled", level="warn"
                         ),
-                    )
+                    ),
                 )
                 if completed:
                     self._runner_device_controls.clear_status()
             finally:
                 self._runner_device_controls.set_function_running(start_node_id, False)
-                engine.state = prev_state
         except Exception as e:  # noqa: BLE001
             self._runner_device_controls.show_status(f"Function failed: {e}")
         finally:

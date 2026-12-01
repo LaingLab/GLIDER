@@ -64,6 +64,15 @@ class _Engine:
             self._runner = _Runner(self)
         return self._runner
 
+    # Mirrors FlowEngine.run_function (tested in tests/unit/core): the window
+    # no longer flips the engine state itself.
+    async def run_function(self, start_node_id, on_timeout=None):
+        prev, self.state = self.state, FlowState.RUNNING
+        try:
+            return await self.get_function_runner(start_node_id).execute(on_timeout=on_timeout)
+        finally:
+            self.state = prev
+
 
 def _core(engine, *, connected=True, state=None, busy=False):
     from glider.core.experiment_session import SessionState
@@ -193,3 +202,22 @@ async def test_missing_node_after_load_is_reported():
 
     assert engine._runner is None
     assert any("no longer in the graph" in text for text, _ in win._runner_device_controls.status)
+
+
+async def test_rebuilds_the_graph_even_when_one_is_loaded():
+    """A graph left from the last load/Start would run the function as it was
+    then, not as edited since."""
+    win = _bare_window()
+    engine = _Engine()
+    engine.nodes = {"s1": "stale"}
+    core = _core(engine)
+    rebuilt: list = []
+    core.setup_flow = lambda: (rebuilt.append(True), setattr(engine, "nodes", {"s1": "fresh"}))
+    win._core = core
+    win._runner_device_controls = _Controls()
+    win._manual_run_busy = False
+
+    await win._run_function_async("s1")
+
+    assert rebuilt == [True]
+    assert engine._runner.state_during_run == FlowState.RUNNING
