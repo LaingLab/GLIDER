@@ -580,6 +580,16 @@ class NodeGraphView(QGraphicsView):
         finally:
             self.setTransformationAnchor(previous_anchor)
 
+    def refresh_wires(self, node_id: str) -> None:
+        """Redraw the wires on ``node_id`` after its ports moved in place.
+
+        For a node whose layout changed (a subtitle appeared) rather than one
+        that was dragged: unlike a move, this writes nothing to the session.
+        """
+        for conn in self._connections.values():
+            if conn.from_node_id == node_id or conn.to_node_id == node_id:
+                conn.update_path()
+
     def _on_node_moved(self, node_id: str, x: float, y: float) -> None:
         """Handle node position changes."""
         # Update connected wires
@@ -638,11 +648,9 @@ class NodeGraphView(QGraphicsView):
         elif event.button() == Qt.MouseButton.LeftButton:
             # Check if clicking on a port
             scene_pos = self.mapToScene(event.position().toPoint())
-            item = self._scene.itemAt(scene_pos, self.transform())
+            item = self._port_at(scene_pos, snap=False)
 
-            from glider.gui.node_graph.port_item import PortItem
-
-            if isinstance(item, PortItem) and not self._locked:
+            if item is not None and not self._locked:
                 # Start connection from this port
                 self._start_connection_from_port(item)
                 event.accept()
@@ -651,6 +659,42 @@ class NodeGraphView(QGraphicsView):
             super().mousePressEvent(event)
         else:
             super().mousePressEvent(event)
+
+    #: How far from a port, in screen pixels, a press or drop still counts as
+    #: on it. Measured on screen so it does not shrink when zoomed out.
+    PORT_SNAP_PX = 14
+
+    def _port_at(self, scene_pos: QPointF, exclude=None, *, snap: bool = True):
+        """The port under ``scene_pos``, or (with ``snap``) the nearest one nearby.
+
+        Only drops snap: snapping a press would start a wire when someone meant
+        to drag the node by its edge.
+
+        Looks through every item at the point rather than taking ``itemAt``'s
+        topmost: while a wire is being dragged its own end sits right under the
+        cursor, and a drop that hit the wire instead of the port beneath it was
+        a connection that silently did not happen.
+        """
+        from glider.gui.node_graph.port_item import PortItem
+
+        for item in self._scene.items(scene_pos):
+            if isinstance(item, PortItem) and item is not exclude:
+                return item
+        if not snap:
+            return None
+
+        scale = self.transform().m11() or 1.0
+        reach = self.PORT_SNAP_PX / scale
+        area = QRectF(scene_pos.x() - reach, scene_pos.y() - reach, 2 * reach, 2 * reach)
+        best, best_d2 = None, reach * reach
+        for item in self._scene.items(area):
+            if not isinstance(item, PortItem) or item is exclude:
+                continue
+            c = item.scenePos()
+            d2 = (c.x() - scene_pos.x()) ** 2 + (c.y() - scene_pos.y()) ** 2
+            if d2 <= best_d2:
+                best, best_d2 = item, d2
+        return best
 
     def _start_connection_from_port(self, port) -> None:
         """Start a connection from a port."""
@@ -695,11 +739,9 @@ class NodeGraphView(QGraphicsView):
         elif event.button() == Qt.MouseButton.LeftButton and self._connecting:
             # Check if released on a port
             scene_pos = self.mapToScene(event.position().toPoint())
-            item = self._scene.itemAt(scene_pos, self.transform())
+            item = self._port_at(scene_pos, exclude=self._connection_start_port)
 
-            from glider.gui.node_graph.port_item import PortItem
-
-            if isinstance(item, PortItem):
+            if item is not None:
                 self._finish_connection_at_port(item)
             else:
                 # Cancel connection - not released on a port

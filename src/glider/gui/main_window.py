@@ -2764,6 +2764,9 @@ class MainWindow(QMainWindow):
         self._last_experiment_type: str | None = None
         self._session_dirtied.connect(self._broadcast_experiment_type)
         self.session_changed.connect(self._broadcast_experiment_type)
+        # Node subtitles name the device each node drives; a device renamed or
+        # removed on the Hardware panel dirties the session, so follow that.
+        self._session_dirtied.connect(self._refresh_node_subtitles)
         # A new or newly-opened session is a *new rig*: both paths call
         # ``hardware_manager.clear()``, and File -> Open then registers the
         # boards the file names. Nothing about that is a board changing state,
@@ -3542,6 +3545,10 @@ class MainWindow(QMainWindow):
 
         self._core.populate_hardware_from_session()
 
+    def _refresh_node_subtitles(self) -> None:
+        if self._node_editor is not None:
+            self._node_editor.refresh_node_subtitles()
+
     def _populate_graph_from_session(self) -> None:
         """Populate graph view from session flow configuration."""
         if not self._core.session:
@@ -3589,6 +3596,8 @@ class MainWindow(QMainWindow):
                 )
             except Exception as e:
                 logger.error(f"Failed to load connection {conn_config.id}: {e}")
+
+        self._node_editor.refresh_node_subtitles()
 
         logger.info(
             f"Loaded {len(self._core.session.flow.nodes)} nodes and "

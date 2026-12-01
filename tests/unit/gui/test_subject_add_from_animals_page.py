@@ -28,9 +28,7 @@ class _AcceptingSubjectDialog:
         return self.subject
 
 
-def test_a_subject_added_on_the_animals_page_appears_there(
-    qtbot, main_window_factory, monkeypatch
-):
+def test_a_subject_added_on_the_animals_page_appears_there(qtbot, main_window_factory, monkeypatch):
     import glider.gui.main_window as mw
 
     window = main_window_factory(desktop_mode=True)
