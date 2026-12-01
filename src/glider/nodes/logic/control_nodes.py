@@ -71,7 +71,9 @@ class PIDNode(LogicNode):
         super().__init__()
         self._integral = self.setting("integral")
         self._last_error = self.setting("last_error")
-        self._last_time = time.time()
+        # None until the first sample: there is no previous error or time to
+        # difference against yet.
+        self._last_time: float | None = None
         self._output_min = self.setting("output_min")
         self._output_max = self.setting("output_max")
 
@@ -79,7 +81,7 @@ class PIDNode(LogicNode):
         """Reset the PID state."""
         self._integral = 0.0
         self._last_error = 0.0
-        self._last_time = time.time()
+        self._last_time = None
 
     def process(self) -> None:
         setpoint = float(self.get_input(0) or 0)
@@ -88,10 +90,13 @@ class PIDNode(LogicNode):
         ki = float(self.get_input(3) or 0)
         kd = float(self.get_input(4) or 0)
 
-        # Calculate time delta
-        current_time = time.time()
-        dt = current_time - self._last_time
-        if dt <= 0:
+        # perf_counter, not time.time: that ticks every 15.6 ms on Windows, so
+        # two samples in one tick read dt = 0, and the 1 ms floor below then
+        # inflated their difference into a derivative spike.
+        current_time = time.perf_counter()
+        first_sample = self._last_time is None
+        dt = 0.0 if first_sample else current_time - self._last_time
+        if not first_sample and dt <= 0:
             dt = 0.001
         self._last_time = current_time
 
@@ -107,7 +112,10 @@ class PIDNode(LogicNode):
         i_term = ki * self._integral
 
         # Derivative term
-        derivative = (error - self._last_error) / dt
+        # On the first sample there is nothing to difference against: the
+        # initial 0 (or an error saved by another run) made a step from
+        # nothing, a derivative kick on the very first output.
+        derivative = 0.0 if first_sample else (error - self._last_error) / dt
         d_term = kd * derivative
         self._last_error = error
 

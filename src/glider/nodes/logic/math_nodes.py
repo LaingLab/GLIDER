@@ -2,6 +2,8 @@
 Math Nodes - Mathematical operations.
 """
 
+import math
+
 from glider.nodes.base_node import (
     LogicNode,
     NodeCategory,
@@ -162,4 +164,10 @@ class ClampNode(LogicNode):
         value = float(self.get_input(0) or 0)
         min_val = float(self.get_input(1) or 0)
         max_val = float(self.get_input(2) or 100)
+        if math.isnan(value):
+            # min()/max() treat NaN as never smaller, so it came out as Max --
+            # a full-scale command from a broken reading. NaN stays NaN, so
+            # what is downstream sees the bad reading, not a valid-looking Max.
+            self.set_output(0, value)
+            return
         self.set_output(0, max(min_val, min(max_val, value)))

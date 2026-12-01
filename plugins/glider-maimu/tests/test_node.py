@@ -136,15 +136,18 @@ async def test_exec_does_not_fire_when_the_write_fails():
     fired: list[tuple] = []
     node._update_callbacks.append(lambda name, value: fired.append((name, value)))
 
-    await node.execute()  # HardwareNode.execute traps and records the error
+    # HardwareNode.execute records the error, then raises so the engine stops the run.
+    with pytest.raises(RuntimeError, match="link down"):
+        await node.execute()
 
     assert fired == []
     assert "link down" in (node.error or "")
 
 
-async def test_unbound_device_sets_an_error_instead_of_raising():
+async def test_unbound_device_sets_an_error_and_raises():
     node = MaimuNode()
-    await node.execute()
+    with pytest.raises(RuntimeError, match="No device bound"):
+        await node.execute()
     assert node.error == "No device bound"
 
 

@@ -424,10 +424,26 @@ class TestHardwareNode:
                 pass
 
         node = TestHardwareNode()
-        await node.execute()
+        # Raised as well as recorded: the engine stops the run on the exception.
+        with pytest.raises(RuntimeError, match="No device"):
+            await node.execute()
 
         assert node.error is not None
         assert "No device" in node.error
+
+    @pytest.mark.asyncio
+    async def test_execute_failure_is_recorded_and_raised(self):
+        """A failed hardware call must reach the engine, not just node.error."""
+
+        class FailingNode(HardwareNode):
+            async def hardware_operation(self):
+                raise OSError("serial link lost")
+
+        node = FailingNode()
+        node.bind_device(object())
+        with pytest.raises(OSError, match="serial link lost"):
+            await node.execute()
+        assert node.error == "serial link lost"
 
     @pytest.mark.asyncio
     async def test_execute_with_device(self):
