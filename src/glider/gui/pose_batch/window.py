@@ -71,6 +71,26 @@ logger = logging.getLogger(__name__)
 _SETTINGS_PREFIX = "pose_batch/keypoints"
 _INVALID_STYLE = f"border: 1px solid {colors.ERROR};"
 
+#: Every signal a batch, re-gate or export worker sends the window.
+_WORKER_SIGNALS = ("progress", "video_progress", "log", "finished", "failed")
+
+
+def _disconnect_worker(worker) -> None:
+    """Cut every connection from ``worker``'s signals (to this window)."""
+    import warnings
+
+    for name in _WORKER_SIGNALS:
+        signal = getattr(worker, name, None)
+        if signal is None:
+            continue
+        with warnings.catch_warnings():
+            # PySide6 warns, rather than raising, when nothing is connected.
+            warnings.simplefilter("ignore", RuntimeWarning)
+            try:
+                signal.disconnect()
+            except (RuntimeError, TypeError):
+                pass
+
 
 class _Sources:
     """The video folders/files the user added, in order, without duplicates.
@@ -1566,7 +1586,22 @@ class PoseBatchWindow(QMainWindow):
             self._status.set_state("warn", "Cancelling")
             self._add_log("Cancelling after the current frame…")
 
+    def _from_retired_worker(self) -> bool:
+        """Whether the signal being handled came from a worker no longer ours.
+
+        Closing disconnects a retired worker, but a signal it queued just
+        before that is still delivered. A direct call (no sender) is ours.
+        """
+        sender = self.sender()
+        if sender is None:
+            return False
+        return not any(
+            sender is w for w in (self._worker, self._regate_worker, self._export_worker)
+        )
+
     def _on_progress(self, index: int, total: int) -> None:
+        if self._from_retired_worker():
+            return
         if self._thread is not None:  # the batch, not a re-gate or export
             self._steps.set_tracking((index + 1, total))
             if 0 <= index < len(self._run_videos):
@@ -1576,11 +1611,15 @@ class PoseBatchWindow(QMainWindow):
         self._overall_bar.setValue(index + 1 if self._thread is not None else index)
 
     def _on_video_progress(self, done: int, total: int) -> None:
+        if self._from_retired_worker():
+            return
         # total == 0 means OpenCV couldn't report a frame count: show a busy bar.
         self._video_bar.setRange(0, total)
         self._video_bar.setValue(done)
 
     def _on_finished(self, result) -> None:
+        if self._from_retired_worker():
+            return
         self._overall_bar.setValue(self._overall_bar.maximum())
         self._video_bar.setRange(0, 1)
         self._video_bar.setValue(1)
@@ -1597,6 +1636,8 @@ class PoseBatchWindow(QMainWindow):
         self._teardown_thread()
 
     def _on_failed(self, message: str) -> None:
+        if self._from_retired_worker():
+            return
         self._status.set_state("error", "Failed")
         self._add_log(f"Batch could not start: {message}")
         QMessageBox.critical(self, "Batch Pose Tracking", message)
@@ -1659,12 +1700,16 @@ class PoseBatchWindow(QMainWindow):
         self._regate_thread.start()
 
     def _on_regate_finished(self, gated: int, skipped: int) -> None:
+        if self._from_retired_worker():
+            return
         self._overall_bar.setValue(self._overall_bar.maximum())
         self._add_log(f"Re-gated {gated}, skipped {skipped}.")
         self._status.set_state("warn" if skipped else "ok", "Done")
         self._teardown_regate()
 
     def _on_regate_failed(self, message: str) -> None:
+        if self._from_retired_worker():
+            return
         self._status.set_state("error", "Failed")
         self._add_log(f"Re-gate could not run: {message}")
         QMessageBox.critical(self, "Re-gate tracked CSVs", message)
@@ -1715,12 +1760,16 @@ class PoseBatchWindow(QMainWindow):
         self._export_thread.start()
 
     def _on_export_finished(self, exported: int, skipped: int) -> None:
+        if self._from_retired_worker():
+            return
         self._overall_bar.setValue(self._overall_bar.maximum())
         self._add_log(f"Exported {exported}, skipped {skipped}.")
         self._status.set_state("warn" if skipped else "ok", "Done")
         self._teardown_export()
 
     def _on_export_failed(self, message: str) -> None:
+        if self._from_retired_worker():
+            return
         self._status.set_state("error", "Failed")
         self._add_log(f"Export could not run: {message}")
         QMessageBox.critical(self, "Export multi-animal DLC CSV", message)
@@ -1738,16 +1787,24 @@ class PoseBatchWindow(QMainWindow):
         # Cancel lands only between frames, and the re-gate/export have no
         # cancel at all, so a thread still running is parked until it ends
         # (retire_thread) rather than joined or destroyed.
+        #
+        # The window is kept and reopened, so a parked worker's signals must
+        # be cut first: otherwise its late finished() runs the teardown
+        # against whatever run the reopened window has started since, and its
+        # progress lands on that run's bars.
         if self._thread is not None and self._worker is not None:
             self._worker.cancel()
+            _disconnect_worker(self._worker)
             retire_thread(self._thread, self._worker)
             self._thread = None
             self._worker = None
         if self._regate_thread is not None:
+            _disconnect_worker(self._regate_worker)
             retire_thread(self._regate_thread, self._regate_worker, timeout_ms=0)
             self._regate_thread = None
             self._regate_worker = None
         if self._export_thread is not None:
+            _disconnect_worker(self._export_worker)
             retire_thread(self._export_thread, self._export_worker, timeout_ms=0)
             self._export_thread = None
             self._export_worker = None
