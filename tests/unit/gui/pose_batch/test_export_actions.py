@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from glider.gui.pose_batch.export_actions import export_sessions, exportable
+from glider.gui.pose_batch.export_actions import export_sessions, export_target, exportable
 from glider.vision.pose.core import PoseData
 from glider.vision.pose.dlc import from_dlc_csv, to_dlc_csv
 
@@ -48,15 +48,43 @@ def test_two_animals_export_a_four_row_file_matching_the_per_animal_coords(tmp_p
     exported, skipped = export_sessions([video], on_log=lambda m: None)
 
     assert (exported, skipped) == (1, 0)
-    # The primary path animals_dir was named from -- never written by the
-    # tracking path itself, so this is the only writer of it.
-    target = animal_dir.with_name(animal_dir.name.removesuffix("_animals") + ".csv")
+    target = export_target([animal_dir / "animal0.csv"])
+    assert target.name == "session01DLC_exp-7_all_animals.csv"
     assert target.exists()
 
     for slot, pose in enumerate(poses):
         back = from_dlc_csv(target, individual=slot)
         assert np.allclose(back.xy, pose.xy)
         assert back.keypoint_names == pose.keypoint_names
+
+
+def test_the_export_does_not_make_the_session_look_single_animal(tmp_path):
+    """Regression (LL-104): the export reclaimed the primary pose CSV's name,
+    so ``find_pose_csv`` -- which returns ``None`` for a multi-animal session
+    -- handed back the four-row file instead, and Annotate treated the video
+    as single-animal (and refused the whole folder on reading it)."""
+    from glider.vision.pose.batch import find_pose_csv, find_pose_csvs
+
+    video = _video(tmp_path)
+    _write_animals(video, [_pose(1), _pose(2)])
+    assert find_pose_csv(video) is None  # guard: multi-animal before the export
+
+    export_sessions([video], on_log=lambda m: None)
+
+    assert find_pose_csv(video) is None
+    assert len(find_pose_csvs(video)) == 2
+
+
+def test_the_cohort_collector_does_not_pool_the_export(tmp_path):
+    """The other discovery path: the four-row file is no one animal's pose."""
+    from glider.gui.behavior.window import _unique_pose_csvs
+
+    video = _video(tmp_path)
+    _write_animals(video, [_pose(1), _pose(2)])
+
+    export_sessions([video], on_log=lambda m: None)
+
+    assert _unique_pose_csvs(tmp_path) == []
 
 
 def test_export_logs_what_it_wrote(tmp_path):
@@ -104,7 +132,7 @@ def test_disagreeing_per_animal_files_are_reported_not_raised(tmp_path):
     assert (exported, skipped) == (0, 1)
     assert video.name in logged[0]
     assert "n_frames" in logged[0]  # PoseTracks' own message, carried through
-    target = animal_dir.with_name(animal_dir.name.removesuffix("_animals") + ".csv")
+    target = export_target([animal_dir / "animal0.csv"])
     assert not target.exists()
 
 

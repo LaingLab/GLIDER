@@ -820,9 +820,10 @@ def run_batch(
         # run wants, and also makes a 3-animal-then-2 rerun re-run rather
         # than resume-skip on the two leftover slots.
         #
-        # Single: `primary.exists()` alone is satisfied by the four-row
-        # export, which deliberately reclaims that path (see
-        # `export_actions.export_target`). `not _animal_csvs(animals_dir(primary))`
+        # Single: `primary.exists()` alone is satisfied by a four-row export
+        # from a build that wrote it to that path (`export_actions.export_target`
+        # now adds a suffix, but those files are still on disk).
+        # `not _animal_csvs(animals_dir(primary))`
         # excludes that case, so re-tracking single-animal after an export
         # still runs rather than treating the export as this run's output.
         # A raw `.exists()` on the directory would also be defeated by a

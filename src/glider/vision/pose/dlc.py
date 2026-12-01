@@ -229,8 +229,11 @@ def _build_dataframe(pose: PoseData) -> pd.DataFrame:
 #: pose data to analyse. Lives here because two separate discovery paths need
 #: it and they drifted apart once already: find_pose_csv excluded _raw while
 #: the cohort collector did not, so every session was pooled twice and each
-#: animal's weight in the percentiles was silently halved.
-NOT_POSE_SUFFIXES = ("_raw", "_annotations", "_ungated", "_identity")
+#: animal's weight in the percentiles was silently halved. ``_all_animals`` is
+#: the multi-animal export (``gui/pose_batch/export_actions.py``): it is every
+#: animal at once, so a reader expecting one animal's pose must not find it.
+MULTI_ANIMAL_EXPORT_SUFFIX = "_all_animals"
+NOT_POSE_SUFFIXES = ("_raw", "_annotations", "_ungated", "_identity", MULTI_ANIMAL_EXPORT_SUFFIX)
 
 
 def to_dlc_csv(pose: PoseData, path: str | Path, *, write_meta: bool = True) -> Path:
