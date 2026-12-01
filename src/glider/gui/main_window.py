@@ -4004,9 +4004,9 @@ class MainWindow(QMainWindow):
                 if session is not None and chosen != cv_before and session.vision != chosen:
                     session.set_vision(chosen)
             except Exception as exc:
-                # A pose model that will not load raises its own error, and
-                # GLIDER installs no excepthook: escaping this slot aborted the
-                # app and lost the unsaved experiment.
+                # A pose model that will not load raises its own error; say
+                # which here rather than leave it to the generic unexpected-
+                # error notice.
                 logger.exception("Could not apply the Computer Vision settings")
                 QMessageBox.warning(self, "Computer Vision", str(exc))
 

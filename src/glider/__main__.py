@@ -469,6 +469,16 @@ def main() -> int:
 
                 window = create_main_window(app, core, force_mode)
 
+                # A slot or task exception is logged and shown once instead of
+                # printed to a console nobody reads. It stops nothing.
+                from glider.gui.error_notice import UnexpectedErrorNotice
+
+                error_notice = UnexpectedErrorNotice(
+                    lambda title, text: window._notify_user(title, text, level="warning"),
+                    parent=app,
+                )
+                error_notice.install(asyncio.get_running_loop())
+
                 def _after_window_shown() -> None:
                     """Packaging phase-1 wiring, run once the window is up.
 

@@ -1493,8 +1493,8 @@ class CameraPanel(QWidget):
         """Ready the CV processor, reporting a model that will not load.
 
         A pose backend re-raises its model's own error (see
-        ``CVProcessor.initialize``) and GLIDER installs no excepthook, so one
-        escaping a slot ends the process -- and any running experiment with it.
+        ``CVProcessor.initialize``); escaping the slot, it would reach only the
+        generic unexpected-error notice instead of naming the model.
         Left uninitialized, ``_handle_frame_input`` sends frames past CV.
         """
         from PySide6.QtWidgets import QMessageBox
