@@ -230,6 +230,11 @@ class PoseBatchWindow(QMainWindow):
         self._videos: list[Path] = []
         self._run_videos: list[Path] = []
         self._calibrations = CalibrationSet()
+        # Videos whose calibration the operator removed along with the video
+        # (Remove / Remove All). They have left the batch, so without this the
+        # master write could not tell them from videos that are merely not
+        # listed this time -- whose entries it must keep.
+        self._removed_from_master: set[Path] = set()
         # Side of the centre zone written for any video with a drawn arena.
         # Follows whatever the operator last chose in the arena dialog.
         self._zone_cm = 10.0
@@ -859,6 +864,7 @@ class PoseBatchWindow(QMainWindow):
         selected = self._cal_table.selected_videos()
         for video in selected:
             self._excluded.add(video)
+            self._removed_from_master.add(video)
             self._calibrations.discard(video)
             self._calibrations.discard_arena(video)
         if selected:
@@ -877,6 +883,7 @@ class PoseBatchWindow(QMainWindow):
             if answer != QMessageBox.StandardButton.Yes:
                 return
         for video in {*self._videos, *self._calibrations.videos()}:
+            self._removed_from_master.add(video)
             self._calibrations.discard(video)
             self._calibrations.discard_arena(video)
         self._excluded.clear()
@@ -1203,10 +1210,28 @@ class PoseBatchWindow(QMainWindow):
 
     def _write_master(self, path: Path) -> bool:
         """Write the master file. Reports and returns False on failure."""
+        # The file is shared by a whole cohort, but this batch may list only
+        # part of it (Add Files on a few, subfolders unticked), and Session
+        # Review reads every video's arena from it. So start from what is on
+        # disk and replace only what this window has authority over: the
+        # listed videos and the ones the operator removed. Videos from folders
+        # visited earlier this session stay out unless the file already
+        # names them.
+        merged = CalibrationSet()
+        if self._exists(path):
+            try:
+                merged = CalibrationSet.load(path, known_videos=self._videos)
+            except CalibrationSetError as e:
+                # Already unreadable to every consumer, so there is nothing
+                # left in it to keep; write the batch as before.
+                self._add_log(f"Replacing unreadable {path.name}: {e}")
+        described = [*self._videos, *merged.videos()]
+        for video in {*self._videos, *self._removed_from_master}:
+            merged.discard(video)
+            merged.discard_arena(video)
+        merged.merge(self._calibrations.subset(described))
         try:
-            # Only the listed batch: the set can also hold videos from folders
-            # visited earlier this session, which this file does not describe.
-            self._calibrations.subset(self._videos).save(path, model=self._model_path)
+            merged.save(path, model=self._model_path)
         except (OSError, ValueError) as e:
             self._add_log(f"Could not write {path}: {e}")
             QMessageBox.critical(self, "Master File", f"Could not write the calibration file:\n{e}")

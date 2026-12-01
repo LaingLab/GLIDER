@@ -292,6 +292,64 @@ class TestLoadMasterKeepsConfirmedState:
         assert window._calibrations.is_arena_confirmed(video)
 
 
+class TestWritingTheMasterKeepsOtherVideosArenas:
+    """Regression (LL-103): re-tracking part of a cohort rewrote the shared
+    arenas file with only the listed videos, deleting every other video's
+    arena from disk -- and Session Review reads its arenas from that file."""
+
+    def _cohort(self, tmp_path, count=5):
+        from glider.vision.calibration_set import CalibrationSet
+
+        videos = [_video(tmp_path, f"m{i}.mp4") for i in range(count)]
+        master = tmp_path / "pose_calibration.json"
+        seed = CalibrationSet()
+        for video in videos:
+            seed.set_arena(video, _arena())
+        seed.save(master)
+        return videos, master
+
+    @staticmethod
+    def _saved_arenas(master):
+        from glider.vision.calibration_set import CalibrationSet
+
+        return {p.name for p in CalibrationSet.load(master).arenas}
+
+    def test_saving_part_of_a_cohort_keeps_the_rest(self, window, tmp_path):
+        videos, master = self._cohort(tmp_path)
+        # Add Files... on two of the five: the default master is their folder's.
+        window._sources.add_paths(videos[:2])
+        assert window._master_path() == master
+
+        window._save_master_clicked()
+
+        assert self._saved_arenas(master) == {v.name for v in videos}
+
+    def test_remove_still_drops_that_videos_arena(self, window, tmp_path):
+        """Remove says it takes the arena with it; that must reach the file."""
+        videos, master = self._cohort(tmp_path)
+        window._sources.add_paths(videos[:2])
+        window._cal_table.selectRow(0)
+        removed = window._cal_table.selected_videos()
+        assert removed  # guard: the row really is selected
+
+        window._remove_selected()
+        window._save_master_clicked()
+
+        assert self._saved_arenas(master) == {v.name for v in videos} - {r.name for r in removed}
+
+    def test_clear_arena_on_a_listed_video_still_drops_it(self, window, tmp_path):
+        videos, master = self._cohort(tmp_path)
+        window._sources.add_paths(videos[:2])
+        window._cal_table.selectRow(0)
+        cleared = window._cal_table.selected_videos()
+        assert cleared
+
+        window._clear_selected_calibrations()
+        window._save_master_clicked()
+
+        assert self._saved_arenas(master) == {v.name for v in videos} - {c.name for c in cleared}
+
+
 class TestRunRequiresArena:
     """A drawn arena replaces the line as the Run gate's calibration check."""
 
