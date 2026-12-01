@@ -950,6 +950,10 @@ class PoseBatchWindow(QMainWindow):
             existing = self._calibrations.get_arena(video)
             if existing is not None:
                 dialog.set_arena(existing)
+            # The centre zone is one size for the whole batch. Opening at the
+            # dialog's own default reset it on every accept, so a 15 cm zone set
+            # on the first video became 10 cm after confirming any other.
+            dialog.zone_spin.setValue(self._zone_cm)
             if dialog.exec() == QDialog.DialogCode.Accepted:
                 arena = dialog.calibration()
                 if arena is not None:
@@ -1683,7 +1687,10 @@ class PoseBatchWindow(QMainWindow):
         self._overall_bar.setRange(0, len(videos))
         self._overall_bar.setValue(0)
 
-        self._regate_worker = RegateWorker(videos, self._calibrations)
+        # A snapshot of this batch's entries, not the live set: an arena redrawn
+        # or copied mid-run would otherwise gate the videos still queued with
+        # an outline the run was not started with.
+        self._regate_worker = RegateWorker(videos, self._calibrations.subset(videos))
         self._regate_thread = QThread(self)
         self._regate_worker.moveToThread(self._regate_thread)
         self._regate_thread.started.connect(self._regate_worker.run)
@@ -1784,6 +1791,21 @@ class PoseBatchWindow(QMainWindow):
 
     def closeEvent(self, event):
         """Never let a running batch outlive its window."""
+        # Closing cancels the batch, so ask: an overnight run stopped by a
+        # stray close is a morning lost (finished videos are kept either way).
+        # Only a window on screen is closed by a person; a hidden one is being
+        # torn down by code, which has nobody to ask.
+        if self._thread is not None and self._worker is not None and self.isVisible():
+            answer = QMessageBox.question(
+                self,
+                "Stop tracking?",
+                "A batch is still running. Closing this window stops it; videos "
+                "already finished are kept and a re-run resumes from the rest."
+                " Stop the batch and close?",
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                event.ignore()
+                return
         # Cancel lands only between frames, and the re-gate/export have no
         # cancel at all, so a thread still running is parked until it ends
         # (retire_thread) rather than joined or destroyed.

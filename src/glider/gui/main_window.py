@@ -950,6 +950,11 @@ class MainWindow(QMainWindow):
             self._experiment_page.reset()
         self._experiment_details = None
         self._experiment_detail_widgets = None
+        # The embedded zone editor went with the page (deleteLater); a kept
+        # reference made the next camera-arena change call into a deleted
+        # widget, raise, and skip saving the arena. Cleared before the refresh
+        # below, which may build a new editor and assign it.
+        self._zone_editor = None
         # On show (Ctrl+O, a preset switch, an outside reload while on this
         # tab): rebuild now against the new session, or the tab stays blank
         # with its rail item still checked until something is clicked.
@@ -3969,10 +3974,10 @@ class MainWindow(QMainWindow):
             dialog.set_arena(self._core.calibration)
         try:
             if dialog.exec() == QDialog.DialogCode.Accepted and dialog.calibration():
+                # Persisted before the views hear of it, so a view that fails
+                # to update cannot cost the rig its saved arena.
+                self._settings.setValue(self._ARENA_KEY, json.dumps(dialog.calibration().to_dict()))
                 self._set_camera_arena(dialog.calibration())
-                self._settings.setValue(
-                    self._ARENA_KEY, json.dumps(self._core.calibration.to_dict())
-                )
                 logger.info("Camera arena set: %.2f px/mm", self._core.calibration.pixels_per_mm)
         finally:
             dialog.deleteLater()

@@ -240,6 +240,19 @@ def test_sleap_single_output_uses_the_confmap_decoder():
     assert xy[0] == pytest.approx([12.0, 16.0])
 
 
+def test_dlc_without_locref_keeps_the_cell_centre_convention():
+    """A DLC model trained without a locref head writes locref_stdev: null. It
+    is still DeepLabCut: cell centres (+ stride/2), no integral refinement --
+    not SLEAP's convention, which shifts every keypoint by half a cell."""
+    heat = np.zeros((1, 1, 16, 16), np.float32)
+    heat[0, 0, 8, 6] = 1.0
+    heat[0, 0, 8, 7] = 0.5  # SLEAP's centroid would pull x towards this
+    spec = _spec(kind="dlc", keypoint_names=["a"], output_stride=4.0, locref_stdev=None)
+    backend = OnnxPoseBackend(_FakeSession([heat]), spec)
+    xy, _ = backend.predict(np.zeros((64, 64, 3), np.uint8))
+    assert xy[0] == pytest.approx([6 * 4 + 2.0, 8 * 4 + 2.0])
+
+
 def test_nhwc_model_output_is_transposed_before_decode():
     heat = np.zeros((1, 8, 8, 2), np.float32)  # NHWC
     heat[0, 3, 5, :] = 1.0

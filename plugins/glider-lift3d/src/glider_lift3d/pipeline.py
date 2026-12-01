@@ -241,10 +241,14 @@ class Lift3D:
             last = self._last_idx
             if last is not None and not (last < frame_idx <= last + max(int(self.config.fps), 1)):
                 self.reset()
-            self._last_idx = frame_idx
+                self._last_idx = None
         xy = self.roles.canonical(keypoints)
         if not np.isfinite(xy).all():
+            # Not recorded as the last frame: the history is from the last frame that
+            # was *lifted*, so a long run of frames without keypoints is a gap too.
             return None
+        if frame_idx is not None:
+            self._last_idx = frame_idx
         spine = self.roles.spine(keypoints)
         if spine is not None and not np.isfinite(spine).all():
             spine = None

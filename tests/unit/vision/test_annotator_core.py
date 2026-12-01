@@ -232,7 +232,7 @@ def test_extract_reports_a_missing_video(project, tmp_path):
 def test_remove_video_deletes_its_files(project, tmp_path):
     video = _clip(tmp_path / "s1.avi")
     added = extract_frames(project, video, 3, "uniform")
-    assert project.remove_video("s1") == 3
+    assert project.remove_video("s1").removed == 3
     assert not any(project.image_path(f).exists() for f in added)
     assert project.frames == [] and project.videos == {}
 

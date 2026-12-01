@@ -232,6 +232,27 @@ def provision(env: Path | None = None, *, on_progress: Callable[[str], None] | N
     return interpreter(env)
 
 
+def child_env() -> dict[str, str]:
+    """The environment variables the converter child runs with.
+
+    GLIDER's own ``PYTHON*`` variables are dropped: a ``PYTHONPATH`` pointing
+    at GLIDER's sources (as in a dev checkout) or a ``PYTHONHOME`` would put
+    GLIDER's packages ahead of the converter environment's, so the child could
+    import a different numpy or torch than the one it was built with.
+    ``PYTHONIOENCODING`` is then set on purpose: torch's exporter prints a
+    check mark on success, which raises UnicodeEncodeError on a Windows
+    console still defaulting to cp1252 -- a conversion that worked, reported
+    as a crash.
+    """
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.upper().startswith("PYTHON") and k != "__PYVENV_LAUNCHER__"
+    }
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
+
 def run_converter(
     script: Path,
     model_dir: Path,
@@ -253,10 +274,7 @@ def run_converter(
             capture_output=True,
             text=True,
             timeout=timeout,
-            # torch's exporter prints a check mark on success, which raises
-            # UnicodeEncodeError on a Windows console still defaulting to
-            # cp1252 -- a conversion that worked, reported as a crash.
-            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+            env=child_env(),
         )
     except subprocess.TimeoutExpired as exc:
         raise ProvisioningError(

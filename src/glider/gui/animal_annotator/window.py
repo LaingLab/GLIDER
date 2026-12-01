@@ -662,12 +662,31 @@ class AnimalAnnotatorWindow(QMainWindow):
         if QMessageBox.question(self, "Remove video", text) != QMessageBox.StandardButton.Yes:
             return
         self._save_current_frame()
-        self._project.remove_video(key)
-        self._project.save()
+        try:
+            removal = self._project.remove_video(key)
+        except OSError as e:
+            QMessageBox.warning(
+                self, "Remove video", f"Could not save the project, so nothing was removed: {e}"
+            )
+            return
+        self._report_undeleted(removal.undeleted)
         self._frame_index = -1
         self._history.clear()  # edits index into project.frames, which just shifted
         self._refresh_undo_buttons()
         self._refresh_all()
+
+    def _report_undeleted(self, paths: list[Path]) -> None:
+        """Say which files a removal could not delete; the project no longer lists them."""
+        if not paths:
+            return
+        shown = "\n".join(str(p) for p in paths[:10])
+        more = f"\n… and {len(paths) - 10} more" if len(paths) > 10 else ""
+        QMessageBox.warning(
+            self,
+            "Files left on disk",
+            "The project was updated, but these files could not be deleted "
+            f"(they may be open elsewhere). You can delete them by hand:\n\n{shown}{more}",
+        )
 
     def _delete_frames(self, rows: list, *, confirm: bool = True) -> None:
         """Delete frames and their labels from disk, after asking. Not undoable."""
@@ -692,11 +711,14 @@ class AnimalAnnotatorWindow(QMainWindow):
             if box.clickedButton() is not delete:
                 return
         self._save_current_frame()
-        self._project.remove_frames({f.name for f in frames})
         try:
-            self._project.save()
+            removal = self._project.remove_frames({f.name for f in frames})
         except OSError as e:
-            QMessageBox.warning(self, "Save project", f"Could not save the project: {e}")
+            QMessageBox.warning(
+                self, "Delete images", f"Could not save the project, so nothing was deleted: {e}"
+            )
+            return
+        self._report_undeleted(removal.undeleted)
         self._frame_index = -1
         self._history.clear()  # edits index into project.frames, which just shifted
         self._refresh_undo_buttons()

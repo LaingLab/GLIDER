@@ -3,7 +3,7 @@
 The split lives on each :class:`~.project.FrameRecord` so it is visible in the
 UI and survives top-ups. Single-video projects split per frame; with more
 videos, a new video goes whole to one split so frames of one clip never
-straddle train and val.
+straddle train and val. Folders of imported images always split per image.
 """
 
 from __future__ import annotations
@@ -45,7 +45,11 @@ def assign_splits(project: StudioProject, frames: list[FrameRecord]) -> None:
     """Give every frame in ``frames`` with no split one, in place."""
     pending = [f for f in frames if not f.split]
     for video, group in _by_video(project, pending).items():
-        if len(project.videos) <= 1:
+        # A folder of imported images is split per image, as a lone video is:
+        # its images are separate pictures, not one clip's neighbouring frames,
+        # and sending a whole folder to one split put every image of a first
+        # import into val with nothing to train on.
+        if len(project.videos) <= 1 or project.is_image_folder(video):
             for f in group:
                 f.split = _random_split(project, f)
             continue
@@ -97,12 +101,19 @@ def ensure_splits(project: StudioProject) -> bool:
 
 
 def leaky_videos(project: StudioProject) -> list[str]:
-    """Videos with frames in train and in val or test."""
+    """Videos with frames in train and in val or test.
+
+    Image folders are split per image on purpose, so they are not listed.
+    """
     seen: dict[str, set[str]] = {}
     for f in project.frames:
         if f.split:
             seen.setdefault(f.video, set()).add(f.split)
-    return [k for k in project.videos if {"train"} < seen.get(k, set())]
+    return [
+        k
+        for k in project.videos
+        if {"train"} < seen.get(k, set()) and not project.is_image_folder(k)
+    ]
 
 
 def split_counts(project: StudioProject) -> dict[str, int]:

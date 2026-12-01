@@ -17,6 +17,7 @@ The annotator's flow is:
 
 from __future__ import annotations
 
+import logging
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -34,6 +35,8 @@ from glider.gui.behavior.annotator.sampler import (
     propose_clips_multi,
     zones_to_clips,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def annotation_path_for(pose_csv: Path) -> Path:
@@ -76,20 +79,22 @@ def merge_queue_with_labelled(
     A saved zone that overlaps a queued clip is dropped: the queued clip
     already covers that stretch and the annotator marks it done by the same
     overlap rule, so keeping both would show the labeller the same moment
-    twice.
+    twice. Only the same animal's clip counts: another animal's zone over the
+    same frames is separate work, and dropping it left it unreviewable.
     """
     merged = list(queue_clips)
-    seen = {(str(c.video_path), c.start_frame, c.end_frame) for c in merged}
+    seen = {(str(c.video_path), c.start_frame, c.end_frame, c.individual) for c in merged}
     by_video: dict[str, list[ProposedClip]] = {}
     for clip in merged:
         by_video.setdefault(str(clip.video_path), []).append(clip)
 
     for clip in build_review_clips(videos_meta, fps):
-        key = (str(clip.video_path), clip.start_frame, clip.end_frame)
+        key = (str(clip.video_path), clip.start_frame, clip.end_frame, clip.individual)
         if key in seen:
             continue
         overlaps = any(
-            min(q.end_frame, clip.end_frame) > max(q.start_frame, clip.start_frame)
+            q.individual == clip.individual
+            and min(q.end_frame, clip.end_frame) > max(q.start_frame, clip.start_frame)
             for q in by_video.get(str(clip.video_path), ())
         )
         if overlaps:
@@ -149,26 +154,39 @@ def make_more_sampler(
         n_total = max(int(n), len(jobs))
         base, remainder = divmod(n_total, len(jobs))
         clips: list[ProposedClip] = []
+        # One session that yields no windows (a pose CSV shorter than the
+        # window, all dropouts) used to raise out of the loop and end every
+        # press for the whole folder. It is skipped and named instead.
+        sample.skipped = []
+        last_error: Exception | None = None
         for i, (video, csvs, subject) in enumerate(jobs):
-            clips.extend(
-                propose_clips_for_animal(
-                    csvs,
-                    video,
-                    subject=subject,
-                    n_clips=base + (1 if i < remainder else 0),
-                    spec=spec,
-                    window=window,
-                    fps=fps,
-                    random_state=state["seed"] + i,
-                    spatial_weight=spatial_weight,
-                    min_frame_gap=min_frame_gap,
+            try:
+                clips.extend(
+                    propose_clips_for_animal(
+                        csvs,
+                        video,
+                        subject=subject,
+                        n_clips=base + (1 if i < remainder else 0),
+                        spec=spec,
+                        window=window,
+                        fps=fps,
+                        random_state=state["seed"] + i,
+                        spatial_weight=spatial_weight,
+                        min_frame_gap=min_frame_gap,
+                    )
                 )
-            )
+            except Exception as exc:  # noqa: BLE001 - reported per session
+                logger.warning("Render more: skipped %s: %s", video.name, exc)
+                sample.skipped.append((video, str(exc)))
+                last_error = exc
+        if last_error is not None and len(sample.skipped) == len(jobs):
+            raise last_error
         # Shuffled cross-video for the same reason propose_clips_multi does
         # it: a labeller shouldn't sit on one video before switching.
         np.random.default_rng(state["seed"]).shuffle(clips)
         return clips
 
+    sample.skipped = []
     return sample
 
 

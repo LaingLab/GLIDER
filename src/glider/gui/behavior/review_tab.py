@@ -76,7 +76,7 @@ _SPLIT_WORDS = {
     "no_holdout": "none — fitted on everything",
 }
 
-#: Width of the behavior-name column, shared by every panel that lists\n#: behaviors so the names line up down the page.\n_NAME_WIDTH = 104\n\n#: Width of the behavior-name column, shared by every panel that lists
+#: Width of the behavior-name column, shared by every panel that lists
 #: behaviors so the names line up down the page.
 _NAME_WIDTH = 104
 
@@ -175,7 +175,7 @@ def _advice_row(message: str) -> QWidget:
     holder.setStyleSheet(
         f"QFrame#Advice {{ background: {colors.with_alpha(colors.WARNING, 0.07)}; "
         f"border: 1px solid {colors.with_alpha(colors.WARNING, 0.28)}; "
-        "border-radius: {radius.MEDIUM}px; }"
+        f"border-radius: {radius.MEDIUM}px; }}"
     )
     row = QHBoxLayout(holder)
     row.setContentsMargins(12, 9, 12, 9)

@@ -40,6 +40,7 @@ __all__ = [
     "TASK_POSE",
     "TASK_SEGMENT",
     "FrameRecord",
+    "FrameRemoval",
     "StudioProject",
     "StudioProjectError",
     "flip_pairs_from_names",
@@ -65,6 +66,14 @@ _SIDES = (("left", "right"), ("l", "r"))
 
 class StudioProjectError(ValueError):
     """A studio project could not be read or made."""
+
+
+@dataclass(frozen=True)
+class FrameRemoval:
+    """What :meth:`StudioProject.remove_frames` did: frames gone, files left behind."""
+
+    removed: int
+    undeleted: list[Path] = field(default_factory=list)
 
 
 def _check_class_names(names: list[str]) -> list[str]:
@@ -380,42 +389,84 @@ class StudioProject:
     def has_frame(self, video_key: str, frame: int) -> bool:
         return any(f.video == video_key and f.frame == frame for f in self.frames)
 
-    def remove_video(self, video_key: str) -> int:
-        """Forget a video and its frames, deleting their images and labels.
+    def remove_video(self, video_key: str) -> FrameRemoval:
+        """Forget a video and its frames, save, then delete their images and labels.
 
-        Returns how many frames went. Labels are work, so the caller should
-        confirm before calling this on a video with labelled frames.
+        Labels are work, so the caller should confirm before calling this on a
+        video with labelled frames. See :meth:`_forget_then_delete` for the order.
+
+        Raises:
+            OSError: The project file could not be saved; nothing was changed.
         """
         gone = [f for f in self.frames if f.video == video_key]
-        for frame in gone:
-            self.image_path(frame).unlink(missing_ok=True)
-            self.label_path(frame).unlink(missing_ok=True)
-        self.frames = [f for f in self.frames if f.video != video_key]
-        self.videos.pop(video_key, None)
-        return len(gone)
+        frames = [f for f in self.frames if f.video != video_key]
+        videos = {k: v for k, v in self.videos.items() if k != video_key}
+        return self._forget_then_delete(gone, frames, videos)
 
-    def remove_frames(self, names: list[str] | set[str]) -> int:
-        """Delete frames by name, with their images and labels. Returns how many went.
+    def remove_frames(self, names: list[str] | set[str]) -> FrameRemoval:
+        """Delete frames by name: save the shorter listing, then their files.
 
         A folder of imported images left with no images is forgotten too; a
         video stays registered, so Add Images can still top it up. The caller
-        saves, and should confirm first when labelled frames are among them.
+        should confirm first when labelled frames are among them.
+
+        Raises:
+            OSError: The project file could not be saved; nothing was changed.
         """
         names = set(names)
         gone = [f for f in self.frames if f.name in names]
+        frames = [f for f in self.frames if f.name not in names]
+        used = {f.video for f in frames}
+        empty_folders = {k for k in self.videos if k not in used and self.is_image_folder(k)}
+        videos = {k: v for k, v in self.videos.items() if k not in empty_folders}
+        return self._forget_then_delete(gone, frames, videos)
+
+    def _forget_then_delete(
+        self, gone: list[FrameRecord], frames: list[FrameRecord], videos: dict[str, str]
+    ) -> FrameRemoval:
+        """Save the new listing first, then delete files best-effort.
+
+        In this order a failed save changes nothing, and a file that cannot be
+        deleted (locked, permissions) is only an orphan on disk. Deleting first
+        left a saved project listing images that were already gone, and an
+        unlink error part-way through escaped with some files gone and the
+        listing unchanged.
+        """
+        old_frames, old_videos = self.frames, self.videos
+        self.frames, self.videos = frames, videos
+        try:
+            self.save()
+        except OSError:
+            self.frames, self.videos = old_frames, old_videos
+            raise
+        undeleted: list[Path] = []
         for frame in gone:
-            self.image_path(frame).unlink(missing_ok=True)
-            self.label_path(frame).unlink(missing_ok=True)
-        self.frames = [f for f in self.frames if f.name not in names]
-        used = {f.video for f in self.frames}
-        for key in [k for k in self.videos if k not in used and self.is_image_folder(k)]:
-            del self.videos[key]
-        return len(gone)
+            for path in (self.image_path(frame), self.label_path(frame)):
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError as e:
+                    logger.warning("could not delete %s: %s", path, e)
+                    undeleted.append(path)
+        return FrameRemoval(len(gone), undeleted)
 
     def is_image_folder(self, video_key: str) -> bool:
-        """True when the key is a folder of imported images, not a video."""
+        """True when the key is a folder of imported images, not a video.
+
+        Decided by what was imported under it (imported images carry their
+        file name in ``source``; extracted frames do not), then by the path
+        itself. The file extension alone called any video with an unlisted
+        suffix (``.ts``, ``.h264``) a folder.
+        """
         path = self.videos.get(video_key, "")
-        return bool(path) and Path(path).suffix.lower() not in VIDEO_SUFFIXES
+        if not path:
+            return False
+        for f in self.frames:
+            if f.video == video_key:
+                return bool(f.source)
+        p = Path(path)
+        if p.exists():
+            return p.is_dir()
+        return p.suffix.lower() not in VIDEO_SUFFIXES
 
     def frame_by_name(self, name: str) -> FrameRecord | None:
         return next((f for f in self.frames if f.name == name), None)

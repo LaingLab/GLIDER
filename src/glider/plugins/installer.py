@@ -338,9 +338,25 @@ async def install(
             message="This catalogue entry names no package, so there is nothing to install.",
         )
 
+    # Checked here rather than trusted: the catalogue is JSON off a web server,
+    # `tuple()` of a dict would install its keys, and a non-string item would
+    # escape as an AttributeError from the argv check instead of a refusal.
+    requirements = entry.get("requirements") or ()
+    if not isinstance(requirements, list | tuple) or not all(
+        isinstance(r, str) for r in requirements
+    ):
+        logger.error("Refusing a malformed catalogue entry %r", entry.get("name"))
+        return InstallResult(
+            ok=False,
+            message=(
+                f"Refusing to install: 'requirements' must be a list of package names, "
+                f"not {requirements!r}. The catalogue entry is malformed."
+            ),
+        )
+
     build_command = command or installer_command
     try:
-        args = build_command(package, tuple(entry.get("requirements") or ()))
+        args = build_command(package, tuple(requirements))
     except NoInstallerError as exc:
         logger.error("No installer available: %s", exc)
         return InstallResult(ok=False, message=str(exc))

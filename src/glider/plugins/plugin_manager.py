@@ -115,10 +115,14 @@ def _registry_for(kind: str) -> dict[str, type] | None:
 # node library needs in order to offer plugin nodes without hardcoding them.
 _PLUGIN_COMPONENTS: dict[tuple[str, str], str] = {}
 
-# The subset a plugin actually inserted into a registry, as {(kind, name):
-# plugin}. Unload removes only these: GLIDER's own built-in drivers are also
-# declared as entry points, and unloading those must not unregister them.
-_PLUGIN_INSERTED: dict[tuple[str, str], str] = {}
+# The subset plugins actually inserted into a registry, as {(kind, name):
+# {owner, ...}} where an owner is the key the plugin is loaded under. Unload
+# removes only these: GLIDER's own built-in drivers are also declared as entry
+# points, and unloading those must not unregister them. A set, because one
+# package's entry points (a driver and a device both called "harp", or two
+# entry points into the same module tables) provide the same component; it
+# leaves the registry only when the last of them is unloaded.
+_PLUGIN_INSERTED: dict[tuple[str, str], set[str]] = {}
 
 
 def plugin_components(kind: str) -> dict[str, str]:
@@ -130,7 +134,9 @@ def plugin_components(kind: str) -> dict[str, str]:
     return {name: plugin for (k, name), plugin in _PLUGIN_COMPONENTS.items() if k == kind}
 
 
-def _register_component(kind: str, name: str, component: type, plugin: str) -> None:
+def _register_component(
+    kind: str, name: str, component: type, plugin: str, owner: str | None = None
+) -> None:
     """Register one component, tolerating the same thing arriving twice.
 
     Duplicates are normal rather than exceptional: a package may declare both a
@@ -139,6 +145,9 @@ def _register_component(kind: str, name: str, component: type, plugin: str) -> N
     no-op. A *different* class under the same name is a real collision between
     two plugins, so it is logged and the first registration is kept -- silently
     overwriting would mean load order decides which hardware driver the lab gets.
+
+    ``owner`` is the key the plugin is loaded under (``plugin`` by default);
+    unloading that key releases the component.
 
     Raises:
         PluginRegistrationError: if ``kind`` maps to no registry. This fails the
@@ -153,10 +162,13 @@ def _register_component(kind: str, name: str, component: type, plugin: str) -> N
             f"(expected one of 'driver', 'device', 'node', 'pose')"
         )
 
+    owner = owner or plugin
     existing = registry.get(name)
     if existing is component:
         logger.debug("Plugin %s: %s %r already registered", plugin, kind, name)
         _PLUGIN_COMPONENTS[(kind, name)] = plugin
+        if (kind, name) in _PLUGIN_INSERTED:
+            _PLUGIN_INSERTED[(kind, name)].add(owner)
         return
     if existing is not None:
         logger.warning(
@@ -170,13 +182,52 @@ def _register_component(kind: str, name: str, component: type, plugin: str) -> N
 
     registry[name] = component
     _PLUGIN_COMPONENTS[(kind, name)] = plugin
-    _PLUGIN_INSERTED[(kind, name)] = plugin
+    _PLUGIN_INSERTED[(kind, name)] = {owner}
     # The name matters and is not always the one the author expected: an entry
     # point naming a class registers under the *entry point's* name, so
     # `maimu = "...:MaimuDevice"` yields a device type called "maimu". Saying so
     # here is what turns that into a one-line diagnosis instead of a hunt.
     logger.info("Plugin %s registered %s %r", plugin, kind, name)
     logger.debug("Plugin %s: registered %s %r", plugin, kind, name)
+
+
+def _refuse_shadowing(info: "PluginInfo", plugin_path: Path) -> None:
+    """Refuse a directory plugin whose module name is already taken.
+
+    A directory plugin is loaded under its own top-level name, put into
+    ``sys.modules`` under it, and its parent folder goes to the front of
+    ``sys.path``. A folder called ``serial`` or ``bleak`` would therefore
+    replace the real package for the rest of the session. Checking only
+    ``sys.modules`` misses packages that are installed but not imported yet,
+    so the import system is asked too -- ``find_spec`` on a top-level name
+    locates it without importing it.
+    """
+    top = (info.entry_point.partition(":")[0] or plugin_path.name).split(".")[0]
+    root = plugin_path.resolve()
+
+    def ours(origin: str | None) -> bool:
+        if not origin:
+            return False
+        try:
+            Path(origin).resolve().relative_to(root)
+            return True
+        except (OSError, ValueError):
+            return False
+
+    loaded = sys.modules.get(top)
+    if loaded is not None:
+        clash = not ours(getattr(loaded, "__file__", None))
+    else:
+        try:
+            spec = importlib.util.find_spec(top)
+        except (ImportError, ValueError):
+            spec = None
+        clash = spec is not None and not ours(spec.origin)
+    if clash:
+        raise ImportError(
+            f"the plugin folder {plugin_path.name!r} would load as module {top!r}, "
+            "which is already installed; rename the plugin folder"
+        )
 
 
 class PluginManager:
@@ -440,6 +491,7 @@ class PluginManager:
             # Add plugin path to sys.path if needed
             if info.path:
                 plugin_path = Path(info.path)
+                _refuse_shadowing(info, plugin_path)
                 if plugin_path.parent not in [Path(p) for p in sys.path]:
                     sys.path.insert(0, str(plugin_path.parent))
 
@@ -472,7 +524,9 @@ class PluginManager:
                 if hasattr(module, attr_name):
                     attr = getattr(module, attr_name)
                     if inspect.isclass(attr):
-                        _register_component(info.plugin_type, info.name, attr, info.name)
+                        _register_component(
+                            info.plugin_type, info.name, attr, info.name, owner=name
+                        )
                     elif callable(attr):
                         if asyncio.iscoroutinefunction(attr):
                             await attr()
@@ -492,7 +546,7 @@ class PluginManager:
                     )
 
                 # Register plugin components
-                await self._register_plugin_components(info, module)
+                await self._register_plugin_components(info, module, owner=name)
 
             info.loaded = True
             info.error = None
@@ -547,7 +601,9 @@ class PluginManager:
             logger.error(f"Plugin {name} failed with unexpected error: {type(e).__name__}: {e}")
             return False
 
-    async def _register_plugin_components(self, info: PluginInfo, module: Any) -> None:
+    async def _register_plugin_components(
+        self, info: PluginInfo, module: Any, owner: str | None = None
+    ) -> None:
         """Register components a plugin exposes as module-level tables."""
         for attr_name, kind in (
             ("BOARD_DRIVERS", "driver"),
@@ -559,7 +615,7 @@ class PluginManager:
             if not table:
                 continue
             for name, component in table.items():
-                _register_component(kind, name, component, info.name)
+                _register_component(kind, name, component, info.name, owner=owner)
 
     async def unload_plugin(self, name: str) -> bool:
         """
@@ -589,7 +645,14 @@ class PluginManager:
             # Take its components out of the registries, so an unloaded
             # plugin's nodes/devices are no longer offered and a reload
             # registers the new classes instead of colliding with the old.
-            for key in [k for k, p in _PLUGIN_INSERTED.items() if p == info.name]:
+            # Keyed by the load key, not info.name: two entry points can share
+            # a name, and unloading one must leave the other's components.
+            for key, owners in list(_PLUGIN_INSERTED.items()):
+                if name not in owners:
+                    continue
+                owners.discard(name)
+                if owners:
+                    continue
                 kind, component = key
                 registry = _registry_for(kind)
                 if registry is not None:
