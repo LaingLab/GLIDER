@@ -239,3 +239,83 @@ def test_hint_asks_to_name_the_animals(qtbot, mock_core):
     panel = _panel(qtbot, mock_core, board=True, has_start=True)
     assert not panel._start_btn.isEnabled()
     assert panel._not_ready_hint.text() == "Name the animals on the camera view."
+
+
+# --- LL-106: Stop stays reachable while outputs may be live -----------------
+
+
+@pytest.mark.parametrize("state", ["INITIALIZING", "STOPPING", "ERROR"])
+def test_stop_is_the_emergency_stop_in_unsettled_states(qtbot, mock_core, state):
+    panel = _panel(qtbot, mock_core, board=True, has_start=True, touch=True)
+    panel.update_state(state)
+    assert panel._stop_btn.isVisibleTo(panel) and panel._stop_btn.isEnabled()
+    assert "Emergency" in panel._stop_btn.text()
+    assert panel._stop_btn.property("runnerAction") == "emergency"
+    assert not panel._pause_btn.isVisibleTo(panel)
+    stops = []
+    panel.stop_requested.connect(lambda: stops.append("stop"))
+    with qtbot.waitSignal(panel.emergency_stop_requested, timeout=1000):
+        panel._stop_btn.click()
+    assert stops == []
+
+
+def test_stop_is_the_emergency_stop_while_a_function_runs(qtbot, mock_core):
+    """A Control-tab function drives outputs with the session still IDLE."""
+    panel = _panel(qtbot, mock_core, board=True, has_start=True, touch=True)
+    panel.update_state("READY")
+    assert not panel._stop_btn.isVisibleTo(panel)
+
+    panel.set_function_busy(True)
+    assert panel._stop_btn.isVisibleTo(panel) and panel._stop_btn.isEnabled()
+    assert not panel._start_btn.isEnabled()
+    with qtbot.waitSignal(panel.emergency_stop_requested, timeout=1000):
+        panel._stop_btn.click()
+
+    panel.set_function_busy(False)
+    assert not panel._stop_btn.isVisibleTo(panel)
+    assert panel._start_btn.isEnabled()
+
+
+def test_a_live_run_keeps_the_ordinary_stop(qtbot, mock_core):
+    panel = _panel(qtbot, mock_core, board=True, has_start=True)
+    panel.update_state("ERROR")
+    panel.update_state("RUNNING")
+    assert panel._stop_btn.text() == "■  Stop"
+    assert panel._stop_btn.property("runnerAction") == "stop"
+    with qtbot.waitSignal(panel.stop_requested, timeout=1000):
+        panel._stop_btn.click()
+
+
+def test_start_is_disabled_in_error_with_a_reason(qtbot, mock_core):
+    """MainWindow ignores Start in ERROR; the button must not look live."""
+    panel = _panel(qtbot, mock_core, board=True, has_start=True)
+    panel.update_state("ERROR")
+    assert not panel._start_btn.isEnabled()
+    assert panel._not_ready_hint.isVisibleTo(panel)
+    assert "connect the boards again" in panel._not_ready_hint.text()
+
+
+def test_a_second_start_tap_is_ignored_until_the_state_moves(qtbot, mock_core):
+    """The core stays READY while it starts recorders; a second tap there made
+    a second run folder and moved the recorders to it (LL-108)."""
+    panel = _panel(qtbot, mock_core, board=True, has_start=True)
+    panel.update_state("READY")
+    starts = []
+    panel.start_requested.connect(lambda: starts.append(1))
+    panel._start_btn.click()
+    panel._on_start_clicked()  # F5-speed second tap, past the disabled button
+    assert starts == [1]
+    assert not panel._start_btn.isEnabled()
+
+    panel.update_state("RUNNING")
+    panel.update_state("READY")
+    assert panel._start_btn.isEnabled()
+
+
+def test_a_refused_start_frees_the_button_again(qtbot, mock_core):
+    panel = _panel(qtbot, mock_core, board=True, has_start=True)
+    panel.update_state("READY")
+    panel._start_btn.click()
+    assert not panel._start_btn.isEnabled()
+    panel._start_pending_timer.timeout.emit()  # the state never moved
+    assert panel._start_btn.isEnabled()

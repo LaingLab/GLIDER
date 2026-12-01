@@ -9,8 +9,14 @@ It owns and shows the run clock: it starts/stops the elapsed timer on state
 changes and snaps it to ``core.last_flow_duration_s`` at the end of a flow.
 ``elapsed_updated`` is still emitted for anything else that wants the text.
 
-Emergency stop is deliberately not offered here; it remains a desktop-only
-menu action (see MainWindow._on_emergency_stop).
+Stop is on screen whenever something may still be driving outputs, not only in
+RUNNING / PAUSED. In INITIALIZING, STOPPING and ERROR, and while a Control-tab
+function runs (the session stays IDLE then), an ordinary stop has nothing to
+act on or would queue behind the hung start/stop, so the button turns into the
+emergency stop: it reads "Emergency stop" and emits ``emergency_stop_requested``,
+which MainWindow connects to the same ``_on_emergency_stop`` as the desktop's
+Run > Emergency Stop. The Pi also has an always-visible STOP in its header
+(``glider.gui.runner.estop``); this one is the run box's own.
 """
 
 import logging
@@ -30,6 +36,12 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _LIVE_STATES = ("RUNNING", "PAUSED")
+# Not a run that Stop can end, but outputs may be live: a start still
+# connecting / starting recorders, a stop that has not finished, or an error
+# (a failed stop, a half-connected rig). Stop shows as the emergency stop.
+_UNSETTLED_STATES = ("INITIALIZING", "STOPPING", "ERROR")
+# How long Start stays disabled after a tap if the state never moves.
+_START_PENDING_MS = 3000
 
 
 class RunControlPanel(QWidget):
@@ -39,6 +51,8 @@ class RunControlPanel(QWidget):
     pause_requested = Signal()
     resume_requested = Signal()
     stop_requested = Signal()
+    # Stop pressed while it stands in as the emergency stop (see module doc).
+    emergency_stop_requested = Signal()
     elapsed_updated = Signal(str)
     # Board + runnable flow (not the run fields): feeds the header's
     # READY / NOT READY pill so it never contradicts a disabled Start.
@@ -59,6 +73,12 @@ class RunControlPanel(QWidget):
         self._was_ready: bool | None = None
         self._paused_at = 0.0
         self._paused_total = 0.0  # seconds paused so far in this run
+        # A Control-tab function is running (set_function_busy).
+        self._function_busy = False
+        # Start was tapped and the state has not moved yet. The core stays
+        # READY while it starts every recorder, so without this a second tap
+        # got through and re-pointed the recorders at a new run folder.
+        self._start_pending = False
 
         self.setObjectName("runControlPanel")
         if touch:
@@ -92,7 +112,7 @@ class RunControlPanel(QWidget):
         self._start_btn.setFixedHeight(54)
         self._start_btn.setProperty("runnerAction", "start")
         self._start_btn.setEnabled(False)
-        self._start_btn.clicked.connect(self.start_requested.emit)
+        self._start_btn.clicked.connect(self._on_start_clicked)
         layout.addWidget(self._start_btn)
 
         live_row = QHBoxLayout()
@@ -105,7 +125,7 @@ class RunControlPanel(QWidget):
         self._stop_btn = QPushButton("■  Stop")
         self._stop_btn.setFixedHeight(54)
         self._stop_btn.setProperty("runnerAction", "stop")
-        self._stop_btn.clicked.connect(self.stop_requested.emit)
+        self._stop_btn.clicked.connect(self._on_stop_clicked)
         live_row.addWidget(self._stop_btn)
         layout.addLayout(live_row)
 
@@ -125,6 +145,14 @@ class RunControlPanel(QWidget):
         self._readiness_timer.setInterval(500)
         self._readiness_timer.timeout.connect(self._refresh_run_readiness)
         self._readiness_timer.start()
+
+        # A start that is refused (a missing field, say) never changes the
+        # state, so the click lock also lapses on its own. MainWindow refuses a
+        # second start while one is in flight regardless; this is the button.
+        self._start_pending_timer = QTimer(self)
+        self._start_pending_timer.setSingleShot(True)
+        self._start_pending_timer.setInterval(_START_PENDING_MS)
+        self._start_pending_timer.timeout.connect(self._clear_start_pending)
 
     # --- Public API ---
 
@@ -147,10 +175,27 @@ class RunControlPanel(QWidget):
         self._last_readiness = None
         self._refresh_run_readiness()
 
+    def set_function_busy(self, busy: bool) -> None:
+        """A Control-tab function started (True) or truly ended (False).
+
+        The session stays IDLE through a function run, so this is the only way
+        the box learns that outputs may be driven; Stop shows meanwhile.
+        """
+        self._function_busy = bool(busy)
+        self._last_readiness = None
+        self._refresh_run_readiness()
+
+    @property
+    def stop_is_emergency(self) -> bool:
+        """Whether Stop currently acts as the emergency stop."""
+        return not self.is_live and (self._state_name in _UNSETTLED_STATES or self._function_busy)
+
     def update_state(self, state_name: str) -> None:
         """Update UI based on core state changes."""
         previous = self._state_name
         self._state_name = state_name
+        if state_name != previous:
+            self._clear_start_pending(refresh=False)
         self._refresh_run_readiness()
 
         # Start/stop elapsed timer. Paused stretches are not run time.
@@ -181,6 +226,29 @@ class RunControlPanel(QWidget):
 
     # --- Internal methods ---
 
+    def _on_start_clicked(self) -> None:
+        if self._start_pending:
+            return
+        self._start_pending = True
+        self._start_btn.setEnabled(False)
+        self._start_pending_timer.start()
+        self.start_requested.emit()
+
+    def _clear_start_pending(self, refresh: bool = True) -> None:
+        self._start_pending_timer.stop()
+        if not self._start_pending:
+            return
+        self._start_pending = False
+        if refresh:
+            self._last_readiness = None
+            self._refresh_run_readiness()
+
+    def _on_stop_clicked(self) -> None:
+        if self.stop_is_emergency:
+            self.emergency_stop_requested.emit()
+        else:
+            self.stop_requested.emit()
+
     def _on_pause_clicked(self) -> None:
         if self._state_name == "PAUSED":
             self.resume_requested.emit()
@@ -192,7 +260,8 @@ class RunControlPanel(QWidget):
         r = compute_readiness(self._core)
         live = self.is_live
         missing = self._missing_field or r.missing_field
-        key = (r, live, self._state_name, missing)
+        emergency = self.stop_is_emergency
+        key = (r, live, self._state_name, missing, emergency, self._start_pending)
         if key == self._last_readiness:
             return
         self._last_readiness = key
@@ -202,12 +271,22 @@ class RunControlPanel(QWidget):
         self._sub.setText(str(r.board_label) if r.board_ready else "No board connected")
         self._start_btn.setVisible(not live)
         self._pause_btn.setVisible(live)
-        self._stop_btn.setVisible(live)
+        self._stop_btn.setVisible(live or emergency)
         self._pause_btn.setText("Resume" if self._state_name == "PAUSED" else "Pause")
-        ready = r.all_ready and not missing
-        self._start_btn.setEnabled(ready and not live)
-        self._stop_btn.setEnabled(live)
-        if missing:
+        self._set_stop_mode(emergency)
+        # In ERROR a start is refused (MainWindow ignores it), so the button
+        # must not look live: only a successful connect clears the error.
+        in_error = self._state_name == "ERROR"
+        ready = r.all_ready and not missing and not in_error
+        self._start_btn.setEnabled(ready and not live and not self._start_pending and not emergency)
+        self._stop_btn.setEnabled(live or emergency)
+        if in_error:
+            self._not_ready_hint.setText(
+                "Error — connect the boards again to clear it (⚙ › Connect boards…)."
+                if self._touch
+                else "Error — connect the boards again to clear it (Hardware > Connect All)."
+            )
+        elif missing:
             self._not_ready_hint.setText(f"Fill in {missing} to start.")
         elif not r.board_ready:
             self._not_ready_hint.setText(
@@ -220,6 +299,17 @@ class RunControlPanel(QWidget):
         else:
             self._not_ready_hint.setText("Add a Start Experiment node to the flow to start.")
         self._not_ready_hint.setVisible(not ready and not live)
+
+    def _set_stop_mode(self, emergency: bool) -> None:
+        """Label and style Stop as the ordinary stop or the emergency stop."""
+        action = "emergency" if emergency else "stop"
+        if self._stop_btn.property("runnerAction") == action:
+            return
+        self._stop_btn.setText("■  Emergency stop" if emergency else "■  Stop")
+        self._stop_btn.setProperty("runnerAction", action)
+        # Re-polish so the dynamic property restyles the button.
+        self._stop_btn.style().unpolish(self._stop_btn)
+        self._stop_btn.style().polish(self._stop_btn)
 
     def _update_elapsed_time(self) -> None:
         """Emit the live elapsed time (see ``format_elapsed`` for the format)."""
@@ -251,7 +341,7 @@ class RunControlPanel(QWidget):
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt override)
         """Stop the QTimers so they don't fire against a dying widget."""
-        for timer in (self._elapsed_timer, self._readiness_timer):
+        for timer in (self._elapsed_timer, self._readiness_timer, self._start_pending_timer):
             try:
                 timer.stop()
             except Exception:

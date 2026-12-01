@@ -65,7 +65,8 @@ def test_connect_boards_sets_the_ports_then_connects_unless_live(
 ):
     """Both doors, the gear item and the Hardware tab's button, connect.
 
-    The board dialog only edits ports; START waits for a connected board.
+    The board dialog only edits ports; START waits for a connected board. While
+    a run is live neither happens: the modal dialog would cover Stop (LL-108).
     """
     w = _pi(qtbot, main_window_factory)
     calls = []
@@ -80,7 +81,7 @@ def test_connect_boards_sets_the_ports_then_connects_unless_live(
     for tap in (gear.trigger, button.click):
         calls.clear()
         tap()
-        assert calls == (["dialog"] if live else ["dialog", "connect"])
+        assert calls == ([] if live else ["dialog", "connect"])
 
 
 def test_control_tab_refreshes_the_manual_controls_when_shown(
