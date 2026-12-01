@@ -387,12 +387,21 @@ def _with_scale(setup: RetrievalSetup, view: SessionView) -> RetrievalSetup:
 
 
 def _retrieval_lanes(result: SessionRetrieval, setup: RetrievalSetup) -> RetrievalLanes:
-    """A score as the timeline draws it: a lane per pup, the nose -> nest line, the setup."""
+    """A score as the timeline draws it: a lane per pup, the nose -> nest line, the setup.
+
+    Flags are video frames, as the pup lanes are: a pup video paired with its
+    recording has a flow-relative ruler, and video seconds drawn on it sat off
+    by the time between the first video frame and flow start.
+    """
     fps = result.fps
-    flags = [(result.t0 / fps, "Trial start", colors.NOSE)]
-    flags += [(p.from_s, f"Nest {i}", colors.NEST) for i, p in enumerate(setup.nests, start=1)]
+    flags = [(result.t0, "Trial start", colors.NOSE)]
+    flags += [
+        # The first frame the nest period covers (from_s <= frame / fps).
+        (int(math.ceil(p.from_s * fps - 1e-6)), f"Nest {i}", colors.NEST)
+        for i, p in enumerate(setup.nests, start=1)
+    ]
     if result.end < result.n_frames:
-        flags.append((result.end / fps, "Cutoff", colors.ERROR))
+        flags.append((result.end, "Cutoff", colors.ERROR))
     return RetrievalLanes(
         pups=[(name, result.state_codes(k)) for k, name in enumerate(result.pups)],
         retrieved_at={
@@ -1482,10 +1491,18 @@ class AnalysisWindow(QMainWindow):
             if session is None or not recording_filmed(folder, view.video_path):
                 continue
             try:
-                return build_timeline(session, view), session
+                timeline = build_timeline(session, view)
             except (OSError, ValueError, KeyError):
                 logger.debug("unusable events in %s", folder, exc_info=True)
                 self._recordings[folder] = None
+                continue
+            frame_map = timeline.frame_map
+            if view.frame_times is None and frame_map is not None:
+                if frame_map.source == "tracking":
+                    # The recording knows when each frame happened; seconds and
+                    # speeds in a range use that rather than one average fps.
+                    view.frame_times = (frame_map.frames, frame_map.ms)
+            return timeline, session
         return build_timeline(None, view), None
 
     def _on_session_picked(self, index: int) -> None:
@@ -1505,7 +1522,13 @@ class AnalysisWindow(QMainWindow):
         path, view = self._cohort[index]
         span = self._current_span
         self._shown = index
-        self._adopt(path, view, self._timelines[index])
+        # The bar drops its selection on a new session and says so; the range
+        # itself is kept, in seconds, and re-applied below.
+        self._switching = True
+        try:
+            self._adopt(path, view, self._timelines[index])
+        finally:
+            self._switching = False
         self._epoch.set_shown(index)
         if span is None:
             return
@@ -1547,6 +1570,9 @@ class AnalysisWindow(QMainWindow):
         self._apply_trail()
         self._inspector.clear_range()
         self._set_frame(self._bar.frame_bounds()[0])
+        if self._timer.isActive():
+            # The play interval is one frame of the session that left.
+            self._timer.start(int(1000 / max(1.0, view.fps or 1.0)))
         # A recording has no pose sidecar to repair -- its poses are what the
         # rig logged live, and its resolution comes from the rig, not a CSV.
         is_recording = Path(path).is_dir()
@@ -1571,7 +1597,19 @@ class AnalysisWindow(QMainWindow):
             self._session_state.set_state("ok", f"Video + {poses}")
         lanes = timeline.lanes if timeline is not None else []
         self._hw_pill.setVisible(bool(lanes))
-        self._hw_pill.set_state("ok", f"Hardware · {len(lanes)} lanes")
+        if lanes and timeline.frame_map is None:
+            # The recording logged device events but no per-frame timing (CV
+            # was off), so nothing places them against this video: the lanes
+            # are not drawn, and blank rows would read as an idle rig.
+            self._hw_pill.set_state("warn", f"Hardware · {len(lanes)} lanes not placed")
+            self._hw_pill.setToolTip(
+                "This recording has no tracking CSV, so there is no frame timing to place "
+                "device events against the video. Hardware lanes and hardware-in-range "
+                "are not shown."
+            )
+        else:
+            self._hw_pill.set_state("ok", f"Hardware · {len(lanes)} lanes")
+            self._hw_pill.setToolTip("")
         self._sync_retrieval()
         self._show_scale()
 
@@ -1923,7 +1961,10 @@ class AnalysisWindow(QMainWindow):
             return
         from glider.vision.zones import Zone, ZoneConfiguration
 
-        t = round(self._frame / self._view.fps, 3)
+        # Rounded down to the millisecond, never up: it is read back as
+        # "from_s <= frame / fps", and rounding up left the frame the nest was
+        # drawn on scored against the previous outline.
+        t = math.floor(self._frame / self._view.fps * 1000.0) / 1000.0
         current = state.setup.nest_at(t)
         # The dialog edits its config in place: hand it a copy, so a
         # cancelled edit leaves the saved outline as it was.

@@ -21,6 +21,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from glider.analysis._io import select_object
+
 _EMPTY_VELOCITY = pd.DataFrame(columns=["flow_elapsed_ms", "velocity"])
 _EMPTY_CUMULATIVE = pd.DataFrame(columns=["flow_elapsed_ms", "cumulative_mm"])
 _EMPTY_SPEED_DIST = pd.DataFrame(columns=["bin_center", "count"])
@@ -29,7 +31,7 @@ _EMPTY_SPEED_DIST = pd.DataFrame(columns=["bin_center", "count"])
 def compute_velocity_series(
     tracking: pd.DataFrame,
     *,
-    object_id: int = 0,
+    object_id: int | None = 0,
     frame_rate: float | None = None,
     include_pre_flow: bool = False,
 ) -> pd.DataFrame:
@@ -55,7 +57,7 @@ def compute_velocity_series(
     if tracking.empty or "velocity_px_frame" not in tracking.columns:
         return _EMPTY_VELOCITY.copy()
 
-    obj_df = tracking[tracking["object_id"] == object_id]
+    obj_df = select_object(tracking, object_id)
     if not include_pre_flow:
         obj_df = obj_df.dropna(subset=["flow_elapsed_ms"])
     if obj_df.empty:
@@ -76,7 +78,7 @@ def compute_velocity_series(
 def compute_speed_distribution(
     tracking: pd.DataFrame,
     *,
-    object_id: int = 0,
+    object_id: int | None = 0,
     frame_rate: float | None = None,
     bins: int = 20,
     include_pre_flow: bool = False,
@@ -120,7 +122,7 @@ def compute_speed_distribution(
 def extract_cumulative_distance(
     tracking: pd.DataFrame,
     *,
-    object_id: int = 0,
+    object_id: int | None = 0,
     include_pre_flow: bool = False,
 ) -> pd.DataFrame:
     """Cumulative distance traveled, in mm if calibrated.
@@ -139,15 +141,38 @@ def extract_cumulative_distance(
     if tracking.empty or "cumulative_mm" not in tracking.columns:
         return _EMPTY_CUMULATIVE.copy()
 
-    obj_df = tracking[tracking["object_id"] == object_id]
+    obj_df = select_object(tracking, object_id)
     if not include_pre_flow:
         obj_df = obj_df.dropna(subset=["flow_elapsed_ms"])
     if obj_df.empty:
         return _EMPTY_CUMULATIVE.copy()
 
+    cumulative = obj_df["cumulative_mm"].to_numpy(dtype=float)
+    if object_id is None:
+        cumulative = _join_track_distances(obj_df["object_id"].to_numpy(), cumulative)
     return pd.DataFrame(
         {
             "flow_elapsed_ms": obj_df["flow_elapsed_ms"].to_numpy(),
-            "cumulative_mm": obj_df["cumulative_mm"].to_numpy(dtype=float),
+            "cumulative_mm": cumulative,
         }
     )
+
+
+def _join_track_distances(track_ids: np.ndarray, cumulative: np.ndarray) -> np.ndarray:
+    """One running distance across a re-identified animal's tracks.
+
+    The logger keeps ``cumulative_mm`` per track, so each new track starts
+    again from 0 and the last row alone would be only the last fragment's
+    distance. Each fragment is lifted by where the one before it ended. The
+    jump between fragments is not added: the animal was not tracked across
+    it. A single track comes back unchanged.
+    """
+    out = cumulative.copy()
+    if len(out) < 2:
+        return out
+    starts = np.flatnonzero(track_ids[1:] != track_ids[:-1]) + 1
+    bounds = np.concatenate([starts, [len(out)]])
+    for start, stop in zip(starts, bounds[1:], strict=True):
+        segment = out[start:stop]
+        out[start:stop] = segment + (out[start - 1] - np.nan_to_num(segment[0]))
+    return out

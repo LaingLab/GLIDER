@@ -34,7 +34,7 @@ from scipy import stats
 
 from glider.analysis.stats.compare import run_between, run_one_sample, run_paired
 from glider.analysis.stats.corrections import METHODS, adjust
-from glider.analysis.stats.frames import UNGROUPED, Dropped
+from glider.analysis.stats.frames import PARTIAL_SLACK_S, UNGROUPED, Dropped
 from glider.analysis.stats.repeated import MixedResult, run_mixed, run_repeated
 from glider.analysis.stats.result import TestResult, format_p
 
@@ -48,14 +48,10 @@ __all__ = [
     "trend_contrasts",
 ]
 
-#: Seconds a bin may fall short of the widest bin and still count as full.
-#: The export takes the first bin's start and the last bin's end from frame
-#: timestamps, so a full bin's edges land within about a frame of nominal,
-#: jitter included. A width fraction (0.999: 10 ms on a 10 s bin) is below one
-#: frame interval and dropped full bins. The tidy frame carries no frame rate,
-#: so allow 1.5 frame intervals at 15 fps, the slowest rate the lab records;
-#: a session that ended mid-bin is short by far more than that.
-_PARTIAL_SLACK_S = 1.5 / 15.0
+#: Seconds a bin may fall short of the widest bin and still count as full;
+#: the same allowance the epoch comparisons use. A width fraction (0.999: 10 ms
+#: on a 10 s bin) is below one frame interval and dropped full bins.
+_PARTIAL_SLACK_S = PARTIAL_SLACK_S
 
 
 # ---------------------------------------------------------------------------

@@ -117,6 +117,10 @@ def discover(directory: Path) -> Artifacts:
     # so the newest recording wins if multiple are present.
     csv_mtimes: dict[ArtifactType, float] = {}
     for csv_path in sorted(directory.glob("*.csv")):
+        # Regular files only: opening a FIFO (or a device) named *.csv blocks
+        # forever, and the MCP server holds its one lock while it waits.
+        if not csv_path.is_file():
+            continue
         kind = _classify_csv(csv_path)
         if kind is None:
             continue
@@ -126,7 +130,10 @@ def discover(directory: Path) -> Artifacts:
             setattr(art, kind, csv_path)
 
     # Video discovery by stem suffix.
+    raw: list[Path] = []
     for mp4_path in sorted(directory.glob("*.mp4")):
+        if not mp4_path.is_file():
+            continue
         if is_annotated_video(mp4_path):
             if (
                 art.annotated_video is None
@@ -134,10 +141,84 @@ def discover(directory: Path) -> Artifacts:
             ):
                 art.annotated_video = mp4_path
         else:
-            if art.video is None or mp4_path.stat().st_mtime > art.video.stat().st_mtime:
-                art.video = mp4_path
+            raw.append(mp4_path)
+    # A multi-camera run writes the primary camera's video beside the others,
+    # and the tracking is the primary's. The newest file is just whichever
+    # writer closed last, so secondaries are set aside first.
+    primaries = [p for p in raw if not is_secondary_camera_video(p, raw)] or raw
+    for mp4_path in primaries:
+        if art.video is None or mp4_path.stat().st_mtime > art.video.stat().st_mtime:
+            art.video = mp4_path
 
     return art
+
+
+_TAKE = re.compile(r"_take\d+$")
+
+
+def is_secondary_camera_video(path: Path, videos: list[Path]) -> bool:
+    """Whether a raw video is a secondary camera of another video in *videos*.
+
+    MultiVideoRecorder names the primary ``<exp>_<ts>.mp4`` and every other
+    camera ``<exp>_<ts>_cam<N>.mp4`` or ``<exp>_<ts>_<label>.mp4``: the
+    primary's stem plus a suffix. The label is the operator's, so the rule is
+    that prefix rather than a pattern. ``_take<N>`` is a restart of the same
+    camera, not another camera.
+    """
+    stem = Path(path).stem
+    if _TAKE.search(stem):
+        return False
+    return any(
+        stem.startswith(Path(other).stem + "_") for other in videos if Path(other) != Path(path)
+    )
+
+
+def select_object(tracking: pd.DataFrame, object_id: int | None) -> pd.DataFrame:
+    """The tracking rows of one animal.
+
+    An explicit ``object_id`` is one tracker track, as before. ``None`` means
+    "the one animal, whatever track IDs the tracker gave it": a single animal
+    the tracker re-identified mid-run is logged as track 0, then 1, then 2,
+    and analysing track 0 alone covers only the first fragment. Every real
+    track (motion-only and heartbeat rows are ``-1``) is joined in frame
+    order. Gaps between fragments are left as gaps: nothing is interpolated.
+
+    Raises:
+        ValueError: with ``None``, when any frame holds more than one tracked
+            object. That is two animals, or two boxes on one, and which row
+            is "the animal" is not something to guess; the caller has to
+            pass an ``object_id``.
+    """
+    if tracking.empty or "object_id" not in tracking.columns:
+        return tracking
+    if object_id is not None:
+        return tracking[tracking["object_id"] == object_id]
+    ids = pd.to_numeric(tracking["object_id"], errors="coerce")
+    rows = tracking[ids >= 0]
+    if rows["object_id"].nunique() <= 1:
+        return rows
+    # A frame number when the table has one, else the time it was logged at.
+    key = next((c for c in ("frame", "elapsed_ms", "flow_elapsed_ms") if c in rows.columns), None)
+    if key is None:
+        raise ValueError(
+            "several object_ids are tracked and the rows carry no frame or time to join "
+            f"them by; pass object_id (tracked: {_tracked_ids(rows)})"
+        )
+    shared = rows[key].duplicated(keep=False) & rows[key].notna()
+    if shared.any():
+        n_frames = int(rows.loc[shared, key].nunique())
+        raise ValueError(
+            f"{n_frames} frame(s) hold more than one tracked object, so these tracks are "
+            "not one re-identified animal (two animals, or two boxes on one); "
+            f"pass object_id to choose one (tracked: {_tracked_ids(rows)})"
+        )
+    return rows.sort_values(key, kind="stable")
+
+
+def _tracked_ids(rows: pd.DataFrame) -> list[int]:
+    return sorted(
+        int(x) for x in pd.to_numeric(rows["object_id"], errors="coerce").dropna().unique()
+    )
 
 
 def _classify_csv(path: Path) -> ArtifactType | None:
@@ -147,9 +228,11 @@ def _classify_csv(path: Path) -> ArtifactType | None:
     directory).
     """
     try:
-        with open(path, encoding="utf-8") as f:
+        # utf-8-sig and the trailing commas: a CSV re-saved by Excel gains a
+        # byte-order mark and pads every row out to the widest one.
+        with open(path, encoding="utf-8-sig") as f:
             for line in f:
-                stripped = line.rstrip("\r\n")
+                stripped = line.rstrip("\r\n").rstrip(",").strip()
                 if not stripped:
                     continue
                 return _HEADER_MARKERS.get(stripped)
@@ -178,8 +261,11 @@ def parse_csv(path: Path) -> tuple[dict[str, str], pd.DataFrame]:
     metadata = _parse_metadata_header(path)
     # Skip WHOLE lines that start with '#'. pandas' comment="#" also cuts
     # every field at an inline '#', truncating e.g. a note or zone name.
-    with open(path, encoding="utf-8", newline="") as f:
-        text = "".join(line for line in f if not line.lstrip().startswith("#"))
+    # Excel's re-save pads blank rows out to ",,,,"; they are blank rows still.
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        text = "".join(
+            line for line in f if not line.lstrip().startswith("#") and line.strip().strip(",")
+        )
     df = pd.read_csv(
         io.StringIO(text),
         skip_blank_lines=True,
@@ -203,10 +289,11 @@ def _parse_metadata_header(path: Path) -> dict[str, str]:
     string value.
     """
     metadata: dict[str, str] = {}
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:
         for line in f:
-            stripped = line.rstrip("\r\n")
-            if not stripped:
+            # Trailing commas: Excel pads every row out to the widest one.
+            stripped = line.rstrip("\r\n").rstrip(",")
+            if not stripped.strip():
                 continue
             if not stripped.startswith("#"):
                 break

@@ -3274,6 +3274,27 @@ class TestRetrievalDialogs:
         state = win._retrieval_state[win._shown]
         assert [p.from_s for p in state.setup.nests] == [0.0, 3.0]
 
+    def test_a_redrawn_nest_covers_the_frame_it_was_drawn_on(self, qtbot, tmp_path, monkeypatch):
+        """1/15 s rounded up to 0.067 left that frame on the old outline (LL-109)."""
+        from glider.vision.zones import Zone, ZoneConfiguration, ZoneShape
+
+        win = self._win(qtbot, tmp_path)
+        drawn = iter("ab")
+        monkeypatch.setattr(
+            win,
+            "_run_zone_dialog",
+            lambda frame, config: ZoneConfiguration(
+                zones=[Zone(next(drawn), "nest", ZoneShape.RECTANGLE, [(0.1, 0.1), (0.4, 0.4)])]
+            ),
+        )
+        win._redraw_nest()
+        win._set_frame(1)
+        win._inspector.retrieval.redraw_nest.emit()
+        setup = win._retrieval_state[win._shown].setup
+        fps = win._view.fps
+        assert setup.nest_at(1 / fps).zone.id == "b"
+        assert setup.nest_at(0.0).zone.id == "a"
+
     def test_a_cancelled_zone_dialog_changes_nothing(self, qtbot, tmp_path, monkeypatch):
         win = self._win(qtbot, tmp_path)
         monkeypatch.setattr(win, "_run_zone_dialog", lambda frame, config: None)
@@ -3653,10 +3674,11 @@ class TestRetrievalOnTheVideo:
         lanes = win._bar._retrieval
         assert [name for name, _codes in lanes.pups] == ["pup_0", "pup_1"]
         assert lanes.distance is win._retrievals[0].nose_nest_cm
-        assert [(s, label) for s, label, _ in lanes.flags] == [
-            (0.0, "Trial start"),
-            (0.0, "Nest 1"),
-            (2.0, "Cutoff"),
+        # In video frames, as the pup lanes are (LL-109).
+        assert [(f, label) for f, label, _ in lanes.flags] == [
+            (0, "Trial start"),
+            (0, "Nest 1"),
+            (30, "Cutoff"),
         ]
         assert win._bar.lane_rect("nose_nest") is not None
 

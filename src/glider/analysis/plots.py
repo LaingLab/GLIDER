@@ -74,6 +74,10 @@ def plot_ethogram(
         ax.set_yticks([])
         return ax
 
+    # One animal joined across its tracks (object_id None) is drawn as one lane.
+    joined = intervals["object_id"].isna()
+    if joined.any():
+        intervals = intervals.assign(object_id=intervals["object_id"].where(~joined, 0))
     object_ids = sorted(intervals["object_id"].unique())
     if ax is None:
         # Height scales with object count so each object's row stays a
@@ -100,7 +104,7 @@ def plot_ethogram(
             )
 
     ax.set_yticks(object_ids)
-    ax.set_yticklabels([f"obj {i}" for i in object_ids])
+    ax.set_yticklabels(["animal"] if joined.all() else [f"obj {i}" for i in object_ids])
     ax.set_xlabel(f"Flow time ({time_unit})")
     ax.set_title(title)
     ax.spines["top"].set_visible(False)

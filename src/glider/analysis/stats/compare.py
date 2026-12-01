@@ -92,11 +92,30 @@ def _seeded() -> dict:
     return {"rng": generator} if "rng" in params else {"random_state": generator}
 
 
-def _shapiro(values: np.ndarray) -> float:
+#: Spread below this fraction of the data's own size is float rounding, not
+#: variation: 0.1 + 0.2 and 0.3 differ by 5.6e-17. An exact ``== 0`` lets that
+#: noise through, and a t-test on it reports t near 1e15.
+_ROUNDING = 1e-12
+
+
+def _no_spread(values, scale: float | None = None) -> bool:
+    """Whether ``values`` are constant up to float rounding.
+
+    ``scale`` is the size of the data they came from, for values that are
+    themselves differences (paired, or less ``mu``) and so sit near zero.
+    """
+    values = np.ravel(np.asarray(values, dtype=float))
+    if values.size == 0:
+        return True
+    ref = float(np.abs(values).max()) if scale is None else float(scale)
+    return float(np.ptp(values)) <= _ROUNDING * ref
+
+
+def _shapiro(values: np.ndarray, scale: float | None = None) -> float:
     """Shapiro-Wilk p, NaN under three values; 1.0 for constant data."""
     if len(values) < 3:
         return float("nan")
-    if np.ptp(values) == 0:
+    if _no_spread(values, scale):
         return 1.0
     return float(stats.shapiro(values).pvalue)
 
@@ -105,7 +124,7 @@ def _levene(cells: list[np.ndarray]) -> float:
     """Levene's test (median-centred, i.e. Brown-Forsythe) p, NaN if it cannot run."""
     if len(cells) < 2 or any(len(c) < 2 for c in cells):
         return float("nan")
-    if all(np.ptp(c) == 0 for c in cells):
+    if all(_no_spread(c) for c in cells):
         return 1.0
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
@@ -122,7 +141,7 @@ def hedges_g(a: np.ndarray, b: np.ndarray) -> tuple[float, tuple[float, float]]:
     pooled = math.sqrt(
         ((n1 - 1) * np.var(a, ddof=1) + (n2 - 1) * np.var(b, ddof=1)) / (n1 + n2 - 2)
     )
-    if pooled == 0:
+    if pooled <= _ROUNDING * float(max(np.abs(a).max(), np.abs(b).max())):
         return float("nan"), (float("nan"), float("nan"))
     g = (np.mean(a) - np.mean(b)) / pooled * (1 - 3 / (4 * (n1 + n2) - 9))
     se = math.sqrt((n1 + n2) / (n1 * n2) + g**2 / (2 * (n1 + n2)))
@@ -130,11 +149,14 @@ def hedges_g(a: np.ndarray, b: np.ndarray) -> tuple[float, tuple[float, float]]:
     return float(g), (float(g - crit * se), float(g + crit * se))
 
 
-def cohen_dz(diff: np.ndarray) -> tuple[float, tuple[float, float]]:
-    """Cohen's d_z (mean difference over its SD) and its 95% CI."""
+def cohen_dz(diff: np.ndarray, scale: float | None = None) -> tuple[float, tuple[float, float]]:
+    """Cohen's d_z (mean difference over its SD) and its 95% CI.
+
+    ``scale``: see :func:`_no_spread`.
+    """
     n = len(diff)
     sd = np.std(diff, ddof=1)
-    if sd == 0:
+    if _no_spread(diff, scale):
         return float("nan"), (float("nan"), float("nan"))
     dz = float(np.mean(diff) / sd)
     se = math.sqrt(1 / n + dz**2 / (2 * n))
@@ -337,6 +359,11 @@ def run_between(
     reason = ""
     if test == "auto":
         test, reason = _choose_between(cells, checks)
+    if test in ("welch", "student", "anova", "welch_anova") and all(
+        _no_spread(v) for v in cells.values()
+    ):
+        why = "no spread within any group: the test is undefined"
+        return _failed(BETWEEN_TESTS[test], metric, n, why, reason=reason, checks=checks, **extra)
     result = _between(test, cells, metric, n, correction)
     result.reason = reason
     result.checks = checks
@@ -455,9 +482,14 @@ def compare_groups(
     test: str = "auto",
     *,
     correction: str = "holm",
+    include_partial: bool = False,
 ) -> TestResult:
-    """Groups against each other on ``metric`` within one epoch of the tidy frame."""
-    cells, _sessions, dropped = between_cells(tidy, metric, epoch)
+    """Groups against each other on ``metric`` within one epoch of the tidy frame.
+
+    A session whose epoch was clipped is left out and named, unless
+    ``include_partial`` (see :func:`~glider.analysis.stats.frames.clipped`).
+    """
+    cells, _sessions, dropped = between_cells(tidy, metric, epoch, include_partial=include_partial)
     return run_between(cells, metric, test, correction=correction, dropped=dropped)
 
 
@@ -484,13 +516,15 @@ def _location(
     n: dict[str, int],
     dropped: list[Dropped],
     difference_ci,
+    scale: float,
 ) -> TestResult:
     """A paired or one-sample test: both are a test of ``values`` (the differences,
     or the values less ``mu``) against zero.
 
     ``names`` gives the test, effect and "differences" wording for the kind.
+    ``scale`` is the size of the data ``values`` came from (see :func:`_no_spread`).
     """
-    checks = {f"Shapiro {names['values']}": _shapiro(values)}
+    checks = {f"Shapiro {names['values']}": _shapiro(values, scale)}
     reason = ""
     if test == "auto":
         p = checks[f"Shapiro {names['values']}"]
@@ -513,8 +547,11 @@ def _location(
         "checks": checks,
         "dropped": dropped,
     }
-    d, d_ci = cohen_dz(values)
+    d, d_ci = cohen_dz(values, scale)
     if test == "t":
+        if _no_spread(values, scale):
+            why = f"the {names['values']} are all the same: the t-test is undefined"
+            return _failed(names[test], metric, n, why, dropped=dropped, checks=checks)
         res = stats.ttest_1samp(values, 0.0)
         result = TestResult(
             **common,
@@ -608,6 +645,7 @@ def run_paired(
         n=n,
         dropped=list(dropped or []),
         difference_ci=_difference_ci(a, b, paired=True),
+        scale=float(max(np.abs(a).max(), np.abs(b).max())),
     )
 
 
@@ -660,6 +698,7 @@ def run_one_sample(
         n=n,
         dropped=list(dropped or []),
         difference_ci=_mean_ci(shifted),
+        scale=float(max(np.abs(values).max(), abs(mu))),
     )
 
 
@@ -688,15 +727,20 @@ def compare_epochs(
     test: str = "auto",
     *,
     group: str | None = None,
+    include_partial: bool = False,
 ) -> TestResult:
     """The same animals across epochs of the tidy frame, optionally one group only.
 
     Two epochs are a paired test (:data:`PAIRED_TESTS`); three or more a
     repeated-measures one (:data:`~glider.analysis.stats.repeated.REPEATED_TESTS`).
+    An animal with any epoch clipped is left out and named, unless
+    ``include_partial``.
     """
     if len(epochs) < 2:
         raise ValueError("compare_epochs needs two or more epochs")
-    matrix, _sessions, dropped = within_matrix(tidy, metric, list(epochs), group)
+    matrix, _sessions, dropped = within_matrix(
+        tidy, metric, list(epochs), group, include_partial=include_partial
+    )
     if len(epochs) > 2:
         from glider.analysis.stats.repeated import run_repeated
 
