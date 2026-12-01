@@ -310,10 +310,10 @@ def _dress_table(table: QTableWidget) -> None:
     table.verticalHeader().setDefaultSectionSize(28)
 
 
-# Everything a lab's files can make loading raise. GLIDER installs no
-# excepthook, so one of these escaping a menu action would end the process --
-# and a running experiment with it. (SessionViewError is a ValueError; it is
-# named for the reader.)
+# Everything a lab's files can make loading raise. One escaping a menu action
+# would only reach the generic unexpected-error notice (gui/error_notice.py)
+# instead of a message that names the file. (SessionViewError is a ValueError;
+# it is named for the reader.)
 _UNREADABLE = (SessionViewError, OSError, ValueError, KeyError)
 
 
