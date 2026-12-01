@@ -134,6 +134,19 @@ class _GraphOverlayControls(QWidget):
         self.zoom_out_btn = self._make_button("\u2212", "Zoom out")  # U+2212 minus, wider than '-'
         self.fit_btn = self._make_button("\u2922", "Fit to screen")  # U+2922 NW-SE arrow
 
+        # Walks the flow without running it (LL-59). Wider than the others:
+        # an icon alone would not say what it does.
+        self.dry_run_btn = self._make_button("▶ Dry run", "")
+        self.dry_run_btn.setFixedSize(92, 32)
+        self.dry_run_btn.setStyleSheet(
+            self.dry_run_btn.styleSheet().replace("font-size: 16px;", "font-size: 12px;")
+        )
+        self.dry_run_btn.setToolTip(
+            "Step through the flow, lighting each node in the order it would "
+            "run.\nTouches no hardware and records nothing."
+        )
+
+        layout.addWidget(self.dry_run_btn)
         layout.addWidget(self.zoom_in_btn)
         layout.addWidget(self.zoom_out_btn)
         layout.addWidget(self.fit_btn)
@@ -162,6 +175,7 @@ class _GraphOverlayControls(QWidget):
         """Resize the zoom/fit buttons (32 for a mouse, 44 for a fingertip)."""
         for btn in (self.zoom_in_btn, self.zoom_out_btn, self.fit_btn):
             btn.setFixedSize(side, side)
+        self.dry_run_btn.setFixedHeight(side)
         self.adjustSize()
 
     @staticmethod
@@ -208,6 +222,7 @@ class NodeGraphView(QGraphicsView):
 
     # Signals
     node_created = Signal(str, float, float)  # node_type, x, y
+    dry_run_requested = Signal()  # the overlay's Dry run button
     node_deleted = Signal(str)  # node_id
     node_selected = Signal(str)  # node_id
     node_moved = Signal(str, float, float)  # node_id, x, y
@@ -258,6 +273,7 @@ class NodeGraphView(QGraphicsView):
         self._overlay.zoom_in_btn.clicked.connect(self.zoom_in)
         self._overlay.zoom_out_btn.clicked.connect(self.zoom_out)
         self._overlay.fit_btn.clicked.connect(self.fit_to_screen)
+        self._overlay.dry_run_btn.clicked.connect(self.dry_run_requested)
         self._overlay.lock_btn.clicked.connect(lambda: self.set_locked(not self._locked))
         self._overlay.show()
         self._reposition_overlay()
@@ -580,6 +596,21 @@ class NodeGraphView(QGraphicsView):
         finally:
             self.setTransformationAnchor(previous_anchor)
 
+    def set_dry_running(self, running: bool) -> None:
+        """Make the overlay's Dry run button say what clicking it does next."""
+        btn = self._overlay.dry_run_btn
+        btn.setText("■ Stop" if running else "▶ Dry run")
+
+    def refresh_wires(self, node_id: str) -> None:
+        """Redraw the wires on ``node_id`` after its ports moved in place.
+
+        For a node whose layout changed (a subtitle appeared) rather than one
+        that was dragged: unlike a move, this writes nothing to the session.
+        """
+        for conn in self._connections.values():
+            if conn.from_node_id == node_id or conn.to_node_id == node_id:
+                conn.update_path()
+
     def _on_node_moved(self, node_id: str, x: float, y: float) -> None:
         """Handle node position changes."""
         # Update connected wires
@@ -638,11 +669,9 @@ class NodeGraphView(QGraphicsView):
         elif event.button() == Qt.MouseButton.LeftButton:
             # Check if clicking on a port
             scene_pos = self.mapToScene(event.position().toPoint())
-            item = self._scene.itemAt(scene_pos, self.transform())
+            item = self._port_at(scene_pos, snap=False)
 
-            from glider.gui.node_graph.port_item import PortItem
-
-            if isinstance(item, PortItem) and not self._locked:
+            if item is not None and not self._locked:
                 # Start connection from this port
                 self._start_connection_from_port(item)
                 event.accept()
@@ -651,6 +680,42 @@ class NodeGraphView(QGraphicsView):
             super().mousePressEvent(event)
         else:
             super().mousePressEvent(event)
+
+    #: How far from a port, in screen pixels, a press or drop still counts as
+    #: on it. Measured on screen so it does not shrink when zoomed out.
+    PORT_SNAP_PX = 14
+
+    def _port_at(self, scene_pos: QPointF, exclude=None, *, snap: bool = True):
+        """The port under ``scene_pos``, or (with ``snap``) the nearest one nearby.
+
+        Only drops snap: snapping a press would start a wire when someone meant
+        to drag the node by its edge.
+
+        Looks through every item at the point rather than taking ``itemAt``'s
+        topmost: while a wire is being dragged its own end sits right under the
+        cursor, and a drop that hit the wire instead of the port beneath it was
+        a connection that silently did not happen.
+        """
+        from glider.gui.node_graph.port_item import PortItem
+
+        for item in self._scene.items(scene_pos):
+            if isinstance(item, PortItem) and item is not exclude:
+                return item
+        if not snap:
+            return None
+
+        scale = self.transform().m11() or 1.0
+        reach = self.PORT_SNAP_PX / scale
+        area = QRectF(scene_pos.x() - reach, scene_pos.y() - reach, 2 * reach, 2 * reach)
+        best, best_d2 = None, reach * reach
+        for item in self._scene.items(area):
+            if not isinstance(item, PortItem) or item is exclude:
+                continue
+            c = item.scenePos()
+            d2 = (c.x() - scene_pos.x()) ** 2 + (c.y() - scene_pos.y()) ** 2
+            if d2 <= best_d2:
+                best, best_d2 = item, d2
+        return best
 
     def _start_connection_from_port(self, port) -> None:
         """Start a connection from a port."""
@@ -695,11 +760,9 @@ class NodeGraphView(QGraphicsView):
         elif event.button() == Qt.MouseButton.LeftButton and self._connecting:
             # Check if released on a port
             scene_pos = self.mapToScene(event.position().toPoint())
-            item = self._scene.itemAt(scene_pos, self.transform())
+            item = self._port_at(scene_pos, exclude=self._connection_start_port)
 
-            from glider.gui.node_graph.port_item import PortItem
-
-            if isinstance(item, PortItem):
+            if item is not None:
                 self._finish_connection_at_port(item)
             else:
                 # Cancel connection - not released on a port

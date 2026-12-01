@@ -465,6 +465,9 @@ class ExperimentDialog(QDialog):
         metadata.project = self._project_edit.text()
         metadata.notes = self._notes_edit.toPlainText()
 
+        # Not mark_dirty(): its change signal would refresh every form, this
+        # one included, mid-keystroke. The window marks it dirty on
+        # metadata_changed, after telling the *other* forms.
         self._session._dirty = True
         self.metadata_changed.emit()
 
@@ -478,7 +481,7 @@ class ExperimentDialog(QDialog):
         if directory:
             self._save_dir_edit.setText(directory)
             self._session.metadata.recording_directory = directory
-            self._session._dirty = True
+            self._session.mark_dirty()
             self.recording_directory_changed.emit(directory)
 
     def _on_selection_changed(self) -> None:
@@ -528,7 +531,7 @@ class ExperimentDialog(QDialog):
             )
             if reply == QMessageBox.StandardButton.Yes:
                 self._session.metadata.remove_subject(subject_id)
-                self._session._dirty = True
+                self._session.mark_dirty()
                 self._refresh_subject_table()
                 self._update_active_display()
                 self.subject_removed.emit(subject_id)
@@ -543,7 +546,7 @@ class ExperimentDialog(QDialog):
         if item:
             subject_id = item.data(Qt.ItemDataRole.UserRole)
             if self._session.metadata.set_active_subject(subject_id):
-                self._session._dirty = True
+                self._session.mark_dirty()
                 self._refresh_subject_table()
                 self._update_active_display()
                 self.active_subject_changed.emit(subject_id)
@@ -551,7 +554,7 @@ class ExperimentDialog(QDialog):
     def add_subject(self, subject: "Subject") -> None:
         """Add a subject to the session."""
         self._session.metadata.add_subject(subject)
-        self._session._dirty = True
+        self._session.mark_dirty()
         self._refresh_subject_table()
         self._update_active_display()
         self.subject_added.emit(subject)
@@ -563,7 +566,7 @@ class ExperimentDialog(QDialog):
         for i, s in enumerate(metadata.subjects):
             if s.id == subject.id:
                 metadata.subjects[i] = subject
-                self._session._dirty = True
+                self._session.mark_dirty()
                 self._refresh_subject_table()
                 self._update_active_display()
                 return

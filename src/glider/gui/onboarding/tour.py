@@ -113,9 +113,10 @@ def golden_path_steps() -> list[TourStep]:
         ),
         TourStep(
             "run",
-            "10 · Start a run",
-            "When your flow is ready, press Start to run the experiment. The "
-            "status indicator turns green while it's running.",
+            "10 · Try it dry",
+            "Dry run lights each node in the order the flow would run it, "
+            "without touching hardware or recording. Start the real run from "
+            "the Run tab (F5).",
         ),
         TourStep(
             "run_page",

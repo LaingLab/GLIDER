@@ -333,7 +333,7 @@ class HardwarePanel(QWidget):
                             for board_config in session.boards:
                                 if board_config.id == board_id:
                                     board_config.config["port"] = new_port
-                                    session._dirty = True
+                                    session.mark_dirty()
                                     break
 
     # --- Internal methods ---

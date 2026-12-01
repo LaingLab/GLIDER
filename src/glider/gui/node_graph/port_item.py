@@ -32,8 +32,11 @@ class PortItem(QGraphicsEllipseItem):
     Data ports are circular, exec ports are triangular.
     """
 
-    # Port dimensions
+    # Port dimensions. The marker is drawn at PORT_RADIUS; the item itself --
+    # which is what hover and itemAt() test against -- is HIT_RADIUS, so a
+    # wire can be started or dropped without landing on a 12 px dot (LL-59).
     PORT_RADIUS = 6
+    HIT_RADIUS = 11
 
     # Port colors by type
     PORT_COLORS = {
@@ -73,9 +76,12 @@ class PortItem(QGraphicsEllipseItem):
         # This flag is critical - allows port to receive events before parent node
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsScenePositionChanges, True)
 
-        # Set rect for circular port
-        r = self.PORT_RADIUS
+        # The item's rect is the hit area; paint() draws the smaller marker.
+        r = self.HIT_RADIUS
         self.setRect(-r, -r, r * 2, r * 2)
+        # Above the node's own children (its header text, an embedded widget),
+        # so the enlarged area is not swallowed by them.
+        self.setZValue(1)
 
     @property
     def name(self) -> str:
