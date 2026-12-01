@@ -33,6 +33,21 @@
       "requirements": []
     },
     {
+      "name": "glider-vapepod",
+      "display_name": "Vape Side Pod",
+      "version": "0.1.0",
+      "pypi": "glider-vapepod",
+      "description": "The vape box side pod (XIAO nRF52840 or ESP32) over BLE or USB: atomizer and pump control, HCHO and beam-break sensors, and a flow node.",
+      "author": "Laing Lab",
+      "homepage": "https://github.com/LaingLab/glider/tree/main/plugins/glider-vapepod",
+      "glider_requires": ">=1.0,<2.0",
+      "provides": [
+        "device",
+        "node"
+      ],
+      "requirements": []
+    },
+    {
       "name": "glider-sleap-nn",
       "display_name": "SLEAP Models",
       "version": "0.1.0",
