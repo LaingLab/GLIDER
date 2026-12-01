@@ -903,9 +903,7 @@ def train_sequence_model(
         modules = [m.module for m in fitted.members]
         arch, device = fitted.members[0].arch, fitted.members[0].device
     else:
-        fitted = train_cnn(
-            x, y, classes=classes, max_epochs=max_epochs, seed=seed, groups=groups
-        )
+        fitted = train_cnn(x, y, classes=classes, max_epochs=max_epochs, seed=seed, groups=groups)
         modules = [fitted.module]
         arch, device = fitted.arch, fitted.device
 

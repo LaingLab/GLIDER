@@ -167,9 +167,7 @@ def test_a_failed_rerun_does_not_report_the_previous_runs_ethogram(tmp_path, mon
     assert not (out / "ethogram_raw.csv").exists()
 
 
-def test_a_stage_failure_mid_run_raises_even_though_an_ethogram_was_written(
-    tmp_path, monkeypatch
-):
+def test_a_stage_failure_mid_run_raises_even_though_an_ethogram_was_written(tmp_path, monkeypatch):
     import glider.analysis.behavior.classify as mod
 
     class _TruncatedPipeline(_FakePipeline):
