@@ -1918,6 +1918,23 @@ class AnimalAnnotatorWindow(QMainWindow):
     # ------------------------------------------------------------------
 
     def closeEvent(self, event) -> None:
+        # The Train Model dialog is a child of this window and no longer
+        # modal, so closing the window mid-run would delete it -- and a
+        # QProcess deleted while running is killed, losing hours of training
+        # without a word. Refuse, as the dialog itself does, and show it.
+        dialog = self._train_dialog
+        if dialog is not None and dialog.running:
+            event.ignore()
+            dialog.show()
+            dialog.raise_()
+            dialog.activateWindow()
+            QMessageBox.information(
+                self,
+                "Training in progress",
+                "A model is training. Stop it in the Train Model window before "
+                "closing the Animal Annotator.",
+            )
+            return
         self._save_current_frame()
         if self._worker is not None:
             self._worker.cancel()

@@ -424,6 +424,16 @@ def test_train_dialog_does_not_block_other_windows(qtbot, window, tmp_path, monk
     dialog.close()
     assert dialog.isVisible(), "closing mid-run would orphan the training process"
 
+    # Nor may the window close under it: the dialog is its child, and a
+    # QProcess deleted mid-run is killed.
+    from PySide6.QtGui import QCloseEvent
+    from PySide6.QtWidgets import QMessageBox
+
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
+    event = QCloseEvent()
+    window.closeEvent(event)
+    assert not event.isAccepted()
+
     # Once it is idle, a fresh dialog picks up the current project state.
     dialog._process = None
     window._train()
