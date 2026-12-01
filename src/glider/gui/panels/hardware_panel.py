@@ -42,6 +42,18 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _first_unused_id(prefix: str, taken: set[str]) -> str:
+    """``prefix_N`` for the lowest N not in *taken*.
+
+    ``prefix_{len(...)}`` collided after a removal: with board_0 removed and
+    board_1 left, the next default was board_1 again.
+    """
+    n = 0
+    while f"{prefix}_{n}" in taken:
+        n += 1
+    return f"{prefix}_{n}"
+
+
 class HardwarePanel(QWidget):
     """Panel for hardware tree and board/device management."""
 
@@ -426,7 +438,13 @@ class HardwarePanel(QWidget):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             from glider.core.experiment_session import BoardConfig
 
-            board_id = id_edit.text().strip() or f"board_{len(self._hardware_manager.boards)}"
+            taken = self._taken_ids("boards")
+            board_id = id_edit.text().strip() or _first_unused_id("board", taken)
+            if board_id in taken:
+                QMessageBox.warning(
+                    self, "Board ID in use", f"A board with ID '{board_id}' already exists."
+                )
+                return
             board_type = type_combo.currentText()
             port = port_combo.currentData() if board_type not in ("bluetooth", "serial") else None
 
@@ -809,7 +827,13 @@ class HardwarePanel(QWidget):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             from glider.core.experiment_session import DeviceConfig
 
-            device_id = id_edit.text().strip() or f"device_{len(self._hardware_manager.devices)}"
+            taken = self._taken_ids("devices")
+            device_id = id_edit.text().strip() or _first_unused_id("device", taken)
+            if device_id in taken:
+                QMessageBox.warning(
+                    self, "Device ID in use", f"A device with ID '{device_id}' already exists."
+                )
+                return
             ui_device_type = type_combo.currentText()
             board_id = board_combo.currentText()
             name = name_edit.text().strip() or device_id
@@ -1298,6 +1322,18 @@ class HardwarePanel(QWidget):
                 )
             except Exception as e:
                 QMessageBox.critical(self, "Error", f"Failed to update device: {e}")
+
+    def _taken_ids(self, kind: str) -> set[str]:
+        """Board or device ids already in use, live or in the session config.
+
+        The manager stores by id, so adding one that exists replaces the live
+        instance: the old output is orphaned and Stop never drives it low.
+        """
+        taken = set(getattr(self._hardware_manager, kind))
+        session = self._session
+        if session is not None:
+            taken.update(item.id for item in getattr(session.hardware, kind))
+        return taken
 
     def _pin_conflict(self, device, new_pins: dict[str, int]) -> str | None:
         """Why ``device`` cannot move to ``new_pins``, or None if it can."""

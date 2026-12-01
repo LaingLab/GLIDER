@@ -281,3 +281,120 @@ def test_a_live_run_drops_edit_and_remove_on_the_desktop(
 
     session.state = SessionState.READY
     assert "Remove Board" in _menu_texts(panel, capture_menu_exec, board_item)
+
+
+# --- Add Board / Add Device ids (LL-100) ------------------------------------
+
+
+def _auto_accept_dialogs(monkeypatch, typed_id: str = "", pin: int = 9):
+    """Make Add Board / Add Device accept at once, with *typed_id* in the ID box."""
+    from PySide6.QtWidgets import QDialog, QLineEdit, QMessageBox, QSpinBox
+
+    from glider.gui.panels import hardware_panel
+
+    class _AcceptDialog(QDialog):
+        def exec(self):
+            for edit in self.findChildren(QLineEdit):
+                if edit.placeholderText().startswith("e.g."):
+                    edit.setText(typed_id)
+            for spin in self.findChildren(QSpinBox):
+                spin.setValue(pin)
+            return QDialog.DialogCode.Accepted
+
+    warnings: list[str] = []
+    monkeypatch.setattr(hardware_panel, "QDialog", _AcceptDialog)
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: None)
+    monkeypatch.setattr(QMessageBox, "warning", lambda _p, title, *a, **k: warnings.append(title))
+    monkeypatch.setattr(
+        QMessageBox, "critical", lambda _p, title, text, *a, **k: warnings.append(text)
+    )
+    return warnings
+
+
+def _manager_for_ids(monkeypatch):
+    from glider.core.hardware_manager import HardwareManager
+    from glider.hal.mock_board import MockBoard
+
+    monkeypatch.setitem(HardwareManager._driver_registry, "telemetrix", MockBoard)
+    monkeypatch.setitem(HardwareManager._driver_registry, "mock", MockBoard)
+    manager = HardwareManager()
+    manager.add_board("board_0", "mock")
+    manager.add_board("board_1", "mock")
+    manager.add_device("device_0", "DigitalOutput", "board_1", pin=5)
+    manager.add_device("device_1", "DigitalOutput", "board_1", pin=6)
+    return manager
+
+
+def _id_panel(qtbot, manager):
+    panel = HardwarePanel(manager, session_fn=lambda: None, run_async_fn=lambda c: c.close())
+    qtbot.addWidget(panel)
+    return panel
+
+
+async def test_default_board_id_after_a_removal_does_not_replace_a_live_board(qtbot, monkeypatch):
+    """board_{len(boards)} was board_1 again once board_0 was removed, and
+    replaced the live board_1 with its devices still pointing at it."""
+    manager = _manager_for_ids(monkeypatch)
+    await manager.remove_board("board_0")
+    live = manager.get_board("board_1")
+    warnings = _auto_accept_dialogs(monkeypatch)
+
+    _id_panel(qtbot, manager)._on_add_board()
+
+    assert manager.get_board("board_1") is live
+    assert set(manager.boards) == {"board_0", "board_1"}
+    assert warnings == []
+
+
+def test_a_typed_board_id_in_use_is_refused(qtbot, monkeypatch):
+    manager = _manager_for_ids(monkeypatch)
+    live = manager.get_board("board_1")
+    warnings = _auto_accept_dialogs(monkeypatch, typed_id="board_1")
+
+    _id_panel(qtbot, manager)._on_add_board()
+
+    assert manager.get_board("board_1") is live
+    assert warnings == ["Board ID in use"]
+
+
+async def test_default_device_id_after_a_removal_does_not_replace_a_live_device(qtbot, monkeypatch):
+    """The replaced output was orphaned: Stop drives every device in the
+    manager low, and the old one was no longer in it."""
+    manager = _manager_for_ids(monkeypatch)
+    await manager.remove_device("device_0")
+    live = manager.get_device("device_1")
+    warnings = _auto_accept_dialogs(monkeypatch, pin=9)
+
+    _id_panel(qtbot, manager)._on_add_device()
+
+    assert manager.get_device("device_1") is live
+    assert set(manager.devices) == {"device_0", "device_1"}
+    assert manager.get_device("device_0").pins == {"output": 9}
+    assert warnings == []
+
+
+def test_a_typed_device_id_in_use_is_refused(qtbot, monkeypatch):
+    manager = _manager_for_ids(monkeypatch)
+    live = manager.get_device("device_1")
+    warnings = _auto_accept_dialogs(monkeypatch, typed_id="device_1", pin=9)
+
+    _id_panel(qtbot, manager)._on_add_device()
+
+    assert manager.get_device("device_1") is live
+    assert warnings == ["Device ID in use"]
+
+
+def test_a_default_id_skips_ids_only_in_the_session(qtbot, monkeypatch):
+    from glider.core.experiment_session import BoardConfig, ExperimentSession
+
+    manager = _manager_for_ids(monkeypatch)
+    session = ExperimentSession()
+    session.add_board(BoardConfig(id="board_2", driver_type="arduino"))
+    _auto_accept_dialogs(monkeypatch)
+    panel = HardwarePanel(manager, session_fn=lambda: session, run_async_fn=lambda c: c.close())
+    qtbot.addWidget(panel)
+
+    panel._on_add_board()
+
+    assert "board_3" in manager.boards
+    assert session.get_board("board_3") is not None

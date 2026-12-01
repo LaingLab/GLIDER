@@ -247,9 +247,7 @@ def test_a_change_is_applied_when_ready_arrives_under_the_stop_lock(
     qtbot.waitUntil(lambda: "agent_delay" in window._graph_view.nodes, timeout=5000)
 
 
-def test_a_change_during_a_function_run_is_applied_after_it(
-    qtbot, main_window_factory, tmp_path
-):
+def test_a_change_during_a_function_run_is_applied_after_it(qtbot, main_window_factory, tmp_path):
     """A Control-tab function run is live with the session IDLE; it ends with no
     state change, so nothing else would pick the change up."""
     window, path = _open_in_window(main_window_factory, tmp_path)
