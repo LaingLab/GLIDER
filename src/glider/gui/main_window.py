@@ -4049,11 +4049,13 @@ class MainWindow(QMainWindow):
         self._analysis_dock.raise_()
 
     def _on_experiment_metadata_changed(self) -> None:
-        self._core.session._dirty = True
-        self._refresh_strip_experiment()
-        # The form sets ``_dirty`` directly, so no ``on_change`` callback fires.
-        # ``sender()`` is the form that was typed in (None if called directly).
+        # The other forms first, sparing the one being typed in: ``sender()``
+        # is that form (None if called directly). Then mark it dirty through
+        # the session, so the unsaved marker hears about it; by then the type
+        # is already broadcast and the change signal's own broadcast is a no-op.
         self._broadcast_experiment_type(origin=self.sender())
+        self._core.session.mark_dirty()
+        self._refresh_strip_experiment()
 
     def _experiment_type(self) -> str:
         """The open experiment's type: the one value every window shares."""
@@ -4110,14 +4112,18 @@ class MainWindow(QMainWindow):
                 for i, s in enumerate(metadata.subjects):
                     if s.id == new_subject.id:
                         metadata.subjects[i] = new_subject
-                        self._core.session._dirty = True
                         break
             else:
                 self._core.session.metadata.add_subject(new_subject)
-                self._core.session._dirty = True
+            self._core.session.mark_dirty()
 
-            if self._experiment_dialog:
-                self._experiment_dialog.refresh()
+            # Every view of the subject list, not only Experiment > Settings:
+            # the Animals page on the Experiment tab is a separate editor, and
+            # refreshing just the menu dialog is why a subject added there
+            # was saved but never appeared (LL-59).
+            for view in (self._experiment_details, self._experiment_dialog):
+                if view is not None:
+                    view.refresh()
 
     def _load_zones_from_session(self) -> None:
         if not self._core.session:
