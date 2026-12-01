@@ -419,7 +419,7 @@ class CameraPanel(QWidget):
         # Camera controls locked while a recorder is writing (LL-105), and the
         # enabled state each had before, restored when the recording ends.
         self._camera_locked = False
-        self._lock_saved: list[tuple[QWidget, bool]] = []
+        self._lock_saved: list[tuple[QWidget, bool, str]] = []
 
         # Video-file source state (offline tracking)
         from glider.vision.video_source import VideoFileSource
@@ -1217,15 +1217,17 @@ class CameraPanel(QWidget):
             return
         self._camera_locked = locked
         if locked:
-            self._lock_saved = [(w, w.isEnabled()) for w in self._camera_lock_widgets()]
-            for widget, _ in self._lock_saved:
+            self._lock_saved = [
+                (w, w.isEnabled(), w.toolTip()) for w in self._camera_lock_widgets()
+            ]
+            for widget, _enabled, _tip in self._lock_saved:
                 widget.setEnabled(False)
                 # Qt shows tooltips on disabled widgets: the visible reason.
                 widget.setToolTip(_RECORDING_LOCK_REASON)
         else:
-            for widget, enabled in self._lock_saved:
+            for widget, enabled, tip in self._lock_saved:
                 widget.setEnabled(enabled)
-                widget.setToolTip("")
+                widget.setToolTip(tip)
             self._lock_saved = []
 
     def _refuse_while_recording(self) -> bool:
