@@ -554,6 +554,9 @@ class AnimalAnnotatorWindow(QMainWindow):
         self._project: StudioProject | None = None
         self._thread: QThread | None = None
         self._worker: ExtractWorker | None = None
+        #: The open Train Model dialog (a TrainDialog), kept so Train Model
+        #: brings a running training back instead of starting a second one.
+        self._train_dialog = None
         self._frame_index = -1  # into self._project.frames
         self._loading_frame = False
         self._history = History()
@@ -1892,7 +1895,25 @@ class AnimalAnnotatorWindow(QMainWindow):
         from glider.gui.animal_annotator.train_dialog import TrainDialog
 
         self._save_current_frame()
-        TrainDialog(self._project, parent=self).exec()
+        dialog = self._train_dialog
+        if dialog is not None and dialog.running:
+            # One run at a time: surface the one in progress.
+            dialog.show()
+            dialog.raise_()
+            dialog.activateWindow()
+            return
+        if dialog is not None:
+            # Idle: replace it, so the new one counts the current annotations.
+            dialog.close()
+            dialog.deleteLater()
+        # show(), not exec(): exec() is application-modal, and training runs
+        # for hours. That blocked every GLIDER window -- the main window's
+        # Stop and e-stop during a live experiment included -- and made the
+        # dialog's "keep labelling" status untrue. The dialog still refuses
+        # to close mid-run, so the training process cannot be orphaned.
+        dialog = TrainDialog(self._project, parent=self)
+        self._train_dialog = dialog
+        dialog.show()
 
     # ------------------------------------------------------------------
 

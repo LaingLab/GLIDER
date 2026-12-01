@@ -394,6 +394,43 @@ def test_train_dialog_needs_annotations_and_builds_args(qtbot, tmp_path):
     assert "device" not in args
 
 
+def test_train_dialog_does_not_block_other_windows(qtbot, window, tmp_path, monkeypatch):
+    """LL-87: an application-modal exec() froze every GLIDER window, the main
+    window's Stop and e-stop included, for the whole (hours-long) run."""
+    from unittest.mock import MagicMock
+
+    from PySide6.QtCore import QProcess
+
+    from glider.gui.animal_annotator.train_dialog import TrainDialog
+
+    def _modal(self):
+        raise AssertionError("TrainDialog must not run a modal exec() loop")
+
+    monkeypatch.setattr(TrainDialog, "exec", _modal)
+    project = StudioProject.create(tmp_path / "proj", "Test", MOUSE)
+    window.open_project(project.folder)
+
+    window._train()
+    dialog = window._train_dialog
+    assert dialog.isVisible()
+    assert not dialog.isModal()
+    assert QApplication.activeModalWidget() is None
+
+    # While a run is going, Train Model brings that run back rather than
+    # opening a second dialog that could start a second run.
+    dialog._process = MagicMock(spec=QProcess)
+    window._train()
+    assert window._train_dialog is dialog
+    dialog.close()
+    assert dialog.isVisible(), "closing mid-run would orphan the training process"
+
+    # Once it is idle, a fresh dialog picks up the current project state.
+    dialog._process = None
+    window._train()
+    assert window._train_dialog is not dialog
+    assert window._train_dialog.isVisible()
+
+
 def test_open_old_project_migrates_splits(qtbot, window, tmp_path):
     from glider.vision.training.project import FrameRecord
 
