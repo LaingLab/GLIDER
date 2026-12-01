@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import weakref
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -68,6 +69,23 @@ FILTERS: tuple[tuple[str, str], ...] = (
 #: package installed, it just does not import. Leaving it out would hide the one
 #: row a user filtering to **Installed** most needs to see.
 _INSTALLED_STATES = frozenset({"enabled", "disabled", "broken"})
+
+#: One install at a time per event loop, across every Plugins window and the
+#: embedded page: two pip/uv runs against one site-packages can leave a shared
+#: dependency half-written. Per loop because an asyncio.Lock binds to the loop
+#: it first waits on.
+_INSTALL_LOCKS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _install_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _INSTALL_LOCKS.get(loop)
+    if lock is None:
+        lock = _INSTALL_LOCKS[loop] = asyncio.Lock()
+    return lock
+
 
 #: How each index source reads in the footer. Each phrase contains its own key
 #: word, so the footer names the source whichever branch of `resolve()` won.
@@ -186,6 +204,7 @@ class PluginManagerDialog(QDialog):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self._embedded = False  # set by embed(); see reject()
         self.setObjectName("PluginManagerDialog")
         self.setWindowTitle("Plugins")
         # Non-modal on purpose: an install takes minutes and must not hold a
@@ -398,22 +417,32 @@ class PluginManagerDialog(QDialog):
 
     async def _install(self, entry: Mapping[str, Any], card: PluginCard) -> None:
         name = str(entry.get("name", ""))
-        try:
-            result = await install(entry, self._glider_version, on_output=card.append_output)
-        except Exception as exc:
-            logger.exception("Install of %s raised", name)
-            self.show_install_failure(name, f"Install failed: {exc}", card.output_text())
-            return
+        lock = _install_lock()
+        waited = lock.locked()
+        if waited:
+            card.set_state("installing", message="Waiting for another install to finish…")
+        async with lock:
+            if waited:
+                card.set_state(
+                    "installing", message=f"Installing {entry.get('pypi', name)}…", output=""
+                )
+            try:
+                result = await install(entry, self._glider_version, on_output=card.append_output)
+            except Exception as exc:
+                logger.exception("Install of %s raised", name)
+                self.show_install_failure(name, f"Install failed: {exc}", card.output_text())
+                return
 
-        if not result.ok:
-            self.show_install_failure(name, result.message, result.output)
-            return
+            if not result.ok:
+                self.show_install_failure(name, result.message, result.output)
+                return
 
-        self._installed[name] = str(entry.get("version", ""))
-        self._disabled.discard(name)
-        self._failed.pop(name, None)
-        card.set_state("enabled", message=result.message)
-        await self._rediscover()
+            self._installed[name] = str(entry.get("version", ""))
+            self._disabled.discard(name)
+            self._failed.pop(name, None)
+            card.set_state("enabled", message=result.message)
+            # Inside the lock too: rediscovery imports what was just installed.
+            await self._rediscover()
         # `_refresh_row` has the last word on the state: pip finishing is not
         # the same as the plugin working, and only the load attempt knows which
         # happened. `result.message` survives only if nothing went wrong.
@@ -654,6 +683,14 @@ class PluginManagerDialog(QDialog):
         "close" is the page being torn down, and a widget that deletes itself
         on the way would take its section host with it.
         """
+        self._embedded = True
         self.setWindowFlags(Qt.WindowType.Widget)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
         return self
+
+    def reject(self) -> None:  # noqa: D102 - see embed()
+        # Escape reaches QDialog.keyPressEvent whatever the window flags, and
+        # reject() hides the widget, which embedded blanks the page.
+        if self._embedded:
+            return
+        super().reject()

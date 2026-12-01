@@ -25,6 +25,7 @@ Focus / hotkey contract
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -76,6 +77,7 @@ if TYPE_CHECKING:
     from glider.analysis.behavior.cohort_speed import CohortSpeedThresholds
     from glider.gui.behavior.annotator.capture_cache import VideoCaptureCache
 
+logger = logging.getLogger(__name__)
 
 # Reserved label sentinels (kept in sync with train/labels.py).
 MULTI_BEHAVIOR = "multi-behavior"
@@ -562,7 +564,9 @@ class AnnotatorWindow(QMainWindow):
             sc.setContext(Qt.ShortcutContext.WindowShortcut)
             sc.activated.connect(slot)
         esc = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
-        esc.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        # Window, not application: an application-wide Escape took the key
+        # from every other GLIDER window while the annotator was open.
+        esc.setContext(Qt.ShortcutContext.WindowShortcut)
         esc.activated.connect(self._focus_clip)
 
     def _rebuild_behavior_shortcuts(self) -> None:
@@ -645,6 +649,12 @@ class AnnotatorWindow(QMainWindow):
             store = self.stores[video]
             for z in zones:
                 store.remove(z)
+        # Unbind clips from the removed zones. Left bound, they still showed
+        # the label, counted as labelled, were skipped by next-unlabelled, and
+        # a later trim change wrote the removed label back into the CSV.
+        removed = {id(z) for zones in zones_using_by_video.values() for z in zones}
+        for idx in [i for i, z in self._clip_zone.items() if id(z) in removed]:
+            del self._clip_zone[idx]
         # Persist every store whose contents changed, before touching the
         # vocabulary: a name still on disk must stay in the vocabulary.
         saved = [
@@ -1115,10 +1125,20 @@ class AnnotatorWindow(QMainWindow):
             return
         existing_keys = {(c.video_path, c.start_frame, c.end_frame) for c in self.clips}
         collected: list[ProposedClip] = []
+        skipped: dict = {}
         for _attempt in range(5):
             if len(collected) >= n:
                 break
-            for c in self._clip_sampler(n):
+            # An exception escaping this slot left the button doing nothing,
+            # silently, for the whole folder.
+            try:
+                sampled = self._clip_sampler(n)
+            except Exception as exc:  # noqa: BLE001 - shown to the labeller
+                logger.warning("Render more failed: %s", exc)
+                QMessageBox.warning(self, "Render more", f"Could not sample more clips:\n{exc}")
+                return
+            skipped.update(dict(getattr(self._clip_sampler, "skipped", ()) or ()))
+            for c in sampled:
                 key = (c.video_path, c.start_frame, c.end_frame)
                 if key in existing_keys:
                     continue
@@ -1138,6 +1158,9 @@ class AnnotatorWindow(QMainWindow):
         self.current = first_new
         self._refresh_all()
         self.clip.setFocus()
+        if skipped:
+            names = ", ".join(Path(v).name for v in skipped)
+            self.statusBar().showMessage(f"skipped (no usable pose windows): {names}", 8000)
 
     def _center_in_labelled_zone(self, clip: ProposedClip) -> bool:
         """Is this clip's centre already labelled *for this clip's animal*?

@@ -85,9 +85,16 @@ def _accept_arena_dialog(monkeypatch, *, returning):
         def release(self):
             pass
 
+    class _Spin:
+        def __init__(self):
+            self.value = 10.0  # the real dialog's own default
+
+        def setValue(self, value):
+            self.value = value
+
     class _Dialog:
         def __init__(self, frame, title="", parent=None, **kwargs):
-            pass
+            self.zone_spin = _Spin()
 
         def set_arena(self, arena):
             pass
@@ -99,7 +106,7 @@ def _accept_arena_dialog(monkeypatch, *, returning):
             return returning
 
         def zone_size_cm(self):
-            return 10.0
+            return self.zone_spin.value
 
         def deleteLater(self):
             pass
