@@ -67,9 +67,7 @@ async def _build(core: GliderCore) -> None:
     fe = core.flow_engine
     fe.create_node(node_id="start", node_type="StartExperiment")
     fe.create_node(node_id="write", node_type="DigitalWrite", device_id="led")
-    fe.create_node(
-        node_id="delay", node_type="Delay", state={"duration_seconds": 30.0, "use_input": False}
-    )
+    fe.create_node(node_id="delay", node_type="Delay", state={"duration": 30.0})
     fe.create_connection("c1", "start", 0, "write", 0, connection_type="exec")
     fe.create_connection("c2", "write", 0, "delay", 0, connection_type="exec")
 
