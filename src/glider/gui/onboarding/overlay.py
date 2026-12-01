@@ -94,6 +94,12 @@ class TourOverlay(QWidget):
     def _position_callout(self) -> None:
         card = self._callout
         card.adjustSize()
+        # adjustSize sizes word-wrapped labels for one line each, so a title
+        # that wraps pushed the body's last lines out of the card. Ask the
+        # layout what height the fixed width really needs.
+        layout = card.layout()
+        if layout is not None and layout.hasHeightForWidth():
+            card.setFixedHeight(max(card.height(), layout.heightForWidth(card.width())))
         w, h = card.width(), card.height()
         host = self.rect()
 

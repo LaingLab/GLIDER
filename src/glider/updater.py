@@ -301,17 +301,32 @@ class UpdateChecker(QObject):
     # --- Public API ---
 
     def check(self, *, silent: bool) -> None:
-        """Start a check. No-op if one is already in flight."""
-        if self._thread is not None and self._thread.isRunning():
-            logger.debug("Update check already in flight; skipping")
+        """Start a check, or join the one already in flight.
+
+        Joining a check in flight with ``silent=False`` makes its result
+        speak: someone who picks Help → Check for Updates while the startup
+        check is still out must still be told the answer.
+        """
+        if self._thread is not None:
+            if not silent:
+                self._silent = False
+            logger.debug("Update check already in flight; joining it")
             return
         self._silent = silent
-        self._thread = _UpdateFetcher(self)
-        self._thread.result.connect(self._on_result)
-        # Qt cleans up the thread after it finishes emitting; deleteLater
-        # avoids leaking the underlying QObject.
-        self._thread.finished.connect(self._thread.deleteLater)
-        self._thread.start()
+        thread = _UpdateFetcher(self)
+        thread.result.connect(self._on_result)
+        # Forget the thread before Qt deletes it. Holding on to it was why the
+        # second check did nothing: the startup check's thread was
+        # deleteLater'd, and asking the dead wrapper isRunning() raised inside
+        # the menu action's slot, so the click vanished with no dialog.
+        thread.finished.connect(self._on_thread_finished)
+        thread.finished.connect(thread.deleteLater)
+        self._thread = thread
+        thread.start()
+
+    @Slot()
+    def _on_thread_finished(self) -> None:
+        self._thread = None
 
     # --- Internals ---
 
@@ -339,7 +354,8 @@ class UpdateChecker(QObject):
                 QMessageBox.information(
                     self._parent_widget,
                     "Check for Updates",
-                    f"You're up to date — GLIDER {self._current_version} {latest}.",
+                    "You already have the latest update.\n\n"
+                    f"GLIDER {self._current_version} {latest}.",
                 )
             return
 

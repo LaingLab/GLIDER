@@ -12,6 +12,9 @@ a non-technical user:
 * Persist a ``first_run/complete`` flag in :class:`QSettings` so subsequent
   launches skip the welcome. (The tour records its own completion separately;
   it stays replayable from Help → Replay Tutorial.)
+* On later launches, offer the walkthrough once per :data:`TOUR_REVISION` to an
+  install that has not been offered it -- QSettings survives a reinstall, so
+  without this anyone who had ever opened GLIDER never saw it (LL-58).
 * Hand off to the one-time Lab Setup offer when no tour was started, since the
   window's own launch-time offer was spent inside this dialog's nested event
   loop. See :func:`_offer_lab_setup_soon`.
@@ -33,6 +36,15 @@ logger = logging.getLogger(__name__)
 # QSettings key. Scoped so we can add more first-run state (e.g. picked-data-dir)
 # later without colliding with other preferences.
 FIRST_RUN_COMPLETE_KEY = "first_run/complete"
+
+# The walkthrough revision this install was last offered. Bump TOUR_REVISION
+# when the main walkthrough changes enough to be worth offering again. Without
+# it the offer rode on FIRST_RUN_COMPLETE_KEY alone, which QSettings keeps
+# across a reinstall -- so anyone who had ever opened GLIDER, including a
+# reviewer on a fresh install, launched straight past it and never saw the
+# walkthrough unless they found Help -> Replay Tutorial (LL-58).
+TOUR_OFFERED_KEY = "first_run/tour_offered_revision"
+TOUR_REVISION = 2
 
 # Where the "Open User Guide" button takes the user. Points at the docs entry on
 # the public repo — swap for a GitHub Pages URL if/when we host docs separately.
@@ -74,6 +86,35 @@ def is_first_run(settings: QSettings | None = None) -> bool:
 
 def _mark_complete(settings: QSettings) -> None:
     settings.setValue(FIRST_RUN_COMPLETE_KEY, True)
+    settings.setValue(TOUR_OFFERED_KEY, TOUR_REVISION)
+
+
+def tour_offer_due(settings: QSettings) -> bool:
+    """Whether this install has not yet been offered the current walkthrough."""
+    try:
+        offered = int(settings.value(TOUR_OFFERED_KEY, 0) or 0)
+    except (TypeError, ValueError):
+        offered = 0
+    return offered < TOUR_REVISION
+
+
+def show_tour_offer(parent: QWidget | None) -> bool:
+    """Ask a returning user whether to take the walkthrough. True = take it."""
+    box = QMessageBox(parent)
+    box.setWindowTitle("GLIDER Tutorial")
+    box.setIcon(QMessageBox.Icon.Information)
+    box.setText("Take a quick tour of GLIDER?")
+    box.setInformativeText(
+        "A one-minute walkthrough that points out each part of the window: "
+        "starting an experiment, the Experiment, Dashboard, Run and Tools tabs, "
+        "and how to run it.\n\n"
+        "You can replay it anytime from Help → Replay Tutorial."
+    )
+    box.addButton("Skip", QMessageBox.ButtonRole.RejectRole)
+    tour_btn = box.addButton("Take the Tour", QMessageBox.ButtonRole.AcceptRole)
+    box.setDefaultButton(tour_btn)
+    box.exec()
+    return box.clickedButton() is tour_btn
 
 
 def show_welcome_dialog(
@@ -132,33 +173,42 @@ def run_first_run_if_needed(
     """
     s = settings if settings is not None else QSettings()
     data_dir = ensure_data_dir()
-    if is_first_run(s):
-        # Only offer the tour where its spotlight targets exist: a Builder-mode
-        # main window with _start_tour. In Runner mode (or under a bare parent
-        # in tests) fall back to the plain welcome.
-        offer_tour = (
-            getattr(parent, "is_runner_mode", True) is False
-            and getattr(parent, "_start_tour", None) is not None
-        )
-        choice = "start"
+    # Only offer the tour where its spotlight targets exist: a Builder-mode
+    # main window with _start_tour. In Runner mode (or under a bare parent in
+    # tests) fall back to the plain welcome.
+    offer_tour = (
+        getattr(parent, "is_runner_mode", True) is False
+        and getattr(parent, "_start_tour", None) is not None
+    )
+    if not is_first_run(s):
+        if offer_tour and tour_offer_due(s):
+            # Recorded first, so every way out of the dialog counts as asked.
+            s.setValue(TOUR_OFFERED_KEY, TOUR_REVISION)
+            if show_tour_offer(parent):
+                try:
+                    parent._start_tour()
+                except Exception:
+                    logger.warning("Could not start the onboarding tour", exc_info=True)
+        return data_dir
+    choice = "start"
+    try:
+        choice = show_welcome_dialog(parent, data_dir, offer_tour=offer_tour)
+    finally:
+        # Even if the dialog was dismissed via window-close rather than a
+        # button, we want to flip the flag — never prompt the same person
+        # twice.
+        _mark_complete(s)
+    started_tour = False
+    if choice == "tour":
         try:
-            choice = show_welcome_dialog(parent, data_dir, offer_tour=offer_tour)
-        finally:
-            # Even if the dialog was dismissed via window-close rather than a
-            # button, we want to flip the flag — never prompt the same person
-            # twice.
-            _mark_complete(s)
-        started_tour = False
-        if choice == "tour":
-            try:
-                parent._start_tour()
-                started_tour = True
-            except Exception:
-                # The tour is a nice-to-have; a failure here must never break
-                # the first launch.
-                logger.warning("Could not start the onboarding tour", exc_info=True)
-        if not started_tour:
-            _offer_lab_setup_soon(parent)
+            parent._start_tour()
+            started_tour = True
+        except Exception:
+            # The tour is a nice-to-have; a failure here must never break
+            # the first launch.
+            logger.warning("Could not start the onboarding tour", exc_info=True)
+    if not started_tour:
+        _offer_lab_setup_soon(parent)
     return data_dir
 
 
