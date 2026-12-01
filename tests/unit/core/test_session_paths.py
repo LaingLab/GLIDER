@@ -200,3 +200,32 @@ class TestRealWorldLayouts:
         (tmp_path / "males" / "Test 23.mp4").touch()
         assert Session(tmp_path, "Test 17").video.name == "Test 17.mp4"
         assert Session(tmp_path, "Test 23").video.name == "Test 23.mp4"
+
+
+class TestFlatCohortAnalysis:
+    """LL-92: a flat folder's shared analysis/ is not every session's own."""
+
+    def _cohort(self, tmp_path, manifest_video=None):
+        for name in ("Test 1", "Test 2"):
+            (tmp_path / f"{name}.mp4").touch()
+        (tmp_path / "analysis").mkdir()
+        (tmp_path / "analysis" / "stats.csv").write_text("state,fraction\n")
+        if manifest_video is not None:
+            (tmp_path / "analysis" / "run.json").write_text(json.dumps({"video": manifest_video}))
+        return tmp_path
+
+    def test_unattributed_root_outputs_belong_to_no_session(self, tmp_path):
+        root = self._cohort(tmp_path)
+        assert Session(root, "Test 1").stats is None
+        assert Session(root, "Test 2").stats is None
+
+    def test_root_outputs_belong_to_the_session_their_manifest_names(self, tmp_path):
+        root = self._cohort(tmp_path, manifest_video="C:/videos/Test 2.mp4")
+        assert Session(root, "Test 2").stats is not None
+        assert Session(root, "Test 1").stats is None
+
+    def test_a_sessions_own_folder_still_wins(self, tmp_path):
+        root = self._cohort(tmp_path)
+        (root / "Test 1").mkdir()
+        (root / "Test 1" / "stats.csv").write_text("state,fraction\n")
+        assert Session(root, "Test 1").stats == root / "Test 1" / "stats.csv"

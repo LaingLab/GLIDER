@@ -101,6 +101,11 @@ class GliderCore:
         self._initialized = False
         self._shutting_down = False
         self._experiment_lock = asyncio.Lock()
+        # Bumped by every emergency_stop. The e-stop does not take the
+        # experiment lock (it must never wait), so a start that is connecting
+        # hardware compares this before and after each await to learn that it
+        # was e-stopped underneath and must not carry on to RUNNING.
+        self._estop_count = 0
         # Strong references to fire-and-forget tasks (flow teardown, event
         # recording). asyncio only weakly references tasks; without retaining
         # them here, a task like _handle_flow_complete — which drives all
@@ -656,13 +661,25 @@ class GliderCore:
             Loaded session
         """
         logger.info(f"Loading session from {file_path}")
+        return self.adopt_session(self.read_session_file(file_path), file_path)
 
+    def read_session_file(self, file_path: str | Path) -> ExperimentSession:
+        """Parse a ``.glider`` file into a session without making it current.
+
+        Lets a caller check everything it derives from the file (zones, say)
+        before :meth:`adopt_session` swaps it in, so a file that fails halfway
+        does not leave the old experiment half-replaced.
+        """
+        return self._read_session_file(file_path)
+
+    def adopt_session(self, session: ExperimentSession, source: str | Path) -> ExperimentSession:
+        """Make an already-read *session* the current one, as a load does."""
         # Clear the flow engine to reset state
         self._flow_engine.clear()
 
-        self._session = self._read_session_file(file_path)
+        self._session = session
         self._session.on_state_change(self._notify_state_change)
-        self._apply_vision_settings(self._session.vision, file_path)
+        self._apply_vision_settings(self._session.vision, source)
         self._notify_session_change()
         return self._session
 
@@ -677,7 +694,9 @@ class GliderCore:
         """
         from glider.serialization import is_schema_format
 
-        with open(file_path) as f:
+        # The file is written as UTF-8 (atomic_write_text); the locale codec
+        # (cp1252 on Windows) would garble or refuse any non-ASCII name.
+        with open(file_path, encoding="utf-8") as f:
             data = json.load(f)
         if not is_schema_format(data):
             return ExperimentSession.load(str(file_path))
@@ -996,14 +1015,26 @@ class GliderCore:
         if self._session is None:
             raise RuntimeError("No session loaded")
 
+        estops = self._estop_count
+
+        def check_not_estopped() -> None:
+            # connect_hardware ends by setting READY (or ERROR) itself, which
+            # would paper over the e-stop's ERROR and let the start go on.
+            if self._estop_count != estops:
+                if self._session is not None:
+                    self._session.state = SessionState.ERROR
+                raise RuntimeError("Emergency stop during start; the experiment was not started")
+
         # Allow starting from IDLE state too (will connect hardware first)
         if self._session.state == SessionState.IDLE:
             logger.info("Connecting hardware before starting experiment...")
             await self.connect_hardware()
+            check_not_estopped()
 
         # Always ensure devices are initialized before starting
         # (they may not be initialized if user manually connected hardware)
         await self._ensure_devices_initialized()
+        check_not_estopped()
 
         if self._session.state not in (SessionState.READY, SessionState.PAUSED, SessionState.IDLE):
             raise RuntimeError(f"Cannot start experiment in state: {self._session.state}")
@@ -1024,19 +1055,26 @@ class GliderCore:
 
         prior_state = self._session.state
         try:
-            await self._start_recorders_and_flow()
+            await self._start_recorders_and_flow(check_not_estopped)
         except BaseException:
             # A4: nothing half-started survives a failed start: close what did
             # open (so the next Start does not reuse stale files) and restore
-            # the state so Start is offered again.
+            # the state so Start is offered again -- unless an e-stop landed
+            # meanwhile, which must stay ERROR.
             logger.error("Start failed; rolling back recorders and flow")
             await self._flow_engine.stop()
             await self._stop_recorders()
-            self._session.state = prior_state
+            self._session.state = SessionState.ERROR if self._estop_count != estops else prior_state
             raise
 
-    async def _start_recorders_and_flow(self) -> None:
-        """Start every enabled recorder, then the flow. Raises if any fails."""
+    async def _start_recorders_and_flow(
+        self, check_not_estopped: Callable[[], None] | None = None
+    ) -> None:
+        """Start every enabled recorder, then the flow. Raises if any fails.
+
+        ``check_not_estopped`` raises if an e-stop landed while the recorders
+        were starting; it runs before the state goes RUNNING.
+        """
         # A3: a recorder that fails to start must not leave an hours-long run
         # without its data; collect them and refuse the start.
         failures: list[str] = []
@@ -1168,6 +1206,8 @@ class GliderCore:
                 "Recording could not start, so the experiment was not started:\n"
                 + "\n".join(failures)
             )
+        if check_not_estopped is not None:
+            check_not_estopped()
 
         # Reset prior-run timing so ``last_flow_duration_s`` is None until
         # this flow completes (callers can detect "still running" cleanly).
@@ -1443,6 +1483,7 @@ class GliderCore:
         Stops all hardware and flow execution immediately.
         """
         logger.warning("EMERGENCY STOP triggered!")
+        self._estop_count += 1
 
         # Hardware FIRST: nothing below (node stop(), recorder finalize) may
         # delay or prevent outputs going safe. Each call is bounded.
