@@ -160,3 +160,13 @@ def test_switch_to_desktop_builds_the_menus(qtbot, main_window_factory):
     assert "File" in titles and "Run" in titles
     actions = [a.text().replace("&", "") for m in w.menus() for a in m.actions()]
     assert "Emergency Stop" in actions
+
+
+def test_the_header_stop_is_no_taller_than_the_gear(qtbot, main_window_factory):
+    """touch.qss's button min-height is content height; with the STOP's rim it
+    made the header 2 px taller, which put the kiosk at 481 px on macOS."""
+    w = main_window_factory(desktop_mode=False)
+    w.resize(800, 480)
+    w.show()
+    qtbot.waitUntil(w._pi_header.isVisible)
+    assert w._pi_estop_button.height() == w._gear_button.height() == 44

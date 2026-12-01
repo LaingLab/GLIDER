@@ -205,6 +205,14 @@ QPushButton[runnerAction="emergency"] {
     padding: 0 10px;
 }
 
+/* The header's STOP sits beside the 44 px gear. min-height here is content
+   height, so 40 + the 2 px rim top and bottom = 44; the 42 px button default
+   plus the rim made it 46 and pushed the kiosk past 480 px at 800x480. */
+QPushButton#piEmergencyStop {
+    min-height: 40px;
+    max-height: 40px;
+}
+
 QPushButton[runnerAction="emergency"]:pressed {
     background-color: #991b1b;
 }
