@@ -14,7 +14,11 @@ import types
 import pytest
 
 from glider.hal.base_device import DEVICE_REGISTRY, DeviceConfig
-from glider.hal.devices.stepper_a4988 import MICROSTEP_MODES, StepperA4988Device
+from glider.hal.devices.stepper_a4988 import (
+    MICROSTEP_MODES,
+    StepperA4988Device,
+    release_parked_pins,
+)
 
 PINS = {"step": 17, "dir": 27, "enable": 22, "ms1": 5, "ms2": 6, "ms3": 13}
 
@@ -60,7 +64,11 @@ def fake_pins(monkeypatch):
 
     module.DigitalOutputDevice = factory
     monkeypatch.setitem(sys.modules, "gpiozero", module)
-    return created
+    # Parked handles are process-wide; one test's must not be taken over by
+    # the next test's device.
+    release_parked_pins()
+    yield created
+    release_parked_pins()
 
 
 def _make_device(settings=None, name=None):
@@ -222,12 +230,55 @@ async def test_stop_before_the_move_thread_starts_is_honoured(fake_pins, monkeyp
     assert fake_pins[PINS["step"]].on_count == 0
 
 
-async def test_shutdown_de_energizes_and_closes_pins(fake_pins):
-    device = await _initialized()
+async def test_shutdown_de_energizes_and_holds_every_pin_driven(fake_pins):
+    """Closing a gpiozero output floats the pin, and a floating ENABLE is an
+    energized driver on the common carriers: e-stop would re-energize the coils
+    it had just released. So shutdown keeps the pins, driven safe."""
+    device = await _initialized(settings={"steptype": "1/16"})
+    await device.move_steps(3)  # leaves DIR high and MS1-3 high
     await device.shutdown()
     assert not device.is_initialized
     assert device.is_energized is False
-    assert all(fp.closed for fp in fake_pins.values())
+    assert not any(fp.closed for fp in fake_pins.values())
+    assert not any(fp.is_on for fp in fake_pins.values())
+    # ENABLE is active-low, so "off" is the pin held HIGH: de-energized.
+    assert fake_pins[PINS["enable"]].active_high is False
+
+
+async def test_reinitialize_after_shutdown_takes_the_held_pins_over(fake_pins):
+    """The held handles must not make the next initialize() fail "pin in use"
+    -- on this instance, or on a fresh one built after an edit."""
+    device = await _initialized()
+    await device.shutdown()
+    claimed = dict(fake_pins)
+    fake_pins.clear()
+
+    await device.initialize()
+    assert device.is_initialized
+    assert fake_pins == {}  # nothing claimed afresh
+    assert device._gpio["enable"] is claimed[PINS["enable"]]
+    await device.shutdown()
+
+    replacement = _make_device()
+    await replacement.initialize()
+    assert fake_pins == {}
+    assert replacement._gpio["step"] is claimed[PINS["step"]]
+
+
+async def test_a_pin_that_changed_role_is_claimed_afresh(fake_pins):
+    """A parked handle with the wrong polarity (old ENABLE now STEP) is closed
+    and the pin re-claimed, rather than driven inverted."""
+    device = await _initialized()
+    await device.shutdown()
+    old_enable = fake_pins[PINS["enable"]]
+    swapped = dict(PINS, enable=PINS["step"], step=PINS["enable"])
+    other = StepperA4988Device(
+        _FakeBoard(), DeviceConfig(pins=swapped, settings={"step_delay": 0.0})
+    )
+    await other.initialize()
+    assert old_enable.closed
+    assert other._gpio["step"] is not old_enable
+    assert other._gpio["step"].active_high is True
 
 
 async def test_shutdown_without_initialize_is_safe():
@@ -236,15 +287,18 @@ async def test_shutdown_without_initialize_is_safe():
     assert not device.is_initialized
 
 
-async def test_shutdown_clears_state_even_if_close_raises(fake_pins):
+async def test_shutdown_clears_state_even_if_a_safe_write_raises(fake_pins):
     device = await _initialized()
 
     def boom():
-        raise RuntimeError("close failed")
+        raise RuntimeError("write failed")
 
-    fake_pins[PINS["step"]].close = boom
+    fake_pins[PINS["step"]].off = boom
+    fake_pins[PINS["enable"]].off = boom
     await device.shutdown()  # must not raise
     assert not device.is_initialized
+    # The others were still driven safe.
+    assert fake_pins[PINS["dir"]].is_on is False
 
 
 # --- move_steps -----------------------------------------------------------------
@@ -410,7 +464,7 @@ async def test_shutdown_waits_for_inflight_move(fake_pins):
     await device.shutdown()
     result = await move  # must not raise
     assert 0 < result < 100_000
-    assert all(fp.closed for fp in fake_pins.values())
+    assert not any(fp.is_on for fp in fake_pins.values())
 
 
 async def test_move_after_shutdown_raises_runtime_error(fake_pins):
