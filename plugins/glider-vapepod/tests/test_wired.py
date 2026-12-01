@@ -325,7 +325,13 @@ async def test_the_heartbeat_keeps_going_without_any_commands(pod, monkeypatch):
     dev = _make({"port": "/dev/ttyACM0"})
     await dev.initialize()
     try:
-        await asyncio.sleep(0.2)
+        # Wait for the beats rather than sleeping a fixed 0.2 s: on a loaded CI
+        # runner the heartbeat thread may be scheduled only once or twice in
+        # that window (seen on macOS), which says nothing about the driver.
+        # A heartbeat that stops still fails here, after the deadline.
+        deadline = time.perf_counter() + 5.0
+        while pod["port"].lines.count("status\n") < 3 and time.perf_counter() < deadline:
+            await asyncio.sleep(0.02)
         assert pod["port"].lines.count("status\n") >= 3
     finally:
         await dev.shutdown()
