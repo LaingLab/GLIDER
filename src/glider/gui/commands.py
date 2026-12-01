@@ -15,6 +15,33 @@ if TYPE_CHECKING:
     from glider.gui.panels.node_editor_controller import NodeEditorController
 
 
+def _remove_node(controller: "NodeEditorController", node_id: str):
+    """Take a node off the graph and the session; return its live config.
+
+    The returned copy carries whatever was done to the node since it was
+    created -- property edits, device binding, the position it was dragged
+    to -- none of which is on the undo stack, so a redo that rebuilt the node
+    from an older snapshot silently reset all of it.
+
+    A removed StartFunction takes its function off the node library, the same
+    signal :meth:`NodeEditorController.restore_node` sends when one comes back.
+    """
+    live = None
+    session = controller._session
+    if session:
+        config = session.get_node(node_id)
+        if config is not None:
+            live = copy.deepcopy(config)
+            item = controller._graph_view.nodes.get(node_id)
+            if item is not None:
+                live.position = (item.pos().x(), item.pos().y())
+    controller._graph_view.remove_node(node_id)
+    if session:
+        session.remove_node(node_id)
+    controller.flow_functions_changed.emit()
+    return live
+
+
 class Command:
     """Base class for undoable commands."""
 
@@ -40,7 +67,8 @@ class CreateNodeCommand(Command):
 
     Holds a snapshot of the node's config (real type, state such as
     ``zone_id``/``function_start_id``, ``visible_in_runner``) so redo rebuilds
-    the node exactly as it was created, not as a bare default of its type.
+    the node as it was, not as a bare default of its type. Undo re-takes the
+    snapshot from the live node, so edits made after creation survive too.
     """
 
     def __init__(self, controller: "NodeEditorController", config, display_name: str):
@@ -55,11 +83,10 @@ class CreateNodeCommand(Command):
         pass
 
     def undo(self) -> None:
-        """Delete the node."""
-        self._controller._graph_view.remove_node(self._node_id)
-        session = self._controller._session
-        if session:
-            session.remove_node(self._node_id)
+        """Delete the node, remembering it as it is now."""
+        live = _remove_node(self._controller, self._node_id)
+        if live is not None:
+            self._config = live
 
     def redo(self) -> None:
         """Re-create the node with the original ID."""
@@ -94,11 +121,10 @@ class DeleteNodeCommand(Command):
         self._controller.restore_node(self._config, self._display_name, self._connections)
 
     def redo(self) -> None:
-        """Re-delete the node."""
-        self._controller._graph_view.remove_node(self._node_id)
-        session = self._controller._session
-        if session:
-            session.remove_node(self._node_id)
+        """Re-delete the node, remembering it as it is now."""
+        live = _remove_node(self._controller, self._node_id)
+        if live is not None:
+            self._config = live
 
     def description(self) -> str:
         return f"Delete {self._display_name}"

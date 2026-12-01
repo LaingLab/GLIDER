@@ -104,6 +104,13 @@ class DeviceEventLogger:
 
         # fsync bookkeeping (mirrors TrackingDataLogger's pattern).
         self._rows_since_fsync = 0
+        # The periodic fsync runs on a helper thread: rows are written from
+        # the hardware write path, and an SD-card fsync (tens of ms on a Pi)
+        # there would stall the very output it is logging. Held around that
+        # fsync and around close(), so the descriptor cannot be closed (and
+        # its number reused) underneath it.
+        self._sync_lock = threading.Lock()
+        self._sync_pending = False
         # Input events arrive on board callback threads; this keeps a row
         # write from racing stop()'s footer and close().
         self._write_lock = threading.Lock()
@@ -138,7 +145,7 @@ class DeviceEventLogger:
     # Frame tracking
     # ------------------------------------------------------------------
 
-    def set_current_frame(self, frame_no: int, frame_ts: float) -> None:
+    def set_current_frame(self, frame_no: int | None, frame_ts: float) -> None:
         """
         Update the most-recent camera frame index and timestamp.
 
@@ -148,13 +155,14 @@ class DeviceEventLogger:
 
         Args:
             frame_no: Canonical camera frame index (matches
-                TrackingDataLogger.frame_count for the same frame).
+                TrackingDataLogger.last_frame for the same frame); None for
+                a frame the video does not hold, written as an empty cell.
             frame_ts: Unix timestamp of the frame (time.time() captured at
                 frame readback inside CameraManager).
         """
         if not self._recording:
             return
-        self._current_frame = int(frame_no)
+        self._current_frame = None if frame_no is None else int(frame_no)
         self._current_frame_ts = float(frame_ts)
 
     # ------------------------------------------------------------------
@@ -283,8 +291,9 @@ class DeviceEventLogger:
                 self._fsync(force=True)
 
             if self._file:
-                self._file.close()
-                self._file = None
+                with self._sync_lock:
+                    self._file.close()
+                    self._file = None
                 self._writer = None
 
         path = self._file_path
@@ -516,9 +525,31 @@ class DeviceEventLogger:
             logger.exception("DeviceEventLogger: flush failed")
             return
         self._rows_since_fsync += 1
-        if force or self._rows_since_fsync >= _FSYNC_INTERVAL_ROWS:
+        if force:
+            # Header, flow markers, footer: rare, and wanted on disk now.
             try:
                 os.fsync(self._file.fileno())
             except OSError:
                 logger.debug("DeviceEventLogger: os.fsync failed", exc_info=True)
             self._rows_since_fsync = 0
+        elif self._rows_since_fsync >= _FSYNC_INTERVAL_ROWS:
+            self._rows_since_fsync = 0
+            if not self._sync_pending:
+                self._sync_pending = True
+                threading.Thread(
+                    target=self._background_fsync,
+                    args=(self._file,),
+                    name="event-log-fsync",
+                    daemon=True,
+                ).start()
+
+    def _background_fsync(self, file: Any) -> None:
+        """fsync *file* off the write path, unless it has been closed since."""
+        try:
+            with self._sync_lock:
+                if file is self._file and not file.closed:
+                    os.fsync(file.fileno())
+        except (OSError, ValueError):
+            logger.debug("DeviceEventLogger: background os.fsync failed", exc_info=True)
+        finally:
+            self._sync_pending = False

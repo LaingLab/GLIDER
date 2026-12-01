@@ -3,15 +3,22 @@
 #
 #   irm https://raw.githubusercontent.com/LaingLab/glider/main/install.ps1 | iex
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/LaingLab/glider/main/install.ps1))) -Extra vision,behavior
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/LaingLab/glider/main/install.ps1))) -Channel dev
 #
 # It goes in ~\glider unless $env:GLIDER_DIR says otherwise. Run it again to
 # update; pass every -Extra you want each time, since extras not named are removed.
+# -Channel dev installs the dev preview (default: main). Run again without
+# -Channel to update whichever branch the install is on; GLIDER's own updater
+# follows that branch too.
 # GLIDER starts once it is installed; set $env:GLIDER_NO_LAUNCH=1 to skip that.
-param([string[]]$Extra = @())
+param(
+    [string[]]$Extra = @(),
+    [ValidateSet("main", "dev")][string]$Channel
+)
 
 # Everything happens inside a function: `irm | iex` runs a script in the
 # caller's own session, and the settings below must not leak into it.
-function Install-Glider([string[]]$Extra) {
+function Install-Glider([string[]]$Extra, [string]$Channel) {
     $ErrorActionPreference = "Stop"
     $repo = "https://github.com/LaingLab/glider.git"
     $dir = if ($env:GLIDER_DIR) { $env:GLIDER_DIR } else { Join-Path $HOME "glider" }
@@ -47,14 +54,33 @@ function Install-Glider([string[]]$Extra) {
         Update-Path
     }
 
-    if (Test-Path (Join-Path $dir ".git")) {
+    if ((Test-Path (Join-Path $dir ".git")) -and $Channel) {
+        Say "Updating $dir on $Channel"
+        # A single-branch clone fetches only its own branch, and will not track
+        # one outside its fetch refspec, so add the channel to it.
+        $fetch = (& git -C $dir config --get-all remote.origin.fetch) -join "`n"
+        if (-not ($fetch.Contains("refs/heads/*:") -or $fetch.Contains("refs/heads/${Channel}:"))) {
+            Run git -C $dir remote set-branches --add origin $Channel
+        }
+        Run git -C $dir fetch origin
+        & git -C $dir show-ref --verify -q "refs/heads/$Channel"
+        if ($LASTEXITCODE -eq 0) {
+            Run git -C $dir checkout -q $Channel
+            Run git -C $dir branch -q "--set-upstream-to=origin/$Channel"
+        } else {
+            Run git -C $dir checkout -q -b $Channel --track "origin/$Channel"
+        }
+        Run git -C $dir pull --ff-only origin $Channel
+    } elseif (Test-Path (Join-Path $dir ".git")) {
+        # No -Channel: stay on whichever branch the install is on.
         Say "Updating $dir"
         Run git -C $dir pull --ff-only
     } elseif (Test-Path $dir) {
         throw "$dir already exists and is not a GLIDER checkout. Set `$env:GLIDER_DIR to install somewhere else."
     } else {
         Say "Downloading GLIDER into $dir"
-        Run git clone $repo $dir
+        $branch = if ($Channel) { $Channel } else { "main" }
+        Run git clone --branch $branch $repo $dir
     }
 
     Say "Installing GLIDER's Python packages"
@@ -97,4 +123,5 @@ function Install-Glider([string[]]$Extra) {
     }
 }
 
-Install-Glider $Extra
+# ValidateSet ignores case, and a git branch name does not.
+Install-Glider $Extra ("$Channel".ToLower())

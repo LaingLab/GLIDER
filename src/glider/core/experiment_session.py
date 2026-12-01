@@ -923,7 +923,9 @@ class ExperimentSession:
         Returns:
             Loaded session
         """
-        with open(file_path) as f:
+        # Saved as UTF-8 (atomic_write_text), so read it back as UTF-8 rather
+        # than in the locale codec.
+        with open(file_path, encoding="utf-8") as f:
             session = cls.from_json(f.read())
 
         session._file_path = file_path

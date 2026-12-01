@@ -56,7 +56,8 @@ cd pi-gen
 cp /path/to/glider/packaging/pi/pi-gen-config ./config
 cp -r /path/to/glider/packaging/pi/stage-glider ./
 
-# Point the stage at the release tag you want baked in. Omit for main.
+# Point the stage at the release tag you want baked in. Omit for main;
+# GLIDER_REF=dev bakes the dev preview, which then updates from dev.
 export GLIDER_REF=v1.0.0
 
 # Run. Takes ~45-60 min on a 16-core AMD; 2-3× longer on a laptop.

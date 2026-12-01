@@ -157,3 +157,28 @@ def test_locked_device_menu_has_no_edit_or_remove(qtbot, mock_hardware_manager, 
 
     panel.set_editable(False)
     assert _menu_texts(panel, capture_menu_exec, device_item) == []
+
+
+@pytest.mark.parametrize("state_name", ["RUNNING", "PAUSED", "STOPPING"])
+def test_a_live_run_drops_edit_and_remove_on_the_desktop(
+    qtbot, mock_hardware_manager, capture_menu_exec, state_name
+):
+    # LL-92: the desktop never locks the panel, so Remove Board / Remove Device
+    # were offered (and worked) under a live run.
+    from glider.core.experiment_session import ExperimentSession, SessionState
+
+    session = ExperimentSession()
+    panel, _ = _tree_with_device(qtbot, mock_hardware_manager, ConnectionState.CONNECTED)
+    panel._session_fn = lambda: session
+    panel.show()
+    board_item = panel._hardware_tree.topLevelItem(0)
+    device_item = board_item.child(0)
+
+    session.state = SessionState[state_name]
+    board_menu = _menu_texts(panel, capture_menu_exec, board_item)
+    assert "Connect" in board_menu
+    assert "Remove Board" not in board_menu and "Edit Board" not in board_menu
+    assert _menu_texts(panel, capture_menu_exec, device_item) == []
+
+    session.state = SessionState.READY
+    assert "Remove Board" in _menu_texts(panel, capture_menu_exec, board_item)

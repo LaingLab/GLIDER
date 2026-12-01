@@ -509,15 +509,13 @@ class ZoneTracker:
         """
         if self._zone_config is None:
             return {}
+        # A snapshot: the zone editor edits the shared list on the GUI thread.
+        zones = list(self._zone_config.zones)
 
         # Build current zone occupancy
-        current_zone_objects: dict[str, set[int]] = {
-            zone.id: set() for zone in self._zone_config.zones
-        }
+        current_zone_objects: dict[str, set[int]] = {zone.id: set() for zone in zones}
 
-        current_zone_animals: dict[str, set[str]] = {
-            zone.id: set() for zone in self._zone_config.zones
-        }
+        current_zone_animals: dict[str, set[str]] = {zone.id: set() for zone in zones}
         visible_animals = frozenset(
             a
             for o in tracked_objects
@@ -542,14 +540,14 @@ class ZoneTracker:
             track_id = getattr(obj, "track_id", id(obj))
 
             # Check against each zone
-            for zone in self._zone_config.zones:
+            for zone in zones:
                 if zone.contains_point_pixels(int(cx), int(cy), frame_width, frame_height):
                     current_zone_objects[zone.id].add(track_id)
                     if animal := getattr(obj, "animal", None):
                         current_zone_animals[zone.id].add(animal)
 
         # Update zone states with enter/exit events
-        for zone in self._zone_config.zones:
+        for zone in zones:
             zone_id = zone.id
             current_objects = current_zone_objects[zone_id]
             prev_objects = self._prev_zone_objects.get(zone_id, set())
@@ -559,7 +557,11 @@ class ZoneTracker:
             exited_objects = prev_objects - current_objects
 
             # Update state
-            state = self._zone_states[zone_id]
+            # A zone added to the shared configuration in place (the zone
+            # editor does) has no state until set_zone_configuration runs.
+            state = self._zone_states.setdefault(
+                zone_id, ZoneState(zone_id=zone_id, zone_name=zone.name)
+            )
             state.object_ids = current_objects.copy()
             state.animals = current_zone_animals[zone_id]
             state.visible_animals = visible_animals

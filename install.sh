@@ -4,9 +4,13 @@
 #
 #   curl -LsSf https://raw.githubusercontent.com/LaingLab/glider/main/install.sh | sh
 #   curl -LsSf https://raw.githubusercontent.com/LaingLab/glider/main/install.sh | sh -s -- --extra vision
+#   curl -LsSf https://raw.githubusercontent.com/LaingLab/glider/main/install.sh | sh -s -- --channel dev
 #
 # It goes in ~/glider unless GLIDER_DIR says otherwise. Run it again to update;
 # pass every --extra you want each time, since extras not named are removed.
+# --channel dev installs the dev preview (default: main). Run again without
+# --channel to update whichever branch the install is on; GLIDER's own updater
+# follows that branch too.
 # GLIDER starts once it is installed; set GLIDER_NO_LAUNCH=1 to skip that.
 set -eu
 
@@ -14,13 +18,20 @@ REPO=https://github.com/LaingLab/glider.git
 DIR=${GLIDER_DIR:-$HOME/glider}
 
 EXTRAS=""
+CHANNEL=""
 while [ $# -gt 0 ]; do
     case $1 in
         --extra) EXTRAS="$EXTRAS ${2:?--extra needs a name}"; shift 2 ;;
         --extra=*) EXTRAS="$EXTRAS ${1#--extra=}"; shift ;;
-        *) echo "Unknown option: $1 (the only option is --extra NAME)" >&2; exit 2 ;;
+        --channel) CHANNEL="${2:?--channel needs main or dev}"; shift 2 ;;
+        --channel=*) CHANNEL="${1#--channel=}"; shift ;;
+        *) echo "Unknown option: $1 (the options are --extra NAME and --channel main|dev)" >&2; exit 2 ;;
     esac
 done
+case $CHANNEL in
+    ""|main|dev) ;;
+    *) echo "Unknown channel: $CHANNEL (use main or dev)" >&2; exit 2 ;;
+esac
 
 say() { printf '\n==> %s\n' "$*"; }
 has() { command -v "$1" >/dev/null 2>&1; }
@@ -62,7 +73,24 @@ elif ! has git; then
     $SUDO apt-get install -y -q git
 fi
 
-if [ -d "$DIR/.git" ]; then
+if [ -d "$DIR/.git" ] && [ -n "$CHANNEL" ]; then
+    say "Updating $DIR on $CHANNEL"
+    # A single-branch clone (the Pi image's) fetches only its own branch, and
+    # will not track one outside its fetch refspec, so add the channel to it.
+    case "$(git -C "$DIR" config --get-all remote.origin.fetch)" in
+        *"refs/heads/*:"*|*"refs/heads/$CHANNEL:"*) ;;
+        *) git -C "$DIR" remote set-branches --add origin "$CHANNEL" ;;
+    esac
+    git -C "$DIR" fetch origin
+    if git -C "$DIR" show-ref --verify -q "refs/heads/$CHANNEL"; then
+        git -C "$DIR" checkout -q "$CHANNEL"
+        git -C "$DIR" branch -q --set-upstream-to="origin/$CHANNEL"
+    else
+        git -C "$DIR" checkout -q -b "$CHANNEL" --track "origin/$CHANNEL"
+    fi
+    git -C "$DIR" pull --ff-only origin "$CHANNEL"
+elif [ -d "$DIR/.git" ]; then
+    # No --channel: stay on whichever branch the install is on.
     say "Updating $DIR"
     git -C "$DIR" pull --ff-only
 elif [ -e "$DIR" ]; then
@@ -70,7 +98,7 @@ elif [ -e "$DIR" ]; then
     exit 1
 else
     say "Downloading GLIDER into $DIR"
-    git clone "$REPO" "$DIR"
+    git clone --branch "${CHANNEL:-main}" "$REPO" "$DIR"
 fi
 cd "$DIR"
 

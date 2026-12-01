@@ -8,6 +8,8 @@
 # Run from anywhere on the build machine:
 #     sudo GLIDER_REF=v1.0.0 ./packaging/pi/build.sh
 # GLIDER_REF is the GLIDER tag/branch baked into the image (default: main).
+# It also sets the image's update channel: a tag-built image updates to newer
+# releases, a branch-built one (main, or dev for the preview) to that branch.
 # PI_GEN_REF overrides the pinned pi-gen ref below.
 #
 # Output: pi-gen/deploy/GLIDER-*.img.xz (flash with Raspberry Pi Imager).

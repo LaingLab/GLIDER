@@ -154,6 +154,18 @@ def _subject_rows(tracking: pd.DataFrame) -> pd.DataFrame:
     return rows.drop_duplicates(subset="frame").sort_values("frame")
 
 
+def _first_video_frame(metadata: dict, frames: pd.Series) -> int:
+    """The tracking ``frame`` value of video frame 0.
+
+    A logger that numbered rows by the video's own frame index says so in a
+    ``# Frame Index: video`` header, and its frames are the video's. Older
+    files counted frames from 1 (or 0) from whenever the logger started.
+    """
+    if str(metadata.get("Frame Index", "")).strip().lower() == "video":
+        return 0
+    return 1 if len(frames) and frames.min() >= 1 else 0
+
+
 def _tracking_fps(tracking: pd.DataFrame) -> float | None:
     """Frames per second from the tracking CSV's own frame and elapsed_ms columns.
 
@@ -499,7 +511,7 @@ class SessionView:
             frames=frames,
             fps=float(_tracking_fps(tracking) or session.frame_rate or 30.0),
             source=Path(session.directory),
-            first_video_frame=1 if len(every_frame) and every_frame.min() >= 1 else 0,
+            first_video_frame=_first_video_frame(session.metadata, every_frame),
             frame_times=_tracking_times(tracking),
             last_logged_frame=int(every_frame.max()) if len(every_frame) else None,
         )
@@ -518,9 +530,12 @@ class SessionView:
         view.px_per_mm = _recording_scale(session.metadata, view.resolution)
         if view.px_per_mm and "distance_mm" in rows.columns:
             distance = pd.to_numeric(rows["distance_mm"], errors="coerce").to_numpy(dtype=float)
-            # Over the real time since the row before, not one nominal frame:
-            # the logger's distance runs from the track's previous position,
-            # which a dropped frame or a slower camera puts further back.
+            # Each row's distance is since that animal's previous row, which
+            # is N frames back with "process every N frames" or after a
+            # detection gap, and those frames may have come at a changing
+            # camera rate: speed is the distance over the real time since the
+            # row before (_row_seconds). Taking it as one nominal frame's step
+            # gave N times the true speed and distance.
             view.speed_cm_s = distance / view._row_seconds() / _MM_PER_CM
         return view
 
@@ -1006,10 +1021,10 @@ class SessionView:
         nominal = self._row_stride() / self.fps if self.fps else 0.0
         if self.n_rows == 0:
             return np.zeros(0)
-        if self.frame_times is None:
-            return np.full(self.n_rows, nominal)
+        # ms_of_frames is frames / fps without frame times, so a row after a
+        # gap of N frames covers N frames either way.
         ms = self.ms_of_frames(self.frames)
-        return np.concatenate([[nominal], np.diff(ms) / 1000.0])
+        return np.concatenate([[nominal], np.maximum(np.diff(ms), 0.0) / 1000.0])
 
     def _row_stride(self) -> int:
         """Frames between consecutive ethogram rows (the classifier cadence)."""

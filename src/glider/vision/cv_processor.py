@@ -604,8 +604,12 @@ class ObjectTracker:
         survives a brief occlusion, but they are not reported: their bbox is
         where the animal *was*, and logging it as live froze the position,
         zeroed velocity and kept the animal in its last zone.
+
+        Copies: the caller hands these to the GUI thread to log, while the CV
+        thread may already be updating the tracker's own objects for the next
+        frame, which put frame N+1's position in frame N's row.
         """
-        return [obj for obj in self._objects.values() if obj.disappeared == 0]
+        return [replace(obj) for obj in self._objects.values() if obj.disappeared == 0]
 
 
 class CVProcessor:
@@ -832,14 +836,19 @@ class CVProcessor:
         """
         from glider.vision.zones import ZoneTracker
 
-        self._zone_config = config
+        # Under the lock: process_frame updates the zone tracker on the CV
+        # thread, and rebuilding its states mid-update raised KeyError and
+        # threw that frame's tracking away.
+        with self._lock:
+            self._zone_config = config
+            if config and config.zones:
+                if self._zone_tracker is None:
+                    self._zone_tracker = ZoneTracker()
+                self._zone_tracker.set_zone_configuration(config)
+            else:
+                self._zone_tracker = None
         if config and config.zones:
-            if self._zone_tracker is None:
-                self._zone_tracker = ZoneTracker()
-            self._zone_tracker.set_zone_configuration(config)
             logger.info(f"Set zone configuration with {len(config.zones)} zones")
-        else:
-            self._zone_tracker = None
 
     def get_zone_states(self) -> dict[str, "ZoneState"]:
         """
@@ -1095,8 +1104,12 @@ class CVProcessor:
             motion = self._detect_motion(fg_mask)
 
             # Update zone tracking
+            # Every processed frame, including ones with nothing tracked:
+            # skipping those left a zone Occupied for good once the last
+            # animal was lost, so On Exit never fired and a "stimulate while
+            # in zone" flow kept stimulating.
             zone_states = {}
-            if self._zone_tracker and tracked:
+            if self._zone_tracker:
                 h, w = frame.shape[:2]
                 zone_states = self._zone_tracker.update(tracked, w, h)
 
@@ -1624,28 +1637,38 @@ class CVProcessor:
         if self._tracker:
             self._tracker._max_disappeared = settings.max_disappeared
 
-    def reset(self) -> None:
-        """Reset the processor state."""
-        if self._tracker:
-            self._tracker.reset()
-        self._trail_history.clear()
-        self._bytetrack_ages.clear()
-        self._identity = None
-        # model.track(persist=True) keeps its ByteTrack state (IDs, Kalman
-        # filters) on the predictor; without this it carries across trials.
-        predictor = getattr(self._yolo_model, "predictor", None)
-        for tracker in getattr(predictor, "trackers", None) or []:
-            tracker.reset()
-        # Reset frame skipping state
-        self._frame_counter = 0
-        self._last_detections = []
-        self._last_tracked = []
-        self._last_motion = MotionResult(False, 0.0)
-        # Reset zone tracker
-        if self._zone_tracker:
-            self._zone_tracker.reset()
-        if self._bg_subtractor:
-            # Recreate background subtractor to reset learning
-            self._bg_subtractor = cv2.createBackgroundSubtractorMOG2(
-                history=500, varThreshold=self._settings.motion_threshold, detectShadows=True
-            )
+    def reset(self, keep_identity: bool = False) -> None:
+        """Reset the processor state.
+
+        Args:
+            keep_identity: Keep the animals' names. Run start resets with
+                this set: the operator names the animals before pressing
+                Start, and that naming must survive into the run.
+        """
+        # Under the lock: called from the GUI/flow thread while the CV worker
+        # may be inside process_frame.
+        with self._lock:
+            if self._tracker:
+                self._tracker.reset()
+            self._trail_history.clear()
+            self._bytetrack_ages.clear()
+            if not keep_identity:
+                self._identity = None
+            # model.track(persist=True) keeps its ByteTrack state (IDs, Kalman
+            # filters) on the predictor; without this it carries across trials.
+            predictor = getattr(self._yolo_model, "predictor", None)
+            for tracker in getattr(predictor, "trackers", None) or []:
+                tracker.reset()
+            # Reset frame skipping state
+            self._frame_counter = 0
+            self._last_detections = []
+            self._last_tracked = []
+            self._last_motion = MotionResult(False, 0.0)
+            # Reset zone tracker
+            if self._zone_tracker:
+                self._zone_tracker.reset()
+            if self._bg_subtractor:
+                # Recreate background subtractor to reset learning
+                self._bg_subtractor = cv2.createBackgroundSubtractorMOG2(
+                    history=500, varThreshold=self._settings.motion_threshold, detectShadows=True
+                )

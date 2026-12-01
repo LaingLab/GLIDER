@@ -174,6 +174,46 @@ def test_train_model_split_keeps_zones_intact(tmp_path, three_regime_pose):
     assert s["test_size"] > 0
 
 
+def test_purge_drops_training_rows_whose_window_reaches_a_test_row():
+    """Zone groups keep a zone on one side, but a training row beside a test
+    zone still has test frames in its trailing window (and vice versa)."""
+    from glider.analysis.behavior.pipeline import _purge_shared_windows
+
+    pos = np.column_stack([np.zeros(40, dtype=int), np.arange(40)])
+    test_idx = np.arange(20, 25)  # frames 20-24 are the test zone
+    train_idx = np.setdiff1d(np.arange(40), test_idx)
+    kept = _purge_shared_windows(train_idx, test_idx, pos, window=5)
+    # Frames 16-19 and 25-28 are within 4 frames of a test frame.
+    assert set(kept) == set(range(0, 16)) | set(range(29, 40))
+    # Another session's frames are never purged by this one's test zone.
+    pos2 = pos.copy()
+    pos2[train_idx, 0] = 1
+    assert set(_purge_shared_windows(train_idx, test_idx, pos2, window=5)) == set(train_idx)
+
+
+def test_train_model_split_trains_on_no_frame_of_the_test_set(tmp_path, three_regime_pose):
+    from glider.analysis.behavior import FeatureSpec, train_model
+
+    pose_csv = tmp_path / "session.csv"
+    ann_csv = tmp_path / "session_annotations.csv"
+    _write_dlc_csv(three_regime_pose, pose_csv)
+    # Adjacent zones: every boundary row's window crosses into its neighbour.
+    _write_annotations(ann_csv, [("a", 50, 150), ("b", 151, 250), ("c", 251, 350)])
+    window = 10
+    result = train_model(
+        sessions=[(pose_csv, ann_csv)],
+        spec=FeatureSpec(body_axis=(0, three_regime_pose.n_keypoints - 1)),
+        window=window,
+        fps=30.0,
+        n_estimators=10,
+        test_split=0.34,
+    )
+    s = result.summary
+    # Whichever zones went to test, a training zone touches one of them and
+    # loses the rows nearest it (before the purge, train + test == kept).
+    assert s["train_size"] + s["test_size"] <= s["n_rows_kept"] - (window - 2)
+
+
 def test_train_model_cross_session_holdout(tmp_path, three_regime_pose):
     """Holdout sessions become the test set; train sees only `sessions`."""
     from glider.analysis.behavior import FeatureSpec, train_model

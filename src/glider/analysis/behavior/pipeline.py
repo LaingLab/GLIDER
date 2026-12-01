@@ -462,18 +462,36 @@ def train_model(
     elif test_split and 0.0 < test_split < 1.0:
         from sklearn.model_selection import GroupShuffleSplit
 
-        # Background rows (group -1 after subsampling) get unique groups
-        # so they can be split independently — otherwise the single
-        # group -1 would force ALL of them to one side.
+        # Background rows (group -1 after subsampling) are split in
+        # window-long blocks of their session -- otherwise the single group
+        # -1 would force ALL of them to one side. Blocks rather than single
+        # frames: neighbouring background frames share most of their window,
+        # and a per-frame split scatters test frames so densely that the
+        # purge below would leave almost nothing to train on.
         eff_groups = g_kept.to_numpy().copy()
+        pos_kept = assembled.pos_kept
         bg_mask = eff_groups < 0
         if bg_mask.any():
-            n_bg = int(bg_mask.sum())
             next_id = int(eff_groups.max()) + 1 if (eff_groups >= 0).any() else 0
-            eff_groups[bg_mask] = np.arange(next_id, next_id + n_bg)
+            blocks = pos_kept[bg_mask, 0] * (int(pos_kept[:, 1].max()) // window + 1) + (
+                pos_kept[bg_mask, 1] // window
+            )
+            _uniq, block_ids = np.unique(blocks, return_inverse=True)
+            eff_groups[bg_mask] = next_id + block_ids
 
         gss = GroupShuffleSplit(n_splits=1, test_size=test_split, random_state=random_state)
         train_idx, test_idx = next(gss.split(x_kept, y_kept, groups=eff_groups))
+        # Splitting by zone keeps a zone on one side, but a training row next
+        # to a test zone still has the test zone's frames in its window (and
+        # vice versa), so the test score was partly measured on data the
+        # model was trained on. Drop those training rows.
+        train_idx = _purge_shared_windows(train_idx, test_idx, pos_kept, window)
+        if len(train_idx) == 0:
+            raise ValueError(
+                f"test_split={test_split} leaves no training rows whose {window}-frame "
+                "window is clear of the test set; annotate more, lower test_split, or "
+                "use holdout sessions"
+            )
         x_train = x_kept.iloc[train_idx].reset_index(drop=True)
         x_test = x_kept.iloc[test_idx].reset_index(drop=True)
         y_train = y_kept.iloc[train_idx].reset_index(drop=True)
@@ -788,8 +806,14 @@ def _assemble_sessions(
     motion_features: bool = False,
     individuals: list[int | None] | None = None,
     image_lane: ImageLaneArtifact | None = None,
+    positions_out: list[np.ndarray] | None = None,
 ) -> tuple[pd.DataFrame, pd.Series, pd.Series, list[dict[str, int]]]:
     """Load each (pose, annotations) pair, extract features + label series.
+
+    ``positions_out``, when given, is extended with one ``(n, 2)`` array of
+    ``(session index, frame)`` per row block, so a caller can tell which rows'
+    windows overlap. A mirrored row carries its original's position: it is
+    built from the same frames.
 
     With ``mirror_augment=True``, every session is processed twice: once
     on the original pose and once on a horizontally-flipped copy. The
@@ -913,11 +937,41 @@ def _assemble_sessions(
             ys.append(labels)
             groups_per_session.append(bumped)
             per_session_counts.append(split_label_counts(labels))
+            if positions_out is not None:
+                n_rows = len(windowed)
+                positions_out.append(
+                    np.column_stack([np.full(n_rows, i), np.arange(n_rows)]).astype(np.int64)
+                )
 
     x_all = pd.concat(xs, axis=0, ignore_index=True)
     y_all = pd.concat(ys, axis=0, ignore_index=True)
     g_all = pd.concat(groups_per_session, axis=0, ignore_index=True)
     return x_all, y_all, g_all, per_session_counts
+
+
+def _purge_shared_windows(
+    train_idx: np.ndarray, test_idx: np.ndarray, pos: np.ndarray, window: int
+) -> np.ndarray:
+    """``train_idx`` minus every row whose window shares a frame with a test row's.
+
+    A row describes the trailing ``window`` frames ending at its own frame, so
+    two rows of one session share frames exactly when their frames are fewer
+    than ``window`` apart.
+    """
+    keep = np.ones(len(train_idx), dtype=bool)
+    test_pos = pos[test_idx]
+    train_pos = pos[train_idx]
+    for sess in np.unique(test_pos[:, 0]):
+        test_frames = np.sort(test_pos[test_pos[:, 0] == sess, 1])
+        in_sess = np.flatnonzero(train_pos[:, 0] == sess)
+        frames = train_pos[in_sess, 1]
+        # Distance to the nearest test frame, from either side.
+        j = np.searchsorted(test_frames, frames)
+        after = test_frames[np.minimum(j, len(test_frames) - 1)]
+        before = test_frames[np.maximum(j - 1, 0)]
+        nearest = np.minimum(np.abs(after - frames), np.abs(frames - before))
+        keep[in_sess[nearest < window]] = False
+    return train_idx[keep]
 
 
 @dataclass
@@ -936,6 +990,8 @@ class _AssembledData:
     n_kept: int
     per_session_counts: list[dict[str, int]]
     background_subsampled_to: int | None
+    #: ``(session index, frame)`` per kept row; see ``_assemble_sessions``.
+    pos_kept: np.ndarray | None = None
 
 
 def _assemble_and_filter(
@@ -971,6 +1027,7 @@ def _assemble_and_filter(
     — positionally aligned with ``sessions``, one entry per session.
     """
     # ---- 1. Per-session feature + label assembly ----
+    positions: list[np.ndarray] = []
     x_all, y_all, g_all, per_session_counts = _assemble_sessions(
         sessions,
         spec=spec,
@@ -985,7 +1042,9 @@ def _assemble_and_filter(
         motion_features=motion_features,
         individuals=individuals,
         image_lane=image_lane,
+        positions_out=positions,
     )
+    pos_all = np.concatenate(positions) if positions else np.zeros((0, 2), dtype=np.int64)
 
     # ---- 2. Optionally promote unannotated frames to a background class ----
     # Done BEFORE the drop-mask so the background label is treated as
@@ -1008,6 +1067,7 @@ def _assemble_and_filter(
     x_kept = x_all.loc[keep_mask].reset_index(drop=True)
     y_kept = y_all.loc[keep_mask].reset_index(drop=True)
     g_kept = g_all.loc[keep_mask].reset_index(drop=True)
+    pos_kept = pos_all[keep_mask.to_numpy()]
 
     # ---- 2b. Subsample the background class if it dominates ----
     # On long videos most frames are unannotated, so without this the
@@ -1034,6 +1094,7 @@ def _assemble_and_filter(
                 x_kept = x_kept.iloc[keep_indices].reset_index(drop=True)
                 y_kept = y_kept.iloc[keep_indices].reset_index(drop=True)
                 g_kept = g_kept.iloc[keep_indices].reset_index(drop=True)
+                pos_kept = pos_kept[keep_indices]
                 background_subsampled_to = cap
 
     return _AssembledData(
@@ -1044,6 +1105,7 @@ def _assemble_and_filter(
         n_kept=n_kept,
         per_session_counts=per_session_counts,
         background_subsampled_to=background_subsampled_to,
+        pos_kept=pos_kept,
     )
 
 

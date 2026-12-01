@@ -114,6 +114,9 @@ def build_frame_map(session: Session, flow_offset_ms: float = 0.0) -> FrameMap |
             every time so the result is flow-relative.
     """
     tracking = session.tracking
+    # Video frame 0's value in the tracking's own numbering (see
+    # _first_tracked_frame; a "# Frame Index: video" file is already video).
+    video_zero = _first_tracked_frame(tracking, getattr(session, "metadata", None))
     anchor_ms = 0.0
     if not tracking.empty and {"frame", "elapsed_ms"}.issubset(tracking.columns):
         pairs = tracking[["frame", "elapsed_ms"]].apply(pd.to_numeric, errors="coerce").dropna()
@@ -122,7 +125,7 @@ def build_frame_map(session: Session, flow_offset_ms: float = 0.0) -> FrameMap |
         frames = pairs["frame"].to_numpy(dtype=float)
         ms = pairs["elapsed_ms"].to_numpy(dtype=float)
         if len(ms):
-            anchor_ms = float(ms[0]) - (float(frames[0]) - _first_tracked_frame(tracking)) * (
+            anchor_ms = float(ms[0]) - (float(frames[0]) - video_zero) * (
                 1000.0 / session.frame_rate if session.frame_rate else 0.0
             )
         # np.interp needs rising times. A clock step back mid-run repeats or
@@ -146,7 +149,7 @@ def build_frame_map(session: Session, flow_offset_ms: float = 0.0) -> FrameMap |
         # from 0 or 1 -- as in the tracking map above -- at the time the
         # tracking says it was, not at 0: hardware and flow-relative epochs
         # would otherwise sit off the video by the camera's start-up delay.
-        first = float(_first_tracked_frame(tracking))
+        first = float(video_zero)
         last = first + 1.0
         if not tracking.empty and "frame" in tracking.columns:
             last = max(last, float(pd.to_numeric(tracking["frame"], errors="coerce").max()))
@@ -418,16 +421,19 @@ def _flow_elapsed(session: Session, marker: str) -> float | None:
     return float(hit["elapsed_ms"].iloc[0])
 
 
-def _first_tracked_frame(tracking) -> int:
+def _first_tracked_frame(tracking, metadata: dict | None = None) -> int:
     """1 when the logger numbered this recording's frames from 1, else 0.
 
     The rule :meth:`SessionView.from_recording` uses for ``first_video_frame``:
     the tracking logger does ``_frame_count += 1`` before its first write,
-    while an ethogram counts video indices from 0.
+    while an ethogram counts video indices from 0. A file whose
+    ``# Frame Index`` header says ``video`` already holds video indices.
     """
     import pandas as pd
 
     if tracking.empty or "frame" not in tracking.columns:
+        return 0
+    if str((metadata or {}).get("Frame Index", "")).strip().lower() == "video":
         return 0
     frames = pd.to_numeric(tracking["frame"], errors="coerce").dropna()
     return 1 if len(frames) and frames.min() >= 1 else 0
@@ -473,7 +479,7 @@ def build_timeline(session: Session | None, view: SessionView | None = None) -> 
         # as an ethogram-only session of the same cohort does: frame 0 at 0,
         # not at the recorders' shared epoch plus the camera's start-up delay.
         # Otherwise a cohort range lands that delay apart in the two.
-        first = _first_tracked_frame(session.tracking)
+        first = _first_tracked_frame(session.tracking, getattr(session, "metadata", None))
         period = 1000.0 / session.frame_rate if session.frame_rate else 0.0
         # Extrapolated back when the first row is later than the first frame
         # (nothing was tracked at the very start): ms_of would clamp there.
@@ -487,7 +493,10 @@ def build_timeline(session: Session | None, view: SessionView | None = None) -> 
     # the time of video frame n - 1 and every device sat a frame off the video.
     shift = 0
     if view is not None:
-        shift = _first_tracked_frame(session.tracking) - view.first_video_frame
+        shift = (
+            _first_tracked_frame(session.tracking, getattr(session, "metadata", None))
+            - view.first_video_frame
+        )
     if shift and frame_map is not None:
         frame_map = FrameMap(
             frames=frame_map.frames - shift, ms=frame_map.ms, source=frame_map.source
