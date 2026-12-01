@@ -128,3 +128,55 @@ def test_a_stalled_camera_reaches_core_error_callbacks(tmp_path):
     core._multi_camera_manager._on_camera_error("cam_1", "capture loop crashed")
 
     assert seen == [("camera", "no frame for 5 s"), ("camera:cam_1", "capture loop crashed")]
+
+
+async def test_an_estop_while_start_connects_ends_in_error_and_does_not_start(tmp_path):
+    # LL-92: connect_hardware ends by setting READY itself, which covered the
+    # e-stop's ERROR and let the start carry on.
+    core = _core(tmp_path, SessionState.IDLE)
+    core._hardware_manager.emergency_stop = AsyncMock()
+
+    async def connect_then_estop():
+        await core.emergency_stop()
+        core._session.state = SessionState.READY  # what connect_hardware does
+        return {}
+
+    core.connect_hardware = connect_then_estop
+
+    with pytest.raises(RuntimeError, match="Emergency stop during start"):
+        await core.start_experiment()
+
+    assert core.state == SessionState.ERROR
+    assert not core._flow_engine.is_running
+    assert not core._data_recorder.is_recording
+
+
+async def test_an_estop_while_recorders_start_ends_in_error(tmp_path):
+    core = _core(tmp_path, SessionState.READY)
+    core._hardware_manager.emergency_stop = AsyncMock()
+    real_start = core._event_logger.start
+
+    async def start_then_estop(*args, **kwargs):
+        path = await real_start(*args, **kwargs)
+        await core.emergency_stop()
+        return path
+
+    core._event_logger.start = start_then_estop
+
+    with pytest.raises(RuntimeError, match="Emergency stop during start"):
+        await core.start_experiment()
+
+    assert core.state == SessionState.ERROR
+    assert not core._flow_engine.is_running
+
+
+def test_load_reads_a_non_ascii_file_as_utf8(tmp_path):
+    session = ExperimentSession()
+    session.metadata.name = "Bürger µ-test"
+    path = tmp_path / "x.glider"
+    session.save(str(path))
+
+    core = GliderCore()
+    core.load_session(str(path))
+
+    assert core.session.metadata.name == "Bürger µ-test"
