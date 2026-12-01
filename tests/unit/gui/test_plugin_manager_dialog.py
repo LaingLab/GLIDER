@@ -668,3 +668,72 @@ async def test_the_menu_survives_a_close_and_opens_a_fresh_window(qtbot, monkeyp
         assert win._plugins_dialog is opened[1]
     finally:
         win.deleteLater()
+
+
+async def test_closing_the_window_mid_install_does_not_touch_the_deleted_rows(qtbot, monkeypatch):
+    """The window deletes itself on close, but the install task runs on: when pip
+    finished it wrote to the deleted row and raised RuntimeError in the task.
+    The plugin must still be loaded for the rest of the app."""
+    import shiboken6
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication
+
+    manager = _FakeManager([PluginInfo(name="harp", enabled=True, loaded=True)])
+    release = asyncio.Event()
+
+    async def slow_install(entry, glider_version, on_output=None):
+        await release.wait()
+        on_output("Successfully installed glider-harp")  # pip still talking
+        return InstallResult(ok=True, message="Installed glider-harp.", output="done")
+
+    monkeypatch.setattr(dialog_module, "install", slow_install)
+    _fake_site_packages(monkeypatch, versions={"glider-harp": "0.1.0"}, entry_points=["harp"])
+
+    parent = QMainWindow()
+    qtbot.addWidget(parent)
+    dialog = PluginManagerDialog(index=INDEX, installed={}, plugin_manager=manager, parent=parent)
+    _card(dialog, "glider-harp").buttons()[0].click()
+    tasks = list(dialog._tasks)
+    await asyncio.sleep(0)
+
+    dialog.show()
+    dialog.close()
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert not shiboken6.isValid(dialog)
+
+    release.set()
+    await asyncio.gather(*tasks)  # raised RuntimeError before the guard
+
+    assert manager.loads == 1
+
+
+async def test_closing_the_window_mid_reload_does_not_touch_the_deleted_rows(qtbot, monkeypatch):
+    import shiboken6
+    from PySide6.QtCore import QEvent
+    from PySide6.QtWidgets import QApplication
+
+    release = asyncio.Event()
+
+    class _SlowReload(_FakeManager):
+        async def reload_plugin(self, name: str) -> bool:
+            await release.wait()
+            return True
+
+    manager = _SlowReload([PluginInfo(name="harp", enabled=True, loaded=True)])
+    _fake_site_packages(monkeypatch, versions={"glider-harp": "0.1.0"}, entry_points=["harp"])
+    parent = QMainWindow()
+    qtbot.addWidget(parent)
+    dialog = PluginManagerDialog(
+        index=INDEX, installed={"glider-harp": "0.1.0"}, plugin_manager=manager, parent=parent
+    )
+    dialog._on_reload_requested("glider-harp")
+    tasks = list(dialog._tasks)
+    await asyncio.sleep(0)
+
+    dialog.show()
+    dialog.close()
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert not shiboken6.isValid(dialog)
+
+    release.set()
+    await asyncio.gather(*tasks)
