@@ -1432,6 +1432,7 @@ class MainWindow(QMainWindow):
         """
         self._graph_view = NodeGraphView()
         self._graph_view.setMinimumSize(*_GRAPH_MIN_SIZE)
+        self._graph_view.dry_run_requested.connect(self._on_dry_run_clicked)
 
         # Create node editor controller
         self._node_editor = NodeEditorController(
@@ -2306,6 +2307,12 @@ class MainWindow(QMainWindow):
         stop_action.setShortcut(QKeySequence("Shift+F5"))
         stop_action.triggered.connect(self._on_stop_clicked)
         run_menu.addAction(stop_action)
+
+        # Walks the flow on the Dashboard's canvas without running it (LL-59).
+        self._dry_run_action = QAction("&Dry Run", self)
+        self._dry_run_action.setShortcut(QKeySequence("Ctrl+F5"))
+        self._dry_run_action.triggered.connect(self._on_dry_run_clicked)
+        run_menu.addAction(self._dry_run_action)
 
         run_menu.addSeparator()
 
@@ -4167,6 +4174,60 @@ class MainWindow(QMainWindow):
     def _on_start_clicked(self) -> None:
         self._run_async(self._start_async())
 
+    # --- Dry run ---
+
+    def _on_dry_run_clicked(self) -> None:
+        """Start a dry run of the flow on the canvas, or stop the one going."""
+        running = getattr(self, "_dry_run", None)
+        if running is not None and running.running:
+            running.stop()
+            return
+        if self._core.state.name not in ("IDLE", "READY"):
+            self._show_status_message("Dry run is for a stopped experiment", 4000)
+            return
+        if getattr(self, "_graph_view", None) is None or self._core.session is None:
+            return
+
+        from glider.gui.node_graph.dry_run import DryRun, plan_walk
+
+        session = self._core.session
+
+        def function_name(node_id: str) -> str:
+            config = session.get_node(node_id)
+            return ((config.state or {}).get("function_name") or "") if config else ""
+
+        order = plan_walk(self._graph_view.nodes, self._graph_view.connections, function_name)
+        if not order:
+            self._show_status_message(
+                "Nothing to walk: add a Start Experiment node and wire it up", 5000
+            )
+            return
+
+        self.switch_to_builder()  # the walk is on the Dashboard's canvas
+        dry_run = DryRun(self._graph_view, order, parent=self)
+        dry_run.stepped.connect(self._on_dry_run_step)
+        dry_run.finished.connect(self._on_dry_run_finished)
+        self._dry_run = dry_run
+        self._set_dry_running(True)
+        dry_run.start()
+
+    def _on_dry_run_step(self, index: int, total: int, node_id: str) -> None:
+        item = self._graph_view.nodes.get(node_id) if self._graph_view else None
+        name = item.title if item is not None else node_id
+        self._show_status_message(f"Dry run {index}/{total}: {name}", 0)
+
+    def _on_dry_run_finished(self) -> None:
+        self._set_dry_running(False)
+        self._show_status_message("Dry run finished", 3000)
+
+    def _set_dry_running(self, running: bool) -> None:
+        action = getattr(self, "_dry_run_action", None)
+        if action is not None:
+            action.setText("Stop &Dry Run" if running else "&Dry Run")
+        view = getattr(self, "_graph_view", None)
+        if view is not None:
+            view.set_dry_running(running)
+
     @Slot()
     def _on_pause_clicked(self) -> None:
         self._run_async(self._core.pause_experiment())
@@ -4498,11 +4559,10 @@ class MainWindow(QMainWindow):
         built); the tour renders those steps centered with no spotlight rather
         than failing.
         """
-        start_btn: QWidget | None = None
-        toolbar = getattr(self, "_toolbar", None)
-        start_action = getattr(self, "_start_action", None)
-        if toolbar is not None and start_action is not None:
-            start_btn = toolbar.widgetForAction(start_action)
+        # The canvas's Dry run button. This used to be the toolbar's Start, but
+        # that toolbar is never built any more, so the step spotlit nothing.
+        graph = getattr(self, "_graph_view", None)
+        dry_run_btn = graph._overlay.dry_run_btn if graph is not None else None
         landing = getattr(self, "_landing_page", None)
         return {
             "landing": landing.findChild(QFrame, "landingCard") if landing is not None else None,
@@ -4516,7 +4576,7 @@ class MainWindow(QMainWindow):
             "hardware": self._hardware_panel,
             "properties": self._properties_host,
             "camera": self._camera_panel,
-            "run": start_btn,
+            "run": dry_run_btn,
         }
 
     def _panel_tab_strip(self, side: str) -> QWidget | None:

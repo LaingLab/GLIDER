@@ -134,6 +134,19 @@ class _GraphOverlayControls(QWidget):
         self.zoom_out_btn = self._make_button("\u2212", "Zoom out")  # U+2212 minus, wider than '-'
         self.fit_btn = self._make_button("\u2922", "Fit to screen")  # U+2922 NW-SE arrow
 
+        # Walks the flow without running it (LL-59). Wider than the others:
+        # an icon alone would not say what it does.
+        self.dry_run_btn = self._make_button("▶ Dry run", "")
+        self.dry_run_btn.setFixedSize(92, 32)
+        self.dry_run_btn.setStyleSheet(
+            self.dry_run_btn.styleSheet().replace("font-size: 16px;", "font-size: 12px;")
+        )
+        self.dry_run_btn.setToolTip(
+            "Step through the flow, lighting each node in the order it would "
+            "run.\nTouches no hardware and records nothing."
+        )
+
+        layout.addWidget(self.dry_run_btn)
         layout.addWidget(self.zoom_in_btn)
         layout.addWidget(self.zoom_out_btn)
         layout.addWidget(self.fit_btn)
@@ -162,6 +175,7 @@ class _GraphOverlayControls(QWidget):
         """Resize the zoom/fit buttons (32 for a mouse, 44 for a fingertip)."""
         for btn in (self.zoom_in_btn, self.zoom_out_btn, self.fit_btn):
             btn.setFixedSize(side, side)
+        self.dry_run_btn.setFixedHeight(side)
         self.adjustSize()
 
     @staticmethod
@@ -208,6 +222,7 @@ class NodeGraphView(QGraphicsView):
 
     # Signals
     node_created = Signal(str, float, float)  # node_type, x, y
+    dry_run_requested = Signal()  # the overlay's Dry run button
     node_deleted = Signal(str)  # node_id
     node_selected = Signal(str)  # node_id
     node_moved = Signal(str, float, float)  # node_id, x, y
@@ -258,6 +273,7 @@ class NodeGraphView(QGraphicsView):
         self._overlay.zoom_in_btn.clicked.connect(self.zoom_in)
         self._overlay.zoom_out_btn.clicked.connect(self.zoom_out)
         self._overlay.fit_btn.clicked.connect(self.fit_to_screen)
+        self._overlay.dry_run_btn.clicked.connect(self.dry_run_requested)
         self._overlay.lock_btn.clicked.connect(lambda: self.set_locked(not self._locked))
         self._overlay.show()
         self._reposition_overlay()
@@ -579,6 +595,11 @@ class NodeGraphView(QGraphicsView):
             self._zoom = new_zoom
         finally:
             self.setTransformationAnchor(previous_anchor)
+
+    def set_dry_running(self, running: bool) -> None:
+        """Make the overlay's Dry run button say what clicking it does next."""
+        btn = self._overlay.dry_run_btn
+        btn.setText("■ Stop" if running else "▶ Dry run")
 
     def refresh_wires(self, node_id: str) -> None:
         """Redraw the wires on ``node_id`` after its ports moved in place.
