@@ -8,6 +8,8 @@ generating filenames that match the DataRecorder pattern.
 import logging
 import os
 import threading
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum, auto
@@ -68,24 +70,41 @@ ACTIVE_STATES = (RecordingState.RECORDING, RecordingState.PAUSED, RecordingState
 FPS_CORRECTION_TOLERANCE = 0.01
 
 
+#: A wall-clock interval further than this from the monotonic one is a clock
+#: step (NTP, DST-less manual change), not frame time.
+CLOCK_STEP_TOLERANCE_S = 1.0
+
+
 class FrameClock:
     """Measured frame rate from capture timestamps of the frames written.
 
     Only intervals between consecutive written frames count; ``break_()``
     (on pause) starts a new segment so paused time is excluded, and stop()'s
     writer drain never enters it.
+
+    Capture timestamps are wall-clock (``time.time()``), and the wall clock
+    can step: a +3-day NTP correction mid-run once measured 0.0035 fps and
+    the whole file was re-encoded at that rate. Each interval is therefore
+    checked against a monotonic clock read at the same tick, and one that
+    disagrees by more than ``CLOCK_STEP_TOLERANCE_S`` is not counted.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, monotonic: Callable[[], float] = time.perf_counter) -> None:
+        self._monotonic = monotonic
         self._last: float | None = None
+        self._last_mono = 0.0
         self._span = 0.0
         self._intervals = 0
 
     def tick(self, timestamp: float) -> None:
-        if self._last is not None and timestamp > self._last:
-            self._span += timestamp - self._last
-            self._intervals += 1
+        now = self._monotonic()
+        if self._last is not None:
+            interval = timestamp - self._last
+            if interval > 0 and abs(interval - (now - self._last_mono)) <= CLOCK_STEP_TOLERANCE_S:
+                self._span += interval
+                self._intervals += 1
         self._last = timestamp
+        self._last_mono = now
 
     def break_(self) -> None:
         self._last = None
@@ -118,11 +137,10 @@ def fix_video_fps(video_path: Path, correct_fps: float, codec: str) -> bool:
         codec: Preferred fourcc for the re-encode
 
     Returns:
-        True if successful
+        True if successful. False leaves the original untouched.
     """
+    temp_path = video_path.with_suffix(".temp.mp4")
     try:
-        temp_path = video_path.with_suffix(".temp.mp4")
-
         # Read original video
         cap = cv2.VideoCapture(str(video_path))
         if not cap.isOpened():
@@ -132,6 +150,9 @@ def fix_video_fps(video_path: Path, correct_fps: float, codec: str) -> bool:
         # Get video properties
         width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        # From the container index, not from decoding: a frame that fails to
+        # decode ends the copy loop below, and it must not end the video.
+        expected = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
 
         # Create new writer with correct FPS (falls back to a compatible codec)
         writer, _ = open_video_writer(temp_path, codec, correct_fps, (width, height))
@@ -141,14 +162,27 @@ def fix_video_fps(video_path: Path, correct_fps: float, codec: str) -> bool:
             return False
 
         # Copy all frames
+        copied = 0
         while True:
             ret, frame = cap.read()
             if not ret:
                 break
             writer.write(frame)
+            copied += 1
 
         cap.release()
         writer.release()
+
+        # A damaged frame mid-file stops cap.read(); replacing the original
+        # then cut a 300-frame video to 135 frames, and its frame-times CSV
+        # no longer matched. A wrong header rate is the lesser harm.
+        if copied == 0 or copied < expected:
+            logger.error(
+                f"FPS fix of {video_path} aborted: read {copied} of {expected} frames; "
+                f"keeping the original (header fps unchanged)"
+            )
+            temp_path.unlink(missing_ok=True)
+            return False
 
         # Replace original with fixed version
         os.replace(str(temp_path), str(video_path))
@@ -157,6 +191,10 @@ def fix_video_fps(video_path: Path, correct_fps: float, codec: str) -> bool:
 
     except Exception as e:
         logger.error(f"Failed to fix video FPS: {e}")
+        try:
+            temp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
         return False
 
 
@@ -254,7 +292,11 @@ class VideoRecorder:
         self._record_annotated = False  # Whether to also record annotated video
         self._buffer_size: int | None = None  # None = use default
         self._writer_error: BaseException | None = None
+        self._error_callback: Callable[[BaseException], None] | None = None
         self._clock = FrameClock()
+        # Capture timestamp -> 0-based index in the raw video, so the tracking
+        # CSV can name the MP4 frame a row belongs to (frame_index_of).
+        self._frame_index: dict[float, int] = {}
 
     @property
     def is_recording(self) -> bool:
@@ -395,6 +437,7 @@ class VideoRecorder:
         self._frame_count = 0
         self._annotated_frame_count = 0
         self._frame_ts = []
+        self._frame_index = {}
 
         # Get camera settings for video writer
         settings = self._camera.settings
@@ -481,11 +524,30 @@ class VideoRecorder:
         if self._state in (RecordingState.RECORDING, RecordingState.PAUSED):
             self._state = RecordingState.ERROR
         logger.error(f"VideoRecorder: writer aborted due to {exc!r}")
+        # The log alone reached nobody: the run carried on with no video.
+        callback = self._error_callback
+        if callback is not None:
+            try:
+                callback(exc)
+            except Exception:
+                logger.exception("VideoRecorder error callback raised")
+
+    def set_error_callback(self, callback: Callable[[BaseException], None] | None) -> None:
+        """Register a callback for a writer that aborted. Called on the writer thread."""
+        self._error_callback = callback
 
     @property
     def writer_error(self) -> BaseException | None:
         """The exception that caused the writer to abort, if any."""
         return self._writer_error
+
+    def frame_index_of(self, timestamp: float) -> int | None:
+        """0-based index in this run's raw video of the frame captured at *timestamp*.
+
+        None if that frame is not in the video (paused, dropped by a full
+        writer queue, or captured before the recording started).
+        """
+        return self._frame_index.get(timestamp)
 
     def _on_frame(self, frame: np.ndarray, timestamp: float) -> None:
         """
@@ -503,6 +565,7 @@ class VideoRecorder:
         if self._writer_thread is not None:
             if self._writer_thread.enqueue(frame.copy()):
                 self._frame_ts.append(timestamp)
+                self._frame_index[timestamp] = self._frame_count
                 self._frame_count += 1
                 self._clock.tick(timestamp)
             else:
@@ -554,7 +617,14 @@ class VideoRecorder:
             return None
 
         self._state = RecordingState.FINALIZING
+        try:
+            return self._finalize()
+        finally:
+            # A failure part-way must not leave FINALIZING behind: every later
+            # start() would treat the recorder as busy.
+            self._state = RecordingState.IDLE
 
+    def _finalize(self) -> Path | None:
         # Drain writer threads (flushes buffered frames) before releasing writers
         if self._writer_thread is not None:
             self._writer_thread.stop(timeout=30.0)
@@ -589,8 +659,6 @@ class VideoRecorder:
                 correct_video_fps(
                     self._annotated_file_path, self._recording_fps, annotated_fps, codec
                 )
-
-        self._state = RecordingState.IDLE
 
         logger.info(
             f"Stopped recording. Saved to {saved_path} "

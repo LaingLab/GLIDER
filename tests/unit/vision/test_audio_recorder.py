@@ -187,7 +187,13 @@ class TestMuxAudioVideo:
         audio_path.write_bytes(b"fake audio")
         muxed_path = video_path.with_name("video_muxed.mp4")
 
-        with patch("asyncio.create_subprocess_exec") as mock_exec:
+        # The mux runs the ffmpeg availability found, not a bare "ffmpeg": a
+        # Dock-launched macOS app has no Homebrew on PATH and never muxed.
+        brew = "/opt/homebrew/bin/ffmpeg"
+        with (
+            patch("asyncio.create_subprocess_exec") as mock_exec,
+            patch("glider.vision.audio_recorder.find_executable", return_value=brew),
+        ):
 
             async def fake_exec(*args, **kwargs):
                 # Simulate FFmpeg creating the output file
@@ -207,7 +213,7 @@ class TestMuxAudioVideo:
 
             assert result is True
             args = mock_exec.call_args_list[0][0]
-            assert args[0] == "ffmpeg"
+            assert args[0] == brew
             assert "-c:v" in args
             assert "copy" in args
             assert video_path.read_bytes() == b"muxed output"
