@@ -53,38 +53,42 @@ async def test_handle_flow_complete_captures_end_time_before_teardown():
         # Patch _set_all_devices_low to add 300ms of synthetic teardown
         # latency — simulates the variable-I/O cost on a real Pi.
         original = core._set_all_devices_low
+        teardown_started: list[float] = []
 
         async def slow_safe_state():
+            teardown_started.append(time.monotonic())
             await asyncio.sleep(0.3)
             await original()
 
         core._set_all_devices_low = slow_safe_state
 
         # Simulate a 0.5s flow. Capture flow-start, sleep, fire complete.
-        core._flow_start_monotonic = time.monotonic()
+        start = time.monotonic()
+        core._flow_start_monotonic = start
         await asyncio.sleep(0.5)
+        before_complete = time.monotonic()
         core._on_flow_complete()
+        after_complete = time.monotonic()
 
-        # _on_flow_complete schedules _handle_flow_complete as a task;
-        # wait for that task (including the 0.3s patched teardown) to
-        # finish. We poll the duration attribute since the test has no
-        # direct handle to the task.
-        deadline = time.monotonic() + 5.0
-        while core.last_flow_duration_s is None and time.monotonic() < deadline:
-            await asyncio.sleep(0.01)
+        # _on_flow_complete schedules _handle_flow_complete as a background
+        # task; wait for it (including the 0.3s patched teardown) to finish.
+        await asyncio.wait_for(asyncio.gather(*core._background_tasks), timeout=5.0)
 
         duration = core.last_flow_duration_s
         assert (
             duration is not None
         ), "last_flow_duration_s was never set after _on_flow_complete fired"
 
-        # The contract: duration reflects the flow's wall-clock work
-        # (0.5s), NOT the teardown (0.3s) that follows.
-        assert 0.48 < duration < 0.60, (
-            f"Flow duration {duration:.3f}s is wrong. Expected ~0.5s "
-            f"(the flow's logical duration). If it's near 0.8s the bug "
-            f"is back — the timer is capturing teardown latency too."
+        # The contract: the end is stamped synchronously inside
+        # _on_flow_complete, before the (0.3s) teardown starts. Bracketing
+        # the stamp by the call, rather than asserting a ~0.5s window, keeps
+        # this exact on a slow runner, where the sleep itself can overshoot.
+        end = start + duration
+        assert before_complete <= end <= after_complete, (
+            f"Flow end was stamped {end - after_complete:+.3f}s after "
+            f"_on_flow_complete returned — the timer is capturing teardown latency."
         )
+        assert teardown_started and end <= teardown_started[0]
     finally:
         await core.shutdown()
 
@@ -99,12 +103,22 @@ async def test_stop_experiment_captures_end_time_before_teardown():
     await core.initialize()
 
     try:
+        original_engine_stop = core._flow_engine.stop
         original = core._set_all_devices_low
+        teardown_started: list[float] = []
+
+        # The flow engine stop is the first teardown step; the slow
+        # safe-state makes a regression (end stamped after teardown) a
+        # 0.3s difference rather than a tie on a coarse clock.
+        async def engine_stop(*args, **kwargs):
+            teardown_started.append(time.monotonic())
+            return await original_engine_stop(*args, **kwargs)
 
         async def slow_safe_state():
             await asyncio.sleep(0.3)
             await original()
 
+        core._flow_engine.stop = engine_stop
         core._set_all_devices_low = slow_safe_state
 
         # The session needs to exist for _stop_experiment_locked to run.
@@ -112,16 +126,23 @@ async def test_stop_experiment_captures_end_time_before_teardown():
         assert core.session is not None
 
         # Simulate 0.5s of running flow, then user clicks STOP.
-        core._flow_start_monotonic = time.monotonic()
+        start = time.monotonic()
+        core._flow_start_monotonic = start
         await asyncio.sleep(0.5)
+        before_stop = time.monotonic()
         await core.stop_experiment()
 
         duration = core.last_flow_duration_s
         assert duration is not None, "last_flow_duration_s was never set after stop_experiment"
-        assert 0.48 < duration < 0.60, (
-            f"Stop-experiment duration {duration:.3f}s is wrong. "
-            f"Expected ~0.5s. If it's near 0.8s the teardown latency "
-            f"is leaking into the reported duration."
+        # Bracket the stamp between the STOP click and the first teardown
+        # step instead of asserting a ~0.5s window: a slow CI runner can
+        # oversleep the 0.5s by far more than the 0.3s teardown (macOS has
+        # measured 1.17s), which says nothing about where the stamp is taken.
+        end = start + duration
+        assert teardown_started, "stop_experiment never stopped the flow engine"
+        assert before_stop <= end <= teardown_started[0], (
+            f"Stop-experiment end was stamped {end - teardown_started[0]:+.3f}s "
+            f"after teardown began — teardown latency is leaking into the duration."
         )
     finally:
         await core.shutdown()

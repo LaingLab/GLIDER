@@ -112,8 +112,12 @@ async def test_cancelling_caller_cancels_flow_loop_task(fl):
 async def test_stop_clears_active():
     loop = asyncio.get_running_loop()
     flow_loop.start(home_loop=loop)
-    assert flow_loop.active() is not None
-    flow_loop.stop()
+    try:
+        assert flow_loop.active() is not None
+    finally:
+        # Even on failure: a leaked process-wide loop thread would make every
+        # later test hop onto it.
+        flow_loop.stop()
     assert flow_loop.active() is None
     assert await Probe().where() is threading.current_thread()
 

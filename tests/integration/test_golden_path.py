@@ -27,7 +27,7 @@ async def test_save_reopen_run_and_stop_produces_clean_artifacts(tmp_path: Path)
         authoring_core.flow_engine.create_node(
             node_id="delay",
             node_type="Delay",
-            state={"duration_seconds": 30.0, "use_input": False},
+            state={"duration": 30.0},
         )
         authoring_core.flow_engine.create_connection(
             connection_id="start-to-delay",

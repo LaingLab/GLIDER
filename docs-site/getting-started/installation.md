@@ -55,6 +55,12 @@ Run it again at any time to update.
     Re-running the installer installs exactly the extras you pass, plus the
     platform's own. An extra you added last time and leave out now is removed.
 
+!!! note "The dev preview"
+    `--channel dev` (`-Channel dev` on Windows) installs the `dev` branch, where
+    new work lands before it reaches `main`. Re-running the installer without
+    the flag keeps updating whichever branch you are on, and so does GLIDER's
+    own update check. `--channel main` moves back.
+
 When it finishes, it prints the command that starts GLIDER.
 
 ### By hand
@@ -173,8 +179,8 @@ Video recording relies on **FFmpeg**. Install it once:
 
 === "From source"
 
-    GLIDER compares your copy with the `main` branch on GitHub at launch and
-    offers to pull any new changes (**Help → Check for Updates…**). If an
+    GLIDER compares your copy with its branch on GitHub (`main`, or `dev` for
+    the dev preview) at launch and offers to pull any new changes (**Help → Check for Updates…**). If an
     update changes GLIDER's dependencies, it says so: re-run the installer.
 
     Or re-run the [one-command installer](#one-command) with the same extras, or
