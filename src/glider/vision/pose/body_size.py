@@ -46,15 +46,19 @@ def body_span(xy: np.ndarray) -> np.ndarray:
     """Diagonal of the keypoints' bounding box, in pixels, over the last two axes.
 
     ``xy`` is ``(..., K, 2)``. Keypoints at exactly (0, 0) are how Ultralytics
-    reports one it could not place, so they are left out with the NaNs; fewer
-    than two placed keypoints give NaN, which means "unknown", not "small".
+    reports one it could not place, so they are left out with the NaNs. A span
+    needs at least half the skeleton (and two keypoints) placed; fewer give
+    NaN, which means "unknown", not "small". With the body occluded, the nose
+    and ears alone span a head's width, and that blanked well-tracked frames
+    as too small to be the animal.
     """
     xy = np.asarray(xy, dtype=float)
     placed = np.isfinite(xy).all(axis=-1) & (xy != 0).any(axis=-1)
     lo = np.where(placed[..., None], xy, np.inf).min(axis=-2)
     hi = np.where(placed[..., None], xy, -np.inf).max(axis=-2)
     span = np.hypot(*np.moveaxis(hi - lo, -1, 0))
-    return np.where(placed.sum(axis=-1) >= 2, span, np.nan)
+    needed = max(2, -(-xy.shape[-2] // 2))
+    return np.where(placed.sum(axis=-1) >= needed, span, np.nan)
 
 
 def reference_span(spans: np.ndarray) -> float | None:

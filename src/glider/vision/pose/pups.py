@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import zipfile
 import zlib
 from collections.abc import Callable
@@ -38,6 +39,8 @@ from scipy.optimize import linear_sum_assignment
 
 from glider.core.fileio import atomic_write_bytes
 from glider.vision.pose.consolidate import ConsolidationResult, Fragment, consolidate
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "CENTROID",
@@ -384,7 +387,6 @@ def track_video_pups(
         model, video, device=resolved, progress_cb=progress_cb, cancel_cb=cancel_cb
     )
     fps = _video_fps(video)
-    result, blobs = track_pups(frames, n_pups=litter_size, fps=fps)
     meta = {
         "model": Path(model_path).name,
         "litter_size": int(litter_size),
@@ -394,5 +396,22 @@ def track_video_pups(
         "glider_version": __version__,
     }
     out = pups_path(video)
+    if not any(frames):
+        # A control video, or one from before the pups were placed. Raising
+        # here failed it on every batch and, with nothing saved, re-segmented
+        # it on every resume. Saved as "no pup seen", which is the answer.
+        logger.warning("%s: no pup found in any frame; saving empty pup tracks", video.name)
+        n = len(frames)
+        save_pups(
+            out,
+            PupTracks(
+                xy=np.full((litter_size, n, 2), np.nan),
+                outlines=[[] for _ in range(n)],
+                stitched=np.zeros((litter_size, n), bool),
+                meta={**meta, "no_pups_found": True},
+            ),
+        )
+        return out
+    result, blobs = track_pups(frames, n_pups=litter_size, fps=fps)
     save_pups(out, tracks_from_result(result, blobs, n_pups=litter_size, meta=meta))
     return out
