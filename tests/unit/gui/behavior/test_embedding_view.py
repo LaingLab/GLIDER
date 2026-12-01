@@ -207,3 +207,45 @@ def test_points_are_capped_so_a_huge_cloud_stays_interactive(qtbot):
     view.set_artifact(big)
     assert view.drawn_point_count() <= EmbeddingView.MAX_POINTS
     assert view.drawn_point_count() > 0
+
+
+def test_capping_never_drops_a_rare_class(qtbot):
+    """Striding 20k rows down to the cap skipped any class rarer than the
+    stride -- out of the cloud and out of the legend (LL-99)."""
+    from glider.analysis.behavior.embedding import EmbeddingArtifact
+
+    labels = np.array(["walk"] * 20_000, dtype=object)
+    labels[7] = "rear"  # one row, between two stride points
+    art = EmbeddingArtifact(
+        method="pca",
+        scaler=None,
+        reducer=None,
+        coords=np.random.default_rng(3).normal(0, 1, (20_000, 3)),
+        labels=labels,
+        feature_names=["f"],
+    )
+    view = EmbeddingView()
+    qtbot.addWidget(view)
+    view.set_artifact(art)
+    assert view.class_names() == ["rear", "walk"]
+    assert "rear" in {str(v) for v in view._labels}
+    assert view.drawn_point_count() <= EmbeddingView.MAX_POINTS + 2
+
+
+def test_labels_that_do_not_match_the_points_are_not_drawn(qtbot):
+    """Misaligned labels would colour points as the wrong behaviour."""
+    from glider.analysis.behavior.embedding import EmbeddingArtifact
+
+    art = EmbeddingArtifact(
+        method="pca",
+        scaler=None,
+        reducer=None,
+        coords=np.zeros((10, 3)),
+        labels=np.array(["a"] * 9),
+        feature_names=["f"],
+    )
+    view = EmbeddingView()
+    qtbot.addWidget(view)
+    view.set_artifact(art)
+    assert view.has_data() is False
+    view.repaint()  # and painting the empty state does not raise

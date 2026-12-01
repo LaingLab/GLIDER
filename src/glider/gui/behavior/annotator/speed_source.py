@@ -3,7 +3,8 @@
 The annotator has never read pose data: it is handed proposed clips and the
 paths to write labels to, and nothing else. Showing a speed trace means
 reading the same pose CSVs the sampler already read, so this module owns that
--- and only that. It has no Qt and no OpenCV, which keeps it testable without
+-- and only that. It has no Qt (OpenCV only to read a video's frame rate,
+and only when handed a video), which keeps it testable without
 an event loop and keeps the threading question (whose answer is "on a worker")
 out of the data layer entirely.
 
@@ -109,18 +110,33 @@ def load_session_speed(
     *,
     px_per_mm: float | None = None,
     fps: float | None = None,
+    video: Path | str | None = None,
 ) -> SessionSpeed:
     """Read a pose CSV and compute its causal speed trace.
 
     This is the expensive call -- the CSVs run to tens of megabytes -- and is
-    why :class:`SpeedCache` exists. ``fps`` defaults to the rate recorded
-    alongside the pose data.
+    why :class:`SpeedCache` exists.
+
+    The rate, when ``fps`` is not given, is ``video``'s own (its container
+    header), then the rate recorded beside the pose CSV, then *none*. The
+    video comes first because that is the rate scoring converts a cm/s cut-off
+    with, so a value here crosses the dart line exactly where scoring's does.
+    Never the 30 fps default: on a 15.6 fps session with no sidecar that
+    doubled every cm/s reading while still claiming to be calibrated. With no
+    known rate the trace stays in px/frame and says so.
     """
     from glider.analysis.behavior.classify.speed_state import causal_speed_series
-    from glider.vision.pose.dlc import from_dlc_csv
+    from glider.vision.pose.dlc import fps_for_csv, from_dlc_csv
 
     pose = from_dlc_csv(Path(pose_csv))
-    rate = fps if fps is not None else getattr(pose, "fps", None)
+    rate = fps
+    if rate is None and video is not None:
+        # The same reader scoring uses, so the two cannot disagree on a rate.
+        from glider.analysis.behavior.classify import _video_fps
+
+        rate = _video_fps(video)
+    if rate is None:
+        rate = fps_for_csv(Path(pose_csv))
     return SessionSpeed(
         px_per_frame=causal_speed_series(pose.xy),
         fps=float(rate) if rate else 0.0,

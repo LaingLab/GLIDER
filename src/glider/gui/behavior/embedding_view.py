@@ -44,9 +44,10 @@ _PALETTE = [
 class EmbeddingView(QWidget):
     """A draggable 3D scatter of ``EmbeddingArtifact.coords``."""
 
-    #: Points drawn at most. The artifact already caps its own sample at
-    #: 20,000; repainting that many on every drag frame makes rotation crawl,
-    #: and the shape of a cloud is legible from a fraction of it.
+    #: Points drawn at most (plus one per class, see set_artifact). The
+    #: artifact already caps its own sample at 20,000; repainting that many on
+    #: every drag frame makes rotation crawl, and the shape of a cloud is
+    #: legible from a fraction of it.
     MAX_POINTS = 4000
 
     def __init__(self, parent=None):
@@ -87,10 +88,21 @@ class EmbeddingView(QWidget):
         if coords.shape[1] < 3:
             coords = np.hstack([coords, np.zeros((len(coords), 3 - coords.shape[1]))])
 
+        if labels.ndim != 1 or len(labels) != len(coords):
+            # Misaligned labels would colour points as the wrong behaviour (or
+            # raise on every repaint); show nothing rather than a wrong cloud.
+            self._coords = self._labels = None
+            self._names = []
+            self.update()
+            return
+
         if len(coords) > self.MAX_POINTS:
-            # Evenly spaced rather than random: deterministic across repaints,
-            # and it cannot accidentally drop a whole small class.
+            # Evenly spaced rather than random: deterministic across repaints.
+            # Striding alone drops a class rarer than the stride -- from the
+            # legend too -- so each class's first row is kept as well.
             keep = np.linspace(0, len(coords) - 1, self.MAX_POINTS).astype(int)
+            _, first = np.unique(labels.astype(str), return_index=True)
+            keep = np.union1d(keep, first)
             coords, labels = coords[keep], labels[keep]
 
         self._coords = coords

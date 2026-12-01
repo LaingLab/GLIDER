@@ -211,6 +211,15 @@ class KeypointEditorDialog(QDialog):
 
     def _validate(self) -> None:
         problem = self._schema.problem()
+        if problem is None:
+            # Both callers write names() into a comma-separated field. A comma
+            # inside a name splits it into two keypoints there and shifts every
+            # index after it by one -- the silent order mismatch this dialog
+            # exists to prevent.
+            for i, kp in enumerate(self._schema.keypoints):
+                if "," in kp.name:
+                    problem = f"keypoint {i} ('{kp.name}') contains a comma"
+                    break
         self._problem.setText(problem or "")
         self._ok.setEnabled(problem is None)
 

@@ -183,3 +183,11 @@ class TestEditorDialog:
         assert not path.isEmpty()
         rect = path.boundingRect()
         assert rect.width() > 0 and rect.height() > 0
+
+    def test_a_comma_in_a_name_blocks_confirmation(self, qtbot):
+        """The names go into a comma-separated field: 'tail, base' became two
+        keypoints there and shifted every later index by one (LL-99)."""
+        schema = KeypointSchema([Keypoint("nose", 0.5, 0.1), Keypoint("tail, base", 0.5, 0.9)])
+        editor = self._editor(qtbot, schema)
+        assert editor._ok.isEnabled() is False
+        assert "comma" in editor._problem.text()

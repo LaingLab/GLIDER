@@ -199,3 +199,54 @@ def test_cache_keys_are_paths_however_they_are_spelled(tmp_path):
     video = tmp_path / "v.mp4"
     cache.store(str(video), _session([1.0]))
     assert cache.state(video) == "ready"
+
+
+# ---------------------------------------------------------------------------
+# Frame rate: the video's own, never an assumed 30 (LL-99)
+# ---------------------------------------------------------------------------
+
+
+def _write_video(path, fps, n_frames=30):
+    cv2 = pytest.importorskip("cv2")
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), fps, (32, 24))
+    for _ in range(n_frames):
+        writer.write(np.zeros((24, 32, 3), dtype=np.uint8))
+    writer.release()
+    return path
+
+
+def test_no_known_frame_rate_stays_in_pixels(tmp_path):
+    """No sidecar and no video: the rate is unknown. It used to fall back to
+    30 fps and report cm/s as if calibrated."""
+    from glider.vision.pose.dlc import meta_path
+
+    path = _write_pose(tmp_path)
+    meta_path(path).unlink()  # as on the TRH jump sessions: no sidecar
+    s = load_session_speed(path, px_per_mm=2.0)
+    assert s.is_calibrated is False
+    assert s.unit == PX_PER_FRAME
+
+
+def test_the_video_rate_is_used_when_no_fps_is_given(tmp_path):
+    """A 15 fps session without a sidecar read every cm/s value double."""
+    from glider.vision.pose.dlc import meta_path
+
+    path = _write_pose(tmp_path)
+    meta_path(path).unlink()
+    video = _write_video(tmp_path / "s.avi", 15.0)
+    s = load_session_speed(path, px_per_mm=2.0, video=video)
+    assert s.fps == pytest.approx(15.0)
+    assert s.unit == CM_PER_S
+    # 5 px/frame * 15 fps / 2 px/mm / 10 = 3.75 cm/s once the trace settles.
+    assert s.at(20) == pytest.approx(5.0 * 15.0 / 2.0 / 10.0)
+
+
+def test_the_video_rate_wins_over_the_pose_sidecar(tmp_path):
+    """Scoring converts cut-offs with the video's rate; the trace must too."""
+    from glider.vision.pose.dlc import read_pose_meta
+
+    path = _write_pose(tmp_path)
+    assert read_pose_meta(path)["fps"] == 30.0  # the sidecar says 30
+    video = _write_video(tmp_path / "s.avi", 15.0)
+    assert load_session_speed(path, px_per_mm=2.0, video=video).fps == pytest.approx(15.0)
+    assert load_session_speed(path, px_per_mm=2.0).fps == pytest.approx(30.0)
