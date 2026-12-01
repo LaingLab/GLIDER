@@ -1407,7 +1407,11 @@ class CVProcessor:
         current_ids = set()
         for obj in tracked:
             current_ids.add(obj.track_id)
-            if obj.track_id not in self._trail_history:
+            # A name just re-attached after a gap, or moved to another
+            # detection, did not travel from its last point in one frame:
+            # start its trail afresh, or the jump reads as a speed spike.
+            flags = set(obj.identity_flag.split("+"))
+            if obj.track_id not in self._trail_history or flags & {"stitched", "relabeled"}:
                 self._trail_history[obj.track_id] = []
             self._trail_history[obj.track_id].append(obj.centroid)
             # Limit trail length
