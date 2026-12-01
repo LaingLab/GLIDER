@@ -1187,7 +1187,7 @@ class MainWindow(QMainWindow):
         A restart rather than a live re-probe: the availability probes are
         memoized, and the tool windows import their stacks once.
         """
-        from glider.plugins.installer import install_extra
+        from glider.plugins.installer import InstallResult, install_extra
 
         def _status(message: str, busy: bool) -> None:
             for page in self._tool_pages():
@@ -1196,10 +1196,16 @@ class MainWindow(QMainWindow):
         _status(f"Installing the {extra} extra…", True)
 
         async def _install() -> None:
-            result = await install_extra(
-                extra,
-                on_output=lambda line: _status(line[-120:], True),
-            )
+            try:
+                result = await install_extra(
+                    extra,
+                    on_output=lambda line: _status(line[-120:], True),
+                )
+            except Exception as exc:  # noqa: BLE001 - report it; never leave the card busy
+                # Unreported, the card's Install button stayed disabled on
+                # "Installing…" for the rest of the session.
+                logger.exception("Installing the %s extra failed", extra)
+                result = InstallResult(ok=False, message=f"The install could not run: {exc}")
             # The dialogs run a nested event loop, and the restart closes the
             # window; inside this task both deadlock qasync ("Cannot enter into
             # task"), so they run on the next turn of the Qt loop instead.
@@ -1380,8 +1386,9 @@ class MainWindow(QMainWindow):
             self._show_experiment_tab()
 
     def _on_landing_new(self) -> None:
-        self._on_new()
-        self._leave_landing()
+        # Stays put when New was refused or its save prompt cancelled, as Open does.
+        if self._on_new():
+            self._leave_landing()
 
     def _on_landing_open(self) -> None:
         """*Open Experiment...* from the landing page.
@@ -3917,6 +3924,12 @@ class MainWindow(QMainWindow):
     # --- Hardware operations ---
 
     def _on_connect_hardware(self) -> None:
+        # Hardware > Connect All, the toolbar's Connect and the palette reach
+        # here at any time. Connecting sets every board and device up again,
+        # under the flow; the core refuses a recorded run on its own, but not
+        # a Control-tab function, which runs with the session IDLE.
+        if self._refuse_while_running("connect the hardware"):
+            return
         self._run_async(self._connect_hardware_async())
 
     async def _connect_hardware_async(self) -> None:
@@ -3942,6 +3955,11 @@ class MainWindow(QMainWindow):
             self._notify_user("Connection Error", str(e), level="critical")
 
     def _on_disconnect_hardware(self) -> None:
+        # Drops every board out from under a live run; the hardware tree already
+        # withholds its per-board Disconnect then. Emergency Stop is the way to
+        # cut the outputs mid-run.
+        if self._refuse_while_running("disconnect the hardware"):
+            return
         self._run_async(self._core.hardware_manager.disconnect_all())
 
     # --- Camera operations ---
@@ -4988,7 +5006,18 @@ class MainWindow(QMainWindow):
         """Install the CUDA torch build in the background, then offer a restart."""
         from PySide6.QtWidgets import QProgressDialog
 
+        from glider.plugins.installer import InstallResult
         from glider.vision.gpu_setup import install_cuda_torch
+
+        # The progress window is not modal, so Device Check, the Tools card and
+        # the menu stay live under it. A second click would start a second pip
+        # swapping the same torch at the same time.
+        if getattr(self, "_gpu_install_running", False):
+            QMessageBox.information(
+                self, "Install GPU Support", "GPU support is already being installed."
+            )
+            return
+        self._gpu_install_running = True
 
         progress = QProgressDialog("Installing GPU support…", "", 0, 0, self)
         progress.setWindowTitle("Enable GPU Support")
@@ -4999,9 +5028,15 @@ class MainWindow(QMainWindow):
         progress.show()
 
         async def _install() -> None:
-            result = await install_cuda_torch(
-                driver, on_output=lambda line: progress.setLabelText(line[-120:])
-            )
+            try:
+                result = await install_cuda_torch(
+                    driver, on_output=lambda line: progress.setLabelText(line[-120:])
+                )
+            except Exception as exc:  # noqa: BLE001 - report it; never strand the dialog
+                # The progress window has no Cancel button, so an exception
+                # left here would leave it up for good.
+                logger.exception("Installing GPU support failed")
+                result = InstallResult(ok=False, message=f"The install could not run: {exc}")
             # Dialogs and the restart cannot run inside this task (see
             # _on_install_extra), so they wait for the next turn of the loop.
             QTimer.singleShot(0, lambda: self._after_cuda_torch(progress, result))
@@ -5009,6 +5044,7 @@ class MainWindow(QMainWindow):
         self._run_async(_install())
 
     def _after_cuda_torch(self, progress, result) -> None:
+        self._gpu_install_running = False
         progress.close()
         if not result.ok:
             box = QMessageBox(

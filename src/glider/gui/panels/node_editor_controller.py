@@ -641,6 +641,11 @@ class NodeEditorController(QObject):
                     saved_action = node_config.state.get("action_name", "")
                 if saved_action:
                     action_combo.setCurrentText(saved_action)
+                else:
+                    # addItems selected the device's first action, which the
+                    # node does not have: it runs "No action specified". Show
+                    # the empty action the node actually holds.
+                    action_combo.setCurrentIndex(-1)
                 action_combo.currentTextChanged.connect(
                     lambda txt, nid=node_id: self._on_node_property_changed(nid, "action_name", txt)
                 )
@@ -850,9 +855,10 @@ class NodeEditorController(QObject):
                 pwm_spin.setRange(lo, hi)
                 if spec is not None:
                     pwm_spin.setSingleStep(max(1, spec.step))
-                saved_value = 0
+                # With nothing saved the node writes its own default (1), not 0.
+                saved_value = 1
                 if node_config and node_config.state:
-                    saved_value = node_config.state.get("value", 0)
+                    saved_value = node_config.state.get("value", 1)
                 pwm_spin.setValue(int(saved_value))
                 pwm_spin.valueChanged.connect(
                     lambda val, nid=node_id: self._on_node_property_changed(nid, "value", val)
