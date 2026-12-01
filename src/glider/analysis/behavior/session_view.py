@@ -223,6 +223,33 @@ def _find_upward(start: Path, name: str) -> Path | None:
     return None
 
 
+def _recorded_or_moved(recorded: str, folder: Path, what: str) -> Path | None:
+    """The file ``run.json`` recorded, or the same file where it moved to.
+
+    The manifest holds absolute paths, and a project adoption
+    (``core/adopt.py``) moves the video and pose CSV into ``sessions/<id>/``
+    without rewriting it -- the outputs themselves are never edited. The file
+    keeps its name, and it lands in the session folder above the run's own,
+    so it is looked for by name a few folders up. A name, not a stem: the
+    search can only ever find this file, never another animal's.
+    """
+    path = Path(recorded)
+    try:
+        if path.is_file():
+            return path
+    except OSError:
+        pass
+    # The manifest may have been written on another OS; take the last
+    # component either way.
+    name = recorded.replace("\\", "/").rsplit("/", 1)[-1]
+    found = _find_upward(folder, name) if name else None
+    if found is not None:
+        logger.info("the %s recorded in run.json has moved; using %s", what, found)
+    else:
+        logger.info("the %s recorded in run.json is unreachable: %s", what, recorded)
+    return found
+
+
 def find_session_video(ethogram_csv: Path | str, pose_path: Path | None = None) -> Path | None:
     """A video whose frame *n* is this session's frame *n*, if one exists.
 
@@ -241,11 +268,9 @@ def find_session_video(ethogram_csv: Path | str, pose_path: Path | None = None) 
 
     recorded = (read_run_manifest(folder) or {}).get("video")
     if recorded:
-        try:
-            if Path(recorded).is_file():
-                return Path(recorded)
-        except OSError:
-            logger.info("the video recorded in run.json is unreachable: %s", recorded)
+        found = _recorded_or_moved(str(recorded), folder, "video")
+        if found is not None:
+            return found
 
     stem = folder.name
     roots = [pose_path.parent] if pose_path is not None else []
@@ -290,12 +315,9 @@ def find_session_poses(ethogram_csv: Path | str) -> Path | None:
     manifest = read_run_manifest(folder) or {}
     recorded = manifest.get("pose_csv")
     if recorded:
-        path = Path(recorded)
-        try:
-            if path.is_file():
-                return path
-        except OSError:
-            logger.info("the pose CSV recorded in run.json is unreachable: %s", recorded)
+        found = _recorded_or_moved(str(recorded), folder, "pose CSV")
+        if found is not None:
+            return found
 
     beside = sorted(folder.glob("*DLC_*.csv"))
     if beside:

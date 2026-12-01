@@ -273,6 +273,31 @@ def _batch_name(path: Path, root: Path, session_ids: list[str], media: set[str])
     return top
 
 
+def _animals_destination(
+    path: Path, root: Path, session_ids: list[str], media: set[str]
+) -> tuple[Path, str, str] | None:
+    """Where a file inside a multi-animal ``<pose stem>_animals/`` folder goes.
+
+    The per-animal CSVs (``animal0.csv`` ...) carry no session name, and
+    ``find_pose_csvs`` only looks for the folder beside the video. Filed by
+    name they were left behind (or flattened into the session folder), so the
+    pose CSV moved and its animals did not: a multi-animal session came out of
+    adoption with no tracks. The folder therefore travels whole, to wherever
+    the pose CSV it is named for lands.
+    """
+    folder = path.parent
+    if folder == root or not folder.name.lower().endswith("_animals"):
+        return None
+    match = _session_for(folder.name, session_ids)
+    if match is None or not match[1]:
+        return None
+    session_id = match[0]
+    session_dir = root / "sessions" / session_id
+    batch = _batch_name(folder, root, session_ids, media)
+    base = session_dir / _RUNS_DIR / batch if batch else session_dir
+    return base / folder.name / path.name, session_id, "multi-animal pose"
+
+
 def _destination(
     path: Path, root: Path, session_ids: list[str], media: set[str]
 ) -> tuple[Path, str, str] | None:
@@ -283,6 +308,10 @@ def _destination(
     name = path.name
     if name in _COHORT_FILES or (name.startswith("adopt_reversal") and name.endswith(".json")):
         return None
+
+    animals = _animals_destination(path, root, session_ids, media)
+    if animals is not None:
+        return animals
 
     suffix = path.suffix.lower()
 

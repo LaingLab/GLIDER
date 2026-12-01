@@ -367,13 +367,18 @@ class ExperimentDialog(QDialog):
 
     def _connect_signals(self) -> None:
         """Connect internal signals."""
-        # Experiment info changes
-        self._name_edit.textChanged.connect(self._on_info_changed)
-        self._protocol_combo.currentTextChanged.connect(self._on_info_changed)
-        self._experimenter_edit.textChanged.connect(self._on_info_changed)
-        self._lab_edit.textChanged.connect(self._on_info_changed)
-        self._project_edit.textChanged.connect(self._on_info_changed)
-        self._notes_edit.textChanged.connect(self._on_info_changed)
+        # Experiment info changes. Each widget writes only its own field: the
+        # Experiment tab and Experiment > Settings are two forms on one
+        # session, and only a type change refreshes the other, so a form that
+        # wrote every widget back would undo the other form's edits.
+        self._name_edit.textChanged.connect(lambda: self._on_info_changed("name"))
+        self._protocol_combo.currentTextChanged.connect(
+            lambda: self._on_info_changed("experiment_type")
+        )
+        self._experimenter_edit.textChanged.connect(lambda: self._on_info_changed("experimenter"))
+        self._lab_edit.textChanged.connect(lambda: self._on_info_changed("lab"))
+        self._project_edit.textChanged.connect(lambda: self._on_info_changed("project"))
+        self._notes_edit.textChanged.connect(lambda: self._on_info_changed("notes"))
 
         # Save directory
         self._browse_dir_btn.clicked.connect(self._on_browse_directory)
@@ -450,20 +455,28 @@ class ExperimentDialog(QDialog):
         else:
             self._active_subject_label.setText("None")
 
-    def _on_info_changed(self) -> None:
-        """Handle experiment info changes."""
+    def _field_value(self, field: str) -> str:
+        """What the form shows for one metadata *field*, as it is stored."""
+        if field == "experiment_type":
+            protocol = self._protocol_combo.currentText().strip()
+            # "None" is the no-protocol row's label, never a protocol of its own.
+            return "" if protocol.casefold() == "none" else protocol
+        if field == "notes":
+            return self._notes_edit.toPlainText()
+        edits = {
+            "name": self._name_edit,
+            "experimenter": self._experimenter_edit,
+            "lab": self._lab_edit,
+            "project": self._project_edit,
+        }
+        return edits[field].text()
+
+    def _on_info_changed(self, field: str) -> None:
+        """Write the one metadata *field* whose widget was edited."""
         if self._updating:
             return
 
-        metadata = self._session.metadata
-        metadata.name = self._name_edit.text()
-        protocol = self._protocol_combo.currentText().strip()
-        # "None" is the no-protocol row's label, never a protocol of its own.
-        metadata.experiment_type = "" if protocol.casefold() == "none" else protocol
-        metadata.experimenter = self._experimenter_edit.text()
-        metadata.lab = self._lab_edit.text()
-        metadata.project = self._project_edit.text()
-        metadata.notes = self._notes_edit.toPlainText()
+        setattr(self._session.metadata, field, self._field_value(field))
 
         # Not mark_dirty(): its change signal would refresh every form, this
         # one included, mid-keystroke. The window marks it dirty on

@@ -190,6 +190,80 @@ async def test_a_serializer_written_file_still_opens(core, tmp_path: Path):
     assert reopened.cv_processor.settings.model_path == "/m.pt"
 
 
+#: A file as the old ``save_experiment`` wrote it for a real rig: the board's
+#: ``type`` is the driver *class* name ("telemetrix"), not the registered
+#: driver ("arduino"), and nodes carry dotted class paths.
+_OLD_RIG_FILE = {
+    "schema_version": "1.0.0",
+    "metadata": {"name": "Old rig", "created": "2024-01-01T00:00:00"},
+    "hardware": {
+        "boards": [{"id": "b1", "type": "telemetrix", "port": "COM3", "settings": {}}],
+        "devices": [{"id": "led", "type": "DigitalOutput", "board_id": "b1", "pin": 13}],
+    },
+    "flow": {
+        "nodes": [
+            {
+                "id": "start",
+                "type": "glider.nodes.experiment_nodes.StartExperimentNode",
+                "title": "Start",
+                "position": {"x": 0, "y": 0},
+            },
+            {
+                "id": "end",
+                "type": "glider.nodes.experiment_nodes.EndExperimentNode",
+                "title": "End",
+                "position": {"x": 250, "y": 0},
+            },
+        ],
+        "connections": [
+            {
+                "id": "c1",
+                "from_node": "start",
+                "from_port": 0,
+                "to_node": "end",
+                "to_port": 0,
+                "connection_type": "exec",
+            }
+        ],
+    },
+    "dashboard": {"layout_mode": "grid", "columns": 3, "widgets": []},
+}
+
+
+async def test_an_old_rig_file_keeps_its_hardware_and_flow(tmp_path: Path):
+    """Every board, device, node and wire of an old file must survive opening,
+    saving in the current format, and opening again."""
+    from glider.nodes.experiment_nodes import register_experiment_nodes
+
+    legacy = tmp_path / "old_rig.glider"
+    legacy.write_text(json.dumps(_OLD_RIG_FILE), encoding="utf-8")
+
+    core = GliderCore()
+    register_experiment_nodes(core.flow_engine)
+    await core.load_experiment(legacy)
+
+    assert list(core.hardware_manager.boards) == ["b1"]
+    assert list(core.hardware_manager.devices) == ["led"]
+    assert core.session.get_board("b1").driver_type == "arduino"
+    assert [n.node_type for n in core.session.flow.nodes] == ["StartExperiment", "EndExperiment"]
+    assert not core.flow_engine.load_failures
+    assert set(core.flow_engine.nodes) == {"start", "end"}
+    assert len(core.flow_engine.get_connections()) == 1
+    assert core.session.dashboard.layout == "grid"
+    assert core.session.metadata.created_at == "2024-01-01T00:00:00"
+
+    resaved = tmp_path / "resaved.glider"
+    await core.save_experiment(resaved)
+    reopened = GliderCore()
+    await reopened.load_experiment(resaved)
+
+    assert list(reopened.hardware_manager.devices) == ["led"]
+    assert not reopened.flow_engine.load_failures
+    assert len(reopened.flow_engine.get_connections()) == 1
+    conn = reopened.session.flow.connections[0]
+    assert (conn.from_output, conn.to_input, conn.connection_type) == (0, 0, "exec")
+
+
 # --- flow-engine adoption on save_experiment ---------------------------------
 
 

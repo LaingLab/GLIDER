@@ -48,6 +48,18 @@ _LEGACY_PIN_NAMES = {
 }
 
 
+# What the old writer recorded as a board's ``type``: the driver *class* name,
+# lowercased, minus "board" (``TelemetrixBoard`` -> ``"telemetrix"``). The
+# session format names the *registered driver* instead, and
+# ``HardwareManager.build_board`` looks only that up -- so without this every
+# legacy Arduino, Pi and BLE board failed to build, taking its devices with it.
+_LEGACY_DRIVER_NAMES = {
+    "telemetrix": "arduino",
+    "pigpio": "raspberry_pi",
+    "ble": "bluetooth",
+}
+
+
 def _schema_device_pins(device: DeviceConfigSchema) -> dict[str, int]:
     """Pins dict for a device schema, converting the legacy single-pin form."""
     if device.pins:
@@ -248,6 +260,12 @@ class ExperimentSerializer:
         session.name = schema.metadata.name
         session.metadata.description = schema.metadata.description
         session.metadata.author = schema.metadata.author
+        # The schema always carries both (MetadataSchema fills them on read);
+        # without this a conversion stamped the experiment as created today.
+        if schema.metadata.created:
+            session.metadata.created_at = schema.metadata.created
+        if schema.metadata.modified:
+            session.metadata.modified_at = schema.metadata.modified
 
         # Apply hardware config
         if hardware_manager:
@@ -285,7 +303,7 @@ class ExperimentSerializer:
             boards=[
                 SessionBoardConfig(
                     id=b.id,
-                    driver_type=b.type,
+                    driver_type=_LEGACY_DRIVER_NAMES.get(b.type, b.type),
                     port=b.port,
                     settings=dict(b.settings),
                 )
@@ -304,6 +322,9 @@ class ExperimentSerializer:
             ],
         )
 
+        from glider.core.flow_engine import FlowEngine
+
+        resolver = flow_engine if flow_engine is not None else FlowEngine
         flow_nodes = []
         for n in schema.flow.nodes:
             # _apply_flow_config skips nodes it cannot create (unknown type,
@@ -317,9 +338,12 @@ class ExperimentSerializer:
             state = props.get("state") or {}
             if not isinstance(state, dict):
                 state = {}
-            node_type = n.type
-            if flow_engine is not None:
-                node_type = self._resolve_node_type(n.type, flow_engine) or n.type
+            # Older writers stored a dotted class path
+            # ("glider.nodes.experiment_nodes.StartExperimentNode"); the session
+            # format, and FlowEngine.create_node, want the registered name.
+            # Resolve even with no engine passed -- the registry is
+            # class-level -- or every node of such a file fails to load.
+            node_type = self._resolve_node_type(n.type, resolver) or n.type
             flow_nodes.append(
                 SessionNodeConfig(
                     id=n.id,
@@ -359,6 +383,9 @@ class ExperimentSerializer:
 
         # Apply dashboard config
         dashboard_dict = schema.dashboard.to_dict()
+        # The schema calls it layout_mode, the session layout; matching on
+        # attribute name alone dropped it.
+        dashboard_dict["layout"] = dashboard_dict.pop("layout_mode", "vertical")
         dashboard = session.dashboard
         for key, value in dashboard_dict.items():
             if hasattr(dashboard, key):
@@ -612,7 +639,7 @@ class ExperimentSerializer:
         for board_config in config.boards:
             hardware_manager.add_board(
                 board_id=board_config.id,
-                driver_type=board_config.type,
+                driver_type=_LEGACY_DRIVER_NAMES.get(board_config.type, board_config.type),
                 port=board_config.port,
                 **board_config.settings,
             )
