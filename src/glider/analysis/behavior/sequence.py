@@ -321,6 +321,32 @@ def _interpolate_xy(xy: np.ndarray) -> np.ndarray:
     return filled.reshape(f, k, 2)
 
 
+def _frames_tracked(xy: np.ndarray) -> np.ndarray:
+    """Per frame: was the animal tracked at all (any keypoint present)?
+
+    A frame with every keypoint missing is a tracking dropout. One with a
+    keypoint or two missing is an occlusion (a nose buried in bedding), which
+    the window interpolation exists to bridge, so it still counts as tracked.
+    """
+    xy = np.asarray(xy, dtype=np.float64)
+    return np.isfinite(xy).reshape(len(xy), -1).any(axis=1)
+
+
+def _window_ends_observed(xy_window: np.ndarray) -> bool:
+    """Whether the animal was tracked on the window's first and last frame.
+
+    Interpolation inside the window is only honest between two tracked
+    frames. A dropout reaching the newest frame means the frame being
+    labelled is itself inside the dropout (filling it repeats the last pose
+    seen), and one reaching the oldest frame is filled by repeating the first
+    pose after it -- a frozen stretch training never sees, since it
+    interpolates across the whole session from both sides. Either way the
+    honest answer is "unknown", as on the tabular path.
+    """
+    tracked = _frames_tracked(np.asarray(xy_window)[[0, -1]])
+    return bool(tracked.all())
+
+
 def assemble_sequences(
     sessions,
     *,
@@ -675,15 +701,20 @@ class SequenceModel:
         Keypoint gaps (low-confidence/occluded frames — common during
         digs) are linearly interpolated within the window first, matching
         what training does, so a brief dropout doesn't blank the whole
-        window. Returns ``""`` only when a keypoint is missing for the
-        *entire* window (nothing to interpolate from) — the honest
-        "unknown", same contract as the LightGBM path.
+        window. Returns ``""`` when the window starts or ends inside a
+        tracking dropout (see :func:`_window_ends_observed`), or a keypoint
+        is missing for the whole window — the honest "unknown", same
+        contract as the LightGBM path. So no frame inside a dropout is ever
+        labelled.
 
         ``gate`` (a :class:`MovementGate`) optionally relabels a
         translation-requiring class (e.g. locomote) when the body didn't
         actually move.
         """
-        xy = _interpolate_xy(np.asarray(xy_window, dtype=np.float64))
+        raw = np.asarray(xy_window, dtype=np.float64)
+        if not _window_ends_observed(raw):
+            return ""
+        xy = _interpolate_xy(raw)
         chans = self._windows_to_channels(xy[None])
         if not np.isfinite(chans).all():  # whole-window gap / degenerate scale
             return ""
@@ -697,12 +728,16 @@ class SequenceModel:
 
         Interpolates keypoint gaps across the whole track first (exactly as
         training does), then scores each trailing window. The first
-        ``window-1`` frames, and any window still NaN after interpolation
-        (a keypoint absent for its whole span), get ``""``. ``gate`` (a
+        ``window-1`` frames, any window starting or ending inside a tracking
+        dropout, and any window still NaN after interpolation get ``""``. ``gate`` (a
         :class:`MovementGate`) is applied per window if given. Batched for
         speed.
         """
-        xy = _interpolate_xy(np.asarray(pose.xy, dtype=np.float64))
+        raw = np.asarray(pose.xy, dtype=np.float64)
+        # Same rule as predict_window: no label where the window starts or
+        # ends inside a tracking dropout.
+        observed = _frames_tracked(raw)
+        xy = _interpolate_xy(raw)
         n = xy.shape[0]
         labels = [""] * n
         if n < self.window:
@@ -710,6 +745,7 @@ class SequenceModel:
         wins = np.stack([xy[i - self.window + 1 : i + 1] for i in range(self.window - 1, n)])
         chans = self._windows_to_channels(wins)  # (m, K*2, w)
         finite = np.isfinite(chans).reshape(len(chans), -1).all(axis=1)
+        finite &= observed[: n - self.window + 1] & observed[self.window - 1 :]
         proba = self._predictor.predict_proba(chans)  # (m, C)
         for j, i in enumerate(range(self.window - 1, n)):
             if not finite[j]:
