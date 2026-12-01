@@ -34,18 +34,23 @@ def exportable(videos: Iterable[Path]) -> list[Path]:
 def export_target(csvs: list[Path]) -> Path:
     """Where the four-row file for these per-animal *csvs* lands.
 
-    ``animals_dir(pose_csv)`` names the directory by appending ``_animals``
-    to the primary CSV's stem, and that primary is never written once a
-    session goes multi-animal -- it survives only as that naming anchor (see
-    ``_process_multi`` in ``vision/pose/batch.py``). So the name is free, and
-    reclaiming it is simpler and more robust than requiring the model path
-    that produced these files: an archived cohort may not have that model
+    Named from the ``_animals`` directory rather than the model path that
+    produced these files: an archived cohort may not have that model
     selected in this window at all (the re-gate button next to this one
     exists for exactly that reason).
+
+    Not the primary CSV's own name, although ``_process_multi`` never writes
+    that once a session goes multi-animal: ``find_pose_csv`` treats a newer
+    primary as the session's single pose, so reclaiming the name made an
+    exported session look single-animal and broke Annotate for its whole
+    folder. The suffix is on ``NOT_POSE_SUFFIXES``, which keeps it out of
+    both discovery paths.
     """
+    from glider.vision.pose.dlc import MULTI_ANIMAL_EXPORT_SUFFIX
+
     animal_dir = csvs[0].parent
-    primary_name = animal_dir.name.removesuffix("_animals") + ".csv"
-    return animal_dir.with_name(primary_name)
+    stem = animal_dir.name.removesuffix("_animals")
+    return animal_dir.with_name(f"{stem}{MULTI_ANIMAL_EXPORT_SUFFIX}.csv")
 
 
 def export_session(video: Path, csvs: list[Path]) -> Path:

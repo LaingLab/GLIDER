@@ -732,8 +732,7 @@ def classify(
         speed_axis = config.freeze_threshold is not None and config.dart_threshold is not None
         # write_animal_ethograms only uses this to name the directory (see
         # animals_dir): it wants the never-written "primary" path back, not
-        # a per-animal file -- inverting the `<stem>_animals` naming the same
-        # way `gui/pose_batch/export_actions.py`'s `export_target` does.
+        # a per-animal file -- inverting the `<stem>_animals` naming.
         animal_dir = animal_csvs[0].parent
         primary = animal_dir.with_name(animal_dir.name.removesuffix("_animals") + ".csv")
         paths = _batch.write_animal_ethograms(

@@ -694,6 +694,7 @@ def test_export_worker_writes_the_four_row_file_and_reports_it(qtbot, tmp_path):
     """Mirrors how the other QThread workers in this app are tested
     (e.g. test_workers.py, test_camera_panel_video.py): ``run()`` is called
     directly, off any real thread, and the emitted signals are asserted on."""
+    from glider.gui.pose_batch.export_actions import export_target
     from glider.gui.pose_batch.export_worker import ExportWorker
 
     video = _video(tmp_path, "multi.mp4")
@@ -707,7 +708,7 @@ def test_export_worker_writes_the_four_row_file_and_reports_it(qtbot, tmp_path):
 
     assert blocker.args == [1, 0]  # exported, skipped
     assert any("wrote" in m for m in logged)
-    target = animal_dir.with_name(animal_dir.name.removesuffix("_animals") + ".csv")
+    target = export_target([animal_dir / "animal0.csv"])
     assert target.exists()
 
 

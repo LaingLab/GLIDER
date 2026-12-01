@@ -586,7 +586,7 @@ def test_shrinking_animal_count_reruns_by_default(video, tmp_path):
 
 
 def test_single_animal_resume_is_not_fooled_by_an_export(video, tmp_path):
-    """The four-row export deliberately reclaims the primary path
+    """Older builds wrote the four-row export to the primary path
     (export_target), so `primary.exists()` alone is satisfied by an export
     left over from a multi-animal session that hasn't actually been
     re-tracked single-animal. Re-tracking single-animal must still run --
@@ -597,7 +597,7 @@ def test_single_animal_resume_is_not_fooled_by_an_export(video, tmp_path):
     primary = dlc_output_path(video, tmp_path / "m.pt")
     d = animals_dir(primary)
     assert d.exists()
-    # Simulate "Export multi-animal DLC CSV": it writes to `primary` without
+    # Simulate an older build's "Export multi-animal DLC CSV": it wrote to `primary` without
     # touching `animals_dir`, so both exist at once.
     primary.write_text("scorer,x\n")
 
