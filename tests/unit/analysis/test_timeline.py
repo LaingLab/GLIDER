@@ -10,6 +10,7 @@ import pytest
 
 from glider.analysis import Session
 from glider.analysis.timeline import (
+    FrameMap,
     build_frame_map,
     build_timeline,
     describe_summary,
@@ -81,14 +82,42 @@ def test_frame_map_is_none_without_tracking(tmp_path: Path):
     assert build_frame_map(s) is None
 
 
-def test_a_backwards_timestamp_falls_back_to_the_frame_rate(caplog):
-    """np.interp on non-rising times puts epochs and markers on wrong frames."""
+def test_a_backwards_timestamp_sets_aside_only_that_frame(caplog):
+    """np.interp on non-rising times puts epochs and markers on wrong frames.
+
+    Only the stepped-back rows are left out (LL-109): the rest of the map stays
+    empirical, and the dropped frame is timed from its neighbours.
+    """
     import pandas as pd
 
     tracking = pd.DataFrame({"frame": [1, 2, 3, 4], "elapsed_ms": [0.0, 33.3, 20.0, 100.0]})
     fm = build_frame_map(SimpleNamespace(tracking=tracking, frame_rate=30.0))
+    assert fm.source == "tracking"
+    assert fm.frames.tolist() == [1, 2, 4]
+    assert np.all(np.diff(fm.ms) > 0)
+    assert fm.ms_of(3) == pytest.approx(66.65)
+    assert "steps backwards" in caplog.text
+
+
+def test_frame_at_interpolates_a_two_knot_map():
+    """Every click on a frame-rate map resolved to the last frame (LL-109)."""
+    fm = FrameMap(frames=np.array([1.0, 9001.0]), ms=np.array([0.0, 300_000.0]), source="x")
+    assert fm.frame_at(1000.0) == 31
+    assert fm.frame_at(0.0) == 1
+    assert fm.frame_at(150_000.0) == 4501
+    assert fm.frame_at(10**9) == 9001
+    # A frame's own time is that frame, not the next.
+    assert all(fm.frame_at(fm.ms_of(f)) == f for f in (1, 2, 4500, 9000))
+
+
+def test_frame_rate_map_starts_at_the_first_rows_own_time():
+    """The fallback put frame 1 at 0 and shifted hardware by the start-up delay."""
+    import pandas as pd
+
+    tracking = pd.DataFrame({"frame": [1, 2, 3, 4], "elapsed_ms": [2500.0, 2500.0, 2500.0, 2500.0]})
+    fm = build_frame_map(SimpleNamespace(tracking=tracking, frame_rate=30.0))
     assert fm.source == "frame_rate"
-    assert "not strictly increasing" in caplog.text
+    assert fm.ms_of(1) == pytest.approx(2500.0)
 
 
 def test_the_frame_rate_map_puts_a_1_based_first_frame_at_zero():
@@ -563,3 +592,14 @@ def test_a_view_without_labels_has_no_behavior_lane():
     view = SessionView(labels=[""] * 50, frames=np.arange(50), fps=30.0)
     assert not view.has_labels
     assert build_timeline(None, view).behavior == []
+
+
+def test_without_a_flow_start_the_first_video_frame_is_zero(tmp_path):
+    """A recording with no flow start counted from the session epoch (LL-109)."""
+    directory = write_synthetic_recording(tmp_path / "rec", RecordingSpec(write_events=False))
+    session = Session.load(directory)
+    # The camera's first frame logged 2.5 s after the recorders' shared epoch.
+    session.tracking["elapsed_ms"] = session.tracking["elapsed_ms"] + 2500.0
+    timeline = build_timeline(session)
+    assert timeline.flow_start_ms is None
+    assert timeline.frame_map.ms_of(1) == pytest.approx(0.0)

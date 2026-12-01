@@ -76,17 +76,21 @@ class FrameMap:
     def frame_at(self, ms: float) -> int:
         """The first frame at or after ``ms``. Clamps outside the known range.
 
-        A ceiling, not a rounding: ``searchsorted`` picks the first sample
-        whose time is >= ``ms``, so a time landing between two frames resolves
+        A ceiling, not a rounding: a time landing between two frames resolves
         to the later one. Callers depend on that — the bar's column edges are
         half-open spans, and rounding to the nearer frame would let two
         adjacent columns claim the same one.
+
+        Interpolated between knots, as :meth:`ms_of` is. Picking the next
+        *knot* instead sent every time on a two-knot frame-rate map to the
+        last frame, so every click on the timeline landed there.
         """
         if len(self.frames) == 0:
             return 0
-        idx = int(np.searchsorted(self.ms, float(ms)))
-        idx = max(0, min(idx, len(self.frames) - 1))
-        return int(self.frames[idx])
+        exact = float(np.interp(float(ms), self.ms, self.frames))
+        # A hair under a whole frame is that frame: float error in ms_of's
+        # round trip must not push a frame's own time to the next one.
+        return int(np.ceil(exact - 1e-6))
 
 
 def build_frame_map(session: Session, flow_offset_ms: float = 0.0) -> FrameMap | None:
@@ -110,37 +114,46 @@ def build_frame_map(session: Session, flow_offset_ms: float = 0.0) -> FrameMap |
             every time so the result is flow-relative.
     """
     tracking = session.tracking
+    anchor_ms = 0.0
     if not tracking.empty and {"frame", "elapsed_ms"}.issubset(tracking.columns):
-        pairs = tracking[["frame", "elapsed_ms"]].dropna()
+        pairs = tracking[["frame", "elapsed_ms"]].apply(pd.to_numeric, errors="coerce").dropna()
         # Several objects in one frame share a timestamp; one row per frame.
         pairs = pairs.drop_duplicates(subset="frame").sort_values("frame")
+        frames = pairs["frame"].to_numpy(dtype=float)
         ms = pairs["elapsed_ms"].to_numpy(dtype=float)
-        if len(pairs) >= 2 and np.all(np.diff(ms) > 0):
-            return FrameMap(
-                frames=pairs["frame"].to_numpy(dtype=float),
-                ms=ms - flow_offset_ms,
-                source="tracking",
+        if len(ms):
+            anchor_ms = float(ms[0]) - (float(frames[0]) - _first_tracked_frame(tracking)) * (
+                1000.0 / session.frame_rate if session.frame_rate else 0.0
             )
-        if len(pairs) >= 2:
-            # np.interp needs rising times; a repeated or backwards stamp
-            # (a clock step) would put epochs and markers on the wrong frames.
+        # np.interp needs rising times. A clock step back mid-run repeats or
+        # reverses a stretch of stamps; only those rows are set aside, and the
+        # rest of the map stays empirical rather than all of it falling back
+        # to the nominal rate.
+        rising = ms > np.maximum.accumulate(np.concatenate([[-np.inf], ms[:-1]]))
+        if len(ms) and not rising.all():
             logger.warning(
-                "tracking elapsed_ms is not strictly increasing; timing frames "
-                "by the nominal frame rate instead"
+                "tracking elapsed_ms steps backwards at %d frame(s); timing those "
+                "frames from their neighbours",
+                int((~rising).sum()),
             )
+            frames, ms = frames[rising], ms[rising]
+        if len(ms) >= 2:
+            return FrameMap(frames=frames, ms=ms - flow_offset_ms, source="tracking")
 
     fps = session.frame_rate
     if fps:
-        # The first logged frame is video index 0 at time 0, whether the
-        # logger counted from 0 or 1 -- as in the tracking map above.
+        # The first logged frame is video index 0, whether the logger counted
+        # from 0 or 1 -- as in the tracking map above -- at the time the
+        # tracking says it was, not at 0: hardware and flow-relative epochs
+        # would otherwise sit off the video by the camera's start-up delay.
         first = float(_first_tracked_frame(tracking))
         last = first + 1.0
         if not tracking.empty and "frame" in tracking.columns:
-            last = max(last, float(tracking["frame"].max()))
+            last = max(last, float(pd.to_numeric(tracking["frame"], errors="coerce").max()))
         frames = np.array([first, last])
         return FrameMap(
             frames=frames,
-            ms=(frames - first) / fps * 1000.0 - flow_offset_ms,
+            ms=anchor_ms + (frames - first) / fps * 1000.0 - flow_offset_ms,
             source="frame_rate",
         )
 
@@ -442,6 +455,19 @@ def build_timeline(session: Session | None, view: SessionView | None = None) -> 
     offset = flow_start_elapsed or 0.0
 
     frame_map = build_frame_map(session, offset)
+    if flow_start_elapsed is None and frame_map is not None:
+        # No flow start, so the ruler counts from the video ("video_start"),
+        # as an ethogram-only session of the same cohort does: frame 0 at 0,
+        # not at the recorders' shared epoch plus the camera's start-up delay.
+        # Otherwise a cohort range lands that delay apart in the two.
+        first = _first_tracked_frame(session.tracking)
+        period = 1000.0 / session.frame_rate if session.frame_rate else 0.0
+        # Extrapolated back when the first row is later than the first frame
+        # (nothing was tracked at the very start): ms_of would clamp there.
+        offset = frame_map.ms_of(first) - max(0.0, frame_map.frames[0] - first) * period
+        frame_map = FrameMap(
+            frames=frame_map.frames, ms=frame_map.ms - offset, source=frame_map.source
+        )
     # One timeline, one numbering -- the view's, since its playhead, selection
     # and ethogram lane all speak it. An ethogram counts video indices from 0
     # and the logger from 1, so without this ethogram frame n was drawn at

@@ -1505,7 +1505,13 @@ class AnalysisWindow(QMainWindow):
         path, view = self._cohort[index]
         span = self._current_span
         self._shown = index
-        self._adopt(path, view, self._timelines[index])
+        # The bar drops its selection on a new session and says so; the range
+        # itself is kept, in seconds, and re-applied below.
+        self._switching = True
+        try:
+            self._adopt(path, view, self._timelines[index])
+        finally:
+            self._switching = False
         self._epoch.set_shown(index)
         if span is None:
             return
@@ -1547,6 +1553,9 @@ class AnalysisWindow(QMainWindow):
         self._apply_trail()
         self._inspector.clear_range()
         self._set_frame(self._bar.frame_bounds()[0])
+        if self._timer.isActive():
+            # The play interval is one frame of the session that left.
+            self._timer.start(int(1000 / max(1.0, view.fps or 1.0)))
         # A recording has no pose sidecar to repair -- its poses are what the
         # rig logged live, and its resolution comes from the rig, not a CSV.
         is_recording = Path(path).is_dir()
@@ -1571,7 +1580,19 @@ class AnalysisWindow(QMainWindow):
             self._session_state.set_state("ok", f"Video + {poses}")
         lanes = timeline.lanes if timeline is not None else []
         self._hw_pill.setVisible(bool(lanes))
-        self._hw_pill.set_state("ok", f"Hardware · {len(lanes)} lanes")
+        if lanes and timeline.frame_map is None:
+            # The recording logged device events but no per-frame timing (CV
+            # was off), so nothing places them against this video: the lanes
+            # are not drawn, and blank rows would read as an idle rig.
+            self._hw_pill.set_state("warn", f"Hardware · {len(lanes)} lanes not placed")
+            self._hw_pill.setToolTip(
+                "This recording has no tracking CSV, so there is no frame timing to place "
+                "device events against the video. Hardware lanes and hardware-in-range "
+                "are not shown."
+            )
+        else:
+            self._hw_pill.set_state("ok", f"Hardware · {len(lanes)} lanes")
+            self._hw_pill.setToolTip("")
         self._sync_retrieval()
         self._show_scale()
 
