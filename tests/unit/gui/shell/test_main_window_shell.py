@@ -979,12 +979,26 @@ def test_the_builder_layout_survives_a_restart(qtbot, main_window_factory, tmp_p
     assert second._builder_view.right.current_key() == "camera"
 
 
-def test_board_drop_dialog_does_not_spin_a_nested_event_loop(qtbot, main_window_factory):
+def test_board_drop_dialog_does_not_spin_a_nested_event_loop(
+    qtbot, main_window_factory, monkeypatch
+):
     """It is reached from inside an asyncio task step (a board write noticing
     the drop). exec() there makes asyncio refuse to step every other task --
-    the flow, the pause, the recorder -- which is the reported unplug "crash".
-    Returning at all proves no nested loop: exec() would block this test."""
+    the flow, the pause, the recorder -- which is the reported unplug "crash"."""
+    from PySide6 import QtWidgets
     from PySide6.QtWidgets import QDialog
+
+    # A regression must fail, not hang the suite in a modal loop nobody
+    # closes. PySide6 ignores exec patched onto the class itself (see
+    # capture_menu_exec), so the module's QDialog becomes a subclass whose
+    # exec refuses; the method imports QDialog locally and picks it up.
+    class _NoExecDialog(QDialog):
+        def exec(self):
+            raise AssertionError("the board-drop dialog ran a nested exec() loop")
+
+        exec_ = exec
+
+    monkeypatch.setattr(QtWidgets, "QDialog", _NoExecDialog)
 
     window = _builder(main_window_factory)
     window._show_hardware_disconnection_dialog("a", BoardConnectionState.DISCONNECTED)

@@ -79,6 +79,18 @@ def _windows_shortcut(python: Path, run=subprocess.run) -> Path:
     return link
 
 
+def _desktop_exec_arg(arg: str) -> str:
+    """Quote one ``Exec`` argument the way the Desktop Entry spec reads it.
+
+    Not shell quoting: the spec accepts only double quotes, inside which
+    ``"`` ``\\`` `` ` `` and ``$`` take a backslash, and ``%`` is a field code
+    unless doubled. The value is a string, whose own ``\\`` escapes are undone
+    before the quoting rule, so every backslash is doubled once more.
+    """
+    quoted = "".join("\\" + c if c in '"`$\\' else c for c in arg)
+    return f'"{quoted}"'.replace("%", "%%").replace("\\", "\\\\")
+
+
 def _linux_entry(home: Path, python: Path) -> Path:
     entry = home / ".local" / "share" / "applications" / "glider.desktop"
     entry.parent.mkdir(parents=True, exist_ok=True)
@@ -86,7 +98,7 @@ def _linux_entry(home: Path, python: Path) -> Path:
     entry.write_text(
         "[Desktop Entry]\nType=Application\nName=GLIDER\n"
         "Comment=General Laboratory Interface for Design, Experimentation, and Recording\n"
-        f"Exec={shlex.quote(str(python))} -m glider\n"
+        f"Exec={_desktop_exec_arg(str(python))} -m glider\n"
         f"Icon={icon if icon.exists() else 'glider'}\n"
         "Terminal=false\nCategories=Science;Education;\nStartupWMClass=GLIDER\n"
     )

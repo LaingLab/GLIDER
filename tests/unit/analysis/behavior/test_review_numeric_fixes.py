@@ -332,6 +332,29 @@ def test_e8_sequence_assembly_refuses_a_multi_animal_csv(tmp_path):
         assemble_sequences([(pose_csv, ann)], spec=FeatureSpec(), window=8)
 
 
+def test_cnn_early_stopping_never_splits_a_window_from_its_mirror(tmp_path):
+    """The validation loss early stopping watches must not include mirrored
+    copies (or near-identical neighbours) of windows the net trains on."""
+    from glider.analysis.behavior.features import FeatureSpec
+    from glider.analysis.behavior.sequence import _early_stopping_split, assemble_sequences
+
+    pose_csv, ann = _session(tmp_path, "s", [("walk", 0, 200), ("rest", 201, 400)])
+    x, _y, _sess, mirror, groups = assemble_sequences(
+        [(pose_csv, ann)],
+        spec=FeatureSpec(body_axis=(0, 3)),
+        window=8,
+        mirror_augment=True,
+        with_groups=True,
+    )
+    n_real = int((~mirror).sum())
+    # Rows come out as [originals..., mirrors...] in the same frame order.
+    assert (groups[:n_real] == groups[n_real:]).all()
+
+    tr, val = _early_stopping_split(len(x), 0.15, np.random.default_rng(0), groups)
+    assert len(val) > 0
+    assert not set(groups[tr]) & set(groups[val])
+
+
 def test_e10_motion_cache_does_not_collide_on_a_repeated_stem(tmp_path, monkeypatch):
     from glider.analysis.behavior import motion
 

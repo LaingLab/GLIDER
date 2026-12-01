@@ -154,6 +154,18 @@ def _subject_rows(tracking: pd.DataFrame) -> pd.DataFrame:
     return rows.drop_duplicates(subset="frame").sort_values("frame")
 
 
+def _first_video_frame(metadata: dict, frames: pd.Series) -> int:
+    """The tracking ``frame`` value of video frame 0.
+
+    A logger that numbered rows by the video's own frame index says so in a
+    ``# Frame Index: video`` header, and its frames are the video's. Older
+    files counted frames from 1 (or 0) from whenever the logger started.
+    """
+    if str(metadata.get("Frame Index", "")).strip().lower() == "video":
+        return 0
+    return 1 if len(frames) and frames.min() >= 1 else 0
+
+
 def _tracking_fps(tracking: pd.DataFrame) -> float | None:
     """Frames per second from the tracking CSV's own frame and elapsed_ms columns.
 
@@ -451,7 +463,7 @@ class SessionView:
             frames=frames,
             fps=float(_tracking_fps(tracking) or session.frame_rate or 30.0),
             source=Path(session.directory),
-            first_video_frame=1 if len(every_frame) and every_frame.min() >= 1 else 0,
+            first_video_frame=_first_video_frame(session.metadata, every_frame),
         )
         from glider.analysis._io import keypoints_beside
 
@@ -468,7 +480,12 @@ class SessionView:
         view.px_per_mm = _recording_scale(session.metadata, view.resolution)
         if view.px_per_mm and "distance_mm" in rows.columns:
             distance = pd.to_numeric(rows["distance_mm"], errors="coerce").to_numpy(dtype=float)
-            view.speed_cm_s = distance * view.fps / _MM_PER_CM
+            # Each row's distance is since that animal's previous row, which
+            # is N frames back with "process every N frames" or after a
+            # detection gap; per frame it is distance / gap. Taking it as one
+            # frame's step gave N times the true speed and distance.
+            gaps = np.diff(frames, prepend=frames[0] - 1) if len(frames) else frames
+            view.speed_cm_s = distance / np.maximum(gaps, 1) * view.fps / _MM_PER_CM
         return view
 
     @classmethod

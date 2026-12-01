@@ -77,6 +77,7 @@ from glider.gui.styles import colors
 from glider.gui.view_manager import ViewManager, ViewMode
 from glider.hal.base_board import BoardConnectionState
 from glider.vision.frame_provider import CameraFrameProvider
+from glider.vision.video_recorder import ACTIVE_STATES
 from glider.vision.zones import ZoneConfiguration
 
 if TYPE_CHECKING:
@@ -581,6 +582,8 @@ class MainWindow(QMainWindow):
         self._run_header = None  # RunHeader (either view)
         # The current run's numbered folder, shown while it records (preset runs).
         self._live_run_folder: Path | None = None
+        # A Start is between making its run folder and the core settling.
+        self._start_in_flight = False
         # A run went live since the last reset; READY/IDLE then resets run values.
         self._run_was_live = False
         # Rehearse is starting the experiment / started the one now running.
@@ -949,8 +952,19 @@ class MainWindow(QMainWindow):
         self._experiment_detail_widgets = None
         # The embedded zone editor went with the page (deleteLater); a kept
         # reference made the next camera-arena change call into a deleted
-        # widget, raise, and skip saving the arena.
+        # widget, raise, and skip saving the arena. Cleared before the refresh
+        # below, which may build a new editor and assign it.
         self._zone_editor = None
+        # On show (Ctrl+O, a preset switch, an outside reload while on this
+        # tab): rebuild now against the new session, or the tab stays blank
+        # with its rail item still checked until something is clicked.
+        stack = getattr(self, "_stack", None)
+        if (
+            self._experiment_page is not None
+            and stack is not None
+            and stack.currentIndex() == PAGE_EXPERIMENT
+        ):
+            self._experiment_page.refresh()
 
     def _build_zones_section(self) -> QWidget:
         """The zone editor, embedded and propagating as you draw.
@@ -2807,9 +2821,16 @@ class MainWindow(QMainWindow):
         """
         if session is None or session is self._watched_session:
             return
+        replaced = self._watched_session is not None
         self._watched_session = session
         session.on_change(self._session_dirtied.emit)
         self._refresh_strip_experiment()
+        # The new session starts IDLE without a state transition, so the
+        # toolbar, strip and state label would keep reading the old one's
+        # READY or ERROR until the next change. Say its state now.
+        last = getattr(self, "_last_session_state", None)
+        if replaced and last is not None and last != session.state.name:
+            self._on_core_state_change(session.state)
 
     @Slot(object)
     def _on_core_state_change(self, state) -> None:
@@ -2950,7 +2971,7 @@ class MainWindow(QMainWindow):
             return
 
         logger.warning(f"Board {board_id} disconnected during experiment! Pausing...")
-        self._run_async(self._core.pause())
+        self._run_async(self._core.pause_experiment())
         self._show_hardware_disconnection_dialog(board_id, state)
 
     @Slot(str, bool)
@@ -3165,7 +3186,7 @@ class MainWindow(QMainWindow):
                 f"Max retries reached for {board_id}. Stopping experiment.", 5000
             )
             self._reconnect_retries.pop(board_id, None)
-            self._run_async(self._core.stop())
+            self._run_async(self._core.stop_experiment())
             return
 
         self._show_status_message(
@@ -3178,7 +3199,7 @@ class MainWindow(QMainWindow):
                 if success:
                     self._reconnect_retries.pop(board_id, None)
                     self._show_status_message(f"Reconnected to {board_id}. Resuming...", 3000)
-                    await self._core.resume()
+                    await self._core.resume_experiment()
                 else:
                     self._show_status_message(f"Failed to reconnect to {board_id}", 5000)
                     self._show_hardware_disconnection_dialog(
@@ -3200,11 +3221,11 @@ class MainWindow(QMainWindow):
             QMessageBox.StandardButton.No,
         )
         if reply == QMessageBox.StandardButton.Yes:
-            self._run_async(self._core.resume())
+            self._run_async(self._core.resume_experiment())
 
     def _handle_disconnection_stop(self, dialog: QDialog) -> None:
         dialog.accept()
-        self._run_async(self._core.stop())
+        self._run_async(self._core.stop_experiment())
         self._show_status_message("Experiment stopped", 3000)
 
     # --- View switching ---
@@ -3347,6 +3368,14 @@ class MainWindow(QMainWindow):
             self._host_builder_panels_in_shell()
             self._install_desktop_chrome()
 
+        # A runner-mode launch never built the menus (``_setup_menu`` returns
+        # early), and the chrome row above hides the gear that held New, Open,
+        # Save and Exit -- leaving an editable Builder with no way to save,
+        # undo or quit. Build them now that the mode is DESKTOP; once only.
+        if not self._menus:
+            self._setup_menu()
+            self._update_undo_redo_actions()
+
         self.setWindowFlags(Qt.WindowType.Window)
         self.showNormal()
 
@@ -3418,12 +3447,26 @@ class MainWindow(QMainWindow):
         self._apply_external_change()
 
     def _apply_external_change(self) -> None:
+        if QApplication.activeModalWidget() is not None:
+            # A dialog that captured session objects before exec() (preset
+            # fields, Save Changes?, …) would write into the session a reload
+            # just replaced. Hold the change until the dialog is gone.
+            self._pending_external_change = True
+            if not getattr(self, "_external_change_retry", False):
+                self._external_change_retry = True
+                QTimer.singleShot(500, self._retry_external_change)
+            return
         self._pending_external_change = False
         session = self._core.session
         if session is not None and session.is_dirty:
             self._external_change_bar.show()
             return
         self._on_reload_external_change()
+
+    def _retry_external_change(self) -> None:
+        self._external_change_retry = False
+        if self._pending_external_change and not self._run_is_live():
+            self._apply_external_change()
 
     def _on_reload_external_change(self) -> None:
         path = self._file_watcher.path
@@ -3440,10 +3483,16 @@ class MainWindow(QMainWindow):
             return False
         if not self._check_save():
             return False
+        self._start_fresh_session()
+        return True
+
+    def _start_fresh_session(self) -> None:
+        """Replace the experiment with an empty one, and every view with it."""
         self._core.hardware_manager.clear()
         self._core.new_session()
         self._watch_open_experiment()
         self._graph_view.clear_graph()
+        self._clear_properties_panel()
         self._reset_undo_history()
         self._zone_config = ZoneConfiguration()
         self._apply_zone_config()
@@ -3461,7 +3510,6 @@ class MainWindow(QMainWindow):
         # thrown away.
         self._reset_experiment_page()
         self._fit_pi_graph()
-        return True
 
     def _on_open(self) -> None:
         """Open experiment file."""
@@ -3497,12 +3545,24 @@ class MainWindow(QMainWindow):
         """
         if self._refuse_while_running("open another experiment"):
             return False
+        # Everything that can reject the file is checked before it replaces
+        # the open experiment: a bad zone used to raise after the core had
+        # switched, leaving a half-replaced window reported as "Failed".
         try:
-            self._core.load_session(file_path)
+            session = self._core.read_session_file(file_path)
+            zone_config = self._zone_config_from_session(session)
+        except Exception as e:
+            logger.exception(f"Failed to open file: {e}")
+            QMessageBox.critical(self, "Error", f"Failed to open file: {e}")
+            return False
+        try:
+            self._core.adopt_session(session, file_path)
             self._reset_undo_history()
+            self._clear_properties_panel()
             self._populate_hardware_from_session()
             self._populate_graph_from_session()
-            self._load_zones_from_session()
+            self._zone_config = zone_config
+            self._apply_zone_config()
             self.session_changed.emit()
             if self._hardware_panel:
                 self._hardware_panel.refresh_tree()
@@ -3526,8 +3586,16 @@ class MainWindow(QMainWindow):
             self._show_status_message(f"Opened: {file_path}")
             return True
         except Exception as e:
+            # The core already holds the new file, so the window cannot go
+            # back to the old experiment; an empty one at least leaves every
+            # view describing what the core holds. Nothing on disk changed.
             logger.exception(f"Failed to open file: {e}")
-            QMessageBox.critical(self, "Error", f"Failed to open file: {e}")
+            self._start_fresh_session()
+            QMessageBox.critical(
+                self,
+                "Error",
+                f"Failed to open file: {e}\n\nA new, empty experiment is open instead.",
+            )
             return False
 
     def _remember_current_experiment(self, file_path: str) -> None:
@@ -3644,6 +3712,10 @@ class MainWindow(QMainWindow):
             self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
             self.showFullScreen()
 
+        if file_path and not Path(file_path).suffix:
+            # Qt's own dialog (the Pi's) does not append the filter's
+            # extension, and a bare "exp1" is then hidden by Open's filter.
+            file_path += ".glider"
         if file_path:
             try:
                 self._core.save_session(file_path)
@@ -3685,6 +3757,9 @@ class MainWindow(QMainWindow):
         path = session.file_path
         if path and Path(path).resolve().parent == presets.presets_dir().resolve():
             session.detach_file()
+            # Stop watching the preset: an outside edit to it is no longer a
+            # change to this experiment, and Reload would load it back over.
+            self._watch_open_experiment()
             self._show_status_message(
                 f"{name} applied. Your preset {Path(path).name} is unchanged; Save asks where."
             )
@@ -3706,6 +3781,8 @@ class MainWindow(QMainWindow):
         md.run_fields = fields
         md.reset_run_values()
         path = presets.save_preset(self._core.session, name)
+        # The session now has a file; watch it as an open or a save would.
+        self._watch_open_experiment()
         self._remember_current_experiment(str(path))
         self.session_changed.emit()
         self.switch_to_builder()
@@ -3826,6 +3903,7 @@ class MainWindow(QMainWindow):
         # replace() suffices for CameraSettings (every field is an immutable
         # scalar or tuple); CVSettings needs .copy() because keypoint_names is
         # a list a shallow copy would share.
+        cv_before = self._core.cv_processor.settings.to_dict()
         dialog = CameraSettingsDialog(
             camera_settings=replace(self._core.camera_manager.settings),
             cv_settings=self._core.cv_processor.settings.copy(),
@@ -3840,12 +3918,36 @@ class MainWindow(QMainWindow):
 
         if dialog.exec() == QDialog.DialogCode.Accepted:
             camera_settings = dialog.get_camera_settings()
-            self._core.camera_manager.apply_settings(camera_settings)
+            # Mid-recording, a new resolution made the writer reject every
+            # later frame and a new rate put two rates in one file: the camera
+            # keeps its stream settings until the recording ends.
+            recorders = (self._core.video_recorder, self._core.multi_video_recorder)
+            recording = any(r.state in ACTIVE_STATES for r in recorders)
+            refused = self._core.camera_manager.apply_settings(
+                camera_settings, allow_restart=not recording
+            )
+            if refused:
+                QMessageBox.warning(
+                    self,
+                    "Camera Settings",
+                    "A recording is running, so these were not changed: "
+                    f"{', '.join(sorted(refused))}. Stop the run and set them again.",
+                )
             cv_settings = dialog.get_cv_settings()
             try:
                 self._core.cv_processor.update_settings(cv_settings)
                 if self._camera_panel is not None:
                     self._camera_panel.sync_identity_settings()
+                # The vision block is part of the .glider file. Until now it
+                # reached the session only at save time, so a change here left
+                # the experiment "clean": lost without a prompt on New/Open/
+                # quit, and overwritten by an outside-edit reload.
+                # Only a real change counts: OK on an untouched dialog must
+                # not make a fresh experiment (empty vision block) "unsaved".
+                session = self._core.session
+                chosen = self._core.cv_processor.settings.to_dict()
+                if session is not None and chosen != cv_before and session.vision != chosen:
+                    session.set_vision(chosen)
             except Exception as exc:
                 # A pose model that will not load raises its own error, and
                 # GLIDER installs no excepthook: escaping this slot aborted the
@@ -4149,20 +4251,26 @@ class MainWindow(QMainWindow):
     def _load_zones_from_session(self) -> None:
         if not self._core.session:
             return
-
-        session_zones = self._core.session.zones
-        if session_zones.zones:
-            from glider.vision.zones import Zone
-
-            self._zone_config.zones.clear()
-            for zone_dict in session_zones.zones:
-                zone = Zone.from_dict(zone_dict)
-                self._zone_config.zones.append(zone)
-            self._zone_config.config_width = session_zones.config_width
-            self._zone_config.config_height = session_zones.config_height
-        else:
-            self._zone_config = ZoneConfiguration()
+        self._zone_config = self._zone_config_from_session(self._core.session)
         self._apply_zone_config()
+
+    @staticmethod
+    def _zone_config_from_session(session) -> ZoneConfiguration:
+        """Build a fresh zone configuration from *session*'s zones block.
+
+        Raises on a zone it cannot read (an unknown shape, say), without
+        touching the configuration in use; :meth:`_apply_zone_config` hands the
+        new object to every reader.
+        """
+        from glider.vision.zones import Zone
+
+        config = ZoneConfiguration()
+        session_zones = session.zones
+        if session_zones.zones:
+            config.zones = [Zone.from_dict(zone_dict) for zone_dict in session_zones.zones]
+            config.config_width = session_zones.config_width
+            config.config_height = session_zones.config_height
+        return config
 
     def _save_zones_to_session(self) -> None:
         if not self._core.session:
@@ -4343,6 +4451,16 @@ class MainWindow(QMainWindow):
             return
         if self._core.state.name not in ("IDLE", "READY"):
             return  # already live: must not make a folder or move the recorders
+        if getattr(self, "_start_in_flight", False) or self._core.is_experiment_busy:
+            # A start (or stop) is mid-flight: the state stays IDLE/READY while
+            # the first Start connects hardware, so a double tap or a second F5
+            # got this far, made a second run folder, pointed the recorders at
+            # it and then failed on the lock -- clearing the live folder and
+            # splitting one run's files across two. The window's own flag
+            # covers the moment before the core takes its lock, which with the
+            # flow loop on its own thread happens a hop later.
+            self._show_status_message("The experiment is already starting", 3000)
+            return
         readiness = compute_readiness(self._core)
         if readiness.missing_field:
             self._notify_user(
@@ -4353,6 +4471,7 @@ class MainWindow(QMainWindow):
             self._notify_user("Animals", readiness.identity_message, level="warning")
             return
         folder = None
+        self._start_in_flight = True
         try:
             folder = self._apply_recording_directory()
             await self._core.start_experiment()
@@ -4365,6 +4484,8 @@ class MainWindow(QMainWindow):
                     pass
             # Non-blocking: avoid freezing the qasync loop during start.
             self._notify_user("Start Error", str(e), level="critical")
+        finally:
+            self._start_in_flight = False
 
     async def _rehearse_async(self, path: str) -> None:
         """Start the experiment if it is not running, then play *path* through it.
@@ -4865,14 +4986,26 @@ class MainWindow(QMainWindow):
     def _on_undo(self) -> None:
         command = self._undo_stack.undo()
         if command:
+            self._sync_properties_panel()
             self._show_status_message(f"Undo: {command.description()}", 2000)
             self._update_undo_redo_actions()
 
     def _on_redo(self) -> None:
         command = self._undo_stack.redo()
         if command:
+            self._sync_properties_panel()
             self._show_status_message(f"Redo: {command.description()}", 2000)
             self._update_undo_redo_actions()
+
+    def _sync_properties_panel(self) -> None:
+        """Keep the properties form describing a node that is still there."""
+        if self._node_editor is not None:
+            self._node_editor.sync_properties_panel()
+
+    def _clear_properties_panel(self) -> None:
+        """Drop the properties form: its node belonged to the replaced graph."""
+        if self._node_editor is not None:
+            self._node_editor.clear_properties_panel()
 
     def _update_undo_redo_actions(self) -> None:
         if hasattr(self, "_undo_action"):

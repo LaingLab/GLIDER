@@ -291,6 +291,27 @@ async def test_emergency_stop_survives_pin_modes_mutation():
 
 
 @pytest.mark.asyncio
+async def test_analog_callback_reads_the_map_under_the_lock():
+    """_analog_callback runs on the telemetrix thread while set_pin_mode and the
+    cache clear mutate _analog_map on the loop thread; an unguarded iteration
+    raises "dictionary changed size" and drops the sample. The writers take
+    _pin_values_lock, so the reader must too."""
+    board, _ = _connected_board()
+    seen_locked = []
+
+    class RecordingMap(dict):
+        def items(self):
+            seen_locked.append(board._pin_values_lock.locked())
+            return super().items()
+
+    board._analog_map = RecordingMap({14: 0})
+    await board._analog_callback([3, 0, 512, 0])
+
+    assert seen_locked == [True]
+    assert board._pin_values[14] == 512
+
+
+@pytest.mark.asyncio
 async def test_link_supervisor_notices_an_unplugged_idle_board():
     """Nothing reads is_connected on an idle rig, so the poll has to."""
     from glider.core.hardware_manager import HardwareManager

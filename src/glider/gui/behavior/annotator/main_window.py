@@ -95,11 +95,21 @@ TRIM_PAD_SECONDS = 1.0
 _DOT_SIDE = 10
 
 
+#: Single-character keys the window binds itself (see
+#: _build_transport_shortcuts). Qt matches shortcut letters regardless of case,
+#: so "m" and "M" are the same key.
+_TRANSPORT_KEYS: frozenset[str] = frozenset("mnu[]{}")
+
+
+def _is_transport_key(hotkey: str) -> bool:
+    return hotkey.lower() in _TRANSPORT_KEYS
+
+
 def _next_free_hotkey(vocab: Vocabulary) -> str:
     """Suggest the next unused single-character hotkey."""
-    taken = set(vocab.hotkeys())
+    taken = {h.lower() for h in vocab.hotkeys()}
     for ch in "123456789" + "0" + "abcdefghijklmnopqrstuvwxyz":
-        if ch not in taken:
+        if ch not in taken and not _is_transport_key(ch):
             return ch
     return ""
 
@@ -242,6 +252,10 @@ class AnnotatorWindow(QMainWindow):
         self._seed_clip_zones()
         self.current: int = self._first_unlabeled_index()
         self._behavior_shortcuts: list[QShortcut] = []
+        #: The window's own single-key shortcuts, by lower-case key.
+        self._transport_shortcuts: dict[str, QShortcut] = {}
+        #: Vocabulary hotkeys that shadow one of those, as last reported.
+        self._warned_clashes: dict[str, str] = {}
         # Pad (frames) for the trim window, derived from the fps.
         self._trim_pad_frames = int(round(TRIM_PAD_SECONDS * float(fps)))
         # Pass the capture cache down to the clip player.
@@ -273,11 +287,14 @@ class AnnotatorWindow(QMainWindow):
         self.title_label.setStyleSheet(
             f"font-size: 14px; font-weight: 600; color: {colors.TEXT_PRIMARY};"
         )
-        # Which video the last successful save was for, and the last save
-        # error. The indicator is derived from these plus the current clip,
-        # rather than being written at save time and left to go stale.
+        # Which video the last successful save was for, and every video whose
+        # labels are not on disk because its last save failed. The indicator
+        # is derived from these plus the current clip, rather than being
+        # written at save time and left to go stale. Failures are kept per
+        # video: a single slot was cleared by the next video's successful
+        # save, hiding that the first video's labels were never written.
         self._saved_video: Path | None = None
-        self._save_failure: str | None = None
+        self._save_failures: dict[Path, str] = {}
         self.save_indicator = QLabel("")
         self.save_indicator.setStyleSheet(f"color: {colors.TEXT_TERTIARY}; font-size: 12px;")
         # Big, color-coded readout of the current clip's label (top-right).
@@ -563,11 +580,21 @@ class AnnotatorWindow(QMainWindow):
             sc = QShortcut(QKeySequence(key), self)
             sc.setContext(Qt.ShortcutContext.WindowShortcut)
             sc.activated.connect(slot)
+            if len(key) == 1:
+                self._transport_shortcuts[key.lower()] = sc
         esc = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
         # Window, not application: an application-wide Escape took the key
         # from every other GLIDER window while the annotator was open.
         esc.setContext(Qt.ShortcutContext.WindowShortcut)
         esc.activated.connect(self._focus_clip)
+
+    @staticmethod
+    def _transport_key_role(hotkey: str) -> str:
+        return {
+            "m": "multi-behavior",
+            "u": "unclear",
+            "n": "naming a new behavior",
+        }.get(hotkey.lower(), "trimming the clip")
 
     def _rebuild_behavior_shortcuts(self) -> None:
         for sc in self._behavior_shortcuts:
@@ -582,6 +609,38 @@ class AnnotatorWindow(QMainWindow):
             sc.setContext(Qt.ShortcutContext.WindowShortcut)
             sc.activated.connect(lambda name=b.name: self._apply_label(name))
             self._behavior_shortcuts.append(sc)
+        # A vocabulary written before these keys were the window's own (or
+        # by hand) can bind one to a behavior. Two shortcuts on one key are
+        # ambiguous to Qt, so neither fired and the key silently did nothing.
+        # The vocabulary's binding wins -- pressing the key the sidebar shows
+        # applies that behavior -- the window's own use of the key is
+        # switched off (its button still works), and the operator is told.
+        clashes = {b.hotkey.lower(): b.name for b in self.vocab if _is_transport_key(b.hotkey)}
+        for key, sc in self._transport_shortcuts.items():
+            sc.setEnabled(key not in clashes)
+        if clashes and clashes != self._warned_clashes:
+            self._warn_hotkey_clashes(clashes)
+        self._warned_clashes = clashes
+
+    def _warn_hotkey_clashes(self, clashes: dict[str, str]) -> None:
+        lines = [
+            f"{key.upper()} now applies {name!r}, not {self._transport_key_role(key)}"
+            for key, name in sorted(clashes.items())
+        ]
+        box = QMessageBox(
+            QMessageBox.Icon.Warning,
+            "Hotkey clash",
+            "This vocabulary binds keys the annotator also uses:\n\n"
+            + "\n".join(lines)
+            + "\n\nThe buttons still work. Rebind those behaviors to free the keys.",
+            QMessageBox.StandardButton.Ok,
+            self,
+        )
+        # Non-modal: this can fire while the window is still being built.
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.setModal(False)
+        box.show()
+        self._hotkey_clash_box = box
 
     def _focus_add_name(self) -> None:
         self.add_name.setFocus()
@@ -598,6 +657,15 @@ class AnnotatorWindow(QMainWindow):
         name = self.add_name.text().strip()
         hotkey = self.add_hotkey.text().strip()
         if not name:
+            return
+        if hotkey and _is_transport_key(hotkey):
+            QMessageBox.warning(
+                self,
+                "Hotkey in use",
+                f"{hotkey!r} is already the window's key for "
+                f"{self._transport_key_role(hotkey)}. Pick another key, or leave "
+                "it blank for the next free one.",
+            )
             return
         if not hotkey:
             hotkey = _next_free_hotkey(self.vocab)
@@ -1220,7 +1288,7 @@ class AnnotatorWindow(QMainWindow):
             # Writing here would truncate a file we could not read, throwing
             # away whatever labelling it holds.
             self._saved_video = None
-            self._save_failure = None
+            self._save_failures.pop(video, None)
             self._refresh_save_indicator()
             return True
         store = self.stores[video]
@@ -1229,11 +1297,11 @@ class AnnotatorWindow(QMainWindow):
             store.save_csv(ann_path)
         except OSError as e:
             self._saved_video = None
-            self._save_failure = str(e)
+            self._save_failures[video] = str(e)
             ok = False
         else:
             self._saved_video = video
-            self._save_failure = None
+            self._save_failures.pop(video, None)
             ok = True
         self._refresh_save_indicator()
         return ok
@@ -1244,7 +1312,14 @@ class AnnotatorWindow(QMainWindow):
             "Annotations not saved",
             f"Some annotation files could not be written, so {', '.join(names)} "
             "stay in the vocabulary (files on disk may still use them). "
-            f"Fix the problem and try again.\n\n{self._save_failure or ''}",
+            f"Fix the problem and try again.\n\n{self._save_failure_text()}",
+        )
+
+    def _save_failure_text(self) -> str:
+        """Every video whose labels are not on disk, with its error."""
+        return "\n".join(
+            f"{self.videos_meta[video].name}: {reason}"
+            for video, reason in sorted(self._save_failures.items())
         )
 
     def _refresh_save_indicator(self) -> None:
@@ -1261,16 +1336,22 @@ class AnnotatorWindow(QMainWindow):
         if ann_path is None:
             self.save_indicator.setText("")
             return
-        if self._save_failure and self._saved_video is None:
-            self.save_indicator.setText(f"save failed: {self._save_failure}")
+        if video in self._save_failures:
+            text = f"save failed: {self._save_failures[video]}"
         elif video in self.load_errors:
-            self.save_indicator.setText(f"not saved · {ann_path.name} is unreadable")
+            text = f"not saved · {ann_path.name} is unreadable"
         elif self._saved_video == video:
             # Keep the confirmation while we are still in the session it
             # applies to; context is not worth losing "it saved" for.
-            self.save_indicator.setText(f"saved · {ann_path.name}")
+            text = f"saved · {ann_path.name}"
         else:
-            self.save_indicator.setText(f"· {ann_path.name}")
+            text = f"· {ann_path.name}"
+        # Another video's unwritten labels stay on screen wherever you go:
+        # they are lost on close otherwise, and nothing else says so.
+        others = len(self._save_failures) - (video in self._save_failures)
+        if others:
+            text += f" · {others} other video(s) not saved"
+        self.save_indicator.setText(text)
 
     def _save_annotations_for(self, clip: ProposedClip) -> bool:
         return self._save_annotations_for_video(Path(clip.video_path))

@@ -574,7 +574,7 @@ class TestTheThresholdsThatProducedTheLabels:
         assert view.applied_dart_cm_s is None
 
 
-def _recording(folder, rows, *, calibrated=True, fps=30.0):
+def _recording(folder, rows, *, calibrated=True, fps=30.0, video_frames=False):
     """A GLIDER tracking CSV. rows: (frame, object_id, state, cx, cy, distance_mm).
 
     Written here rather than imported: pytest runs in importlib mode, which does
@@ -588,6 +588,8 @@ def _recording(folder, rows, *, calibrated=True, fps=30.0):
         f.write("# GLIDER Tracking Data\n")
         if calibrated:
             f.write("# Pixels/mm,4.0000\n# Calibration Resolution,640x480\n")
+        if video_frames:
+            f.write("# Frame Index,video\n")
         f.write("\n")
         f.write(
             "frame,timestamp,elapsed_ms,object_id,center_x,center_y,"
@@ -714,6 +716,21 @@ class TestFromRecording:
     def test_fps_comes_from_the_frame_span_not_rounded_timestamps(self, tmp_path):
         view = _open(_recording(tmp_path / "r", _walk(300)))
         assert view.fps == pytest.approx(30.0, rel=1e-3)
+
+    def test_a_row_every_third_frame_is_not_three_times_the_speed(self, tmp_path):
+        """'Process every 3 frames': each row's distance covers three frames."""
+        # 1.5 mm per row, rows three frames apart: 0.5 mm a frame, 1.5 cm/s.
+        # The logger's first row for an animal has no distance.
+        rows = [(f, 0, "walk", 100.0 + f, 200.0, 1.5 if f > 1 else 0.0) for f in range(1, 91, 3)]
+        view = _open(_recording(tmp_path / "r", rows))
+        assert np.nanmean(view.speed_cm_s[1:]) == pytest.approx(1.5, rel=1e-3)
+        # 29 steps of 1.5 mm.
+        assert view.segment_stats(1, 88).distance_cm == pytest.approx(4.35, rel=0.01)
+
+    def test_video_indexed_frames_are_the_videos_own(self, tmp_path):
+        # The video started before tracking: the first row is video frame 5.
+        view = _open(_recording(tmp_path / "r", _walk(10, start=5), video_frames=True))
+        assert view.first_video_frame == 0
 
     def test_scale_follows_the_viewing_resolution(self):
         from glider.analysis.behavior.session_view import _recording_scale

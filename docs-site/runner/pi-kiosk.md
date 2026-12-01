@@ -120,11 +120,14 @@ sudo /opt/glider/scripts/glider-update.sh
 
 The script does the work:
 
-1. Fetches the latest tagged GLIDER release.
-2. Checks it out in `/opt/glider/repo`.
-3. Reinstalls it into the existing `/opt/glider/venv` (picking up any new Python
-   dependencies).
-4. Restarts `glider.service`, so the kiosk relaunches on the new version.
+1. Moves `/opt/glider/repo` to the newest code for the image's channel. An
+   image built from a release tag moves to the newest stable release, and never
+   to an older one; an image built from a branch (`GLIDER_REF=main` or `dev`)
+   pulls that branch.
+2. Reinstalls it into the existing `/opt/glider/venv` (picking up any new Python
+   dependencies). If that fails, the code goes back to the previous version, so
+   it still matches what is installed.
+3. Restarts `glider.service`, so the kiosk relaunches on the new version.
 
 The script runs with a narrowly-scoped permission: the `glider` user is allowed
 to run **only that one script** with `sudo` and no password, and nothing else.

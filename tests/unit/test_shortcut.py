@@ -6,7 +6,7 @@ import os
 import plistlib
 import sys
 
-from glider.shortcut import create_shortcut
+from glider.shortcut import _desktop_exec_arg, create_shortcut
 
 
 def test_macos_gets_an_app_in_the_users_applications(tmp_path):
@@ -45,3 +45,14 @@ def test_linux_gets_a_desktop_entry(tmp_path):
 
     assert entry == tmp_path / ".local" / "share" / "applications" / "glider.desktop"
     assert "-m glider" in entry.read_text()
+
+
+def test_linux_exec_uses_desktop_entry_quoting_not_shell_quoting(tmp_path):
+    # shlex.quote wraps in single quotes, which the Desktop Entry spec does not
+    # recognise: the launcher would try to run a file literally named "'/home/...".
+    assert _desktop_exec_arg("/home/lab user/50% $x/py") == '"/home/lab user/50%% \\\\$x/py"'
+    assert _desktop_exec_arg('a"b') == '"a\\\\"b"'
+
+    entry = create_shortcut("linux", home=tmp_path)
+    exec_line = next(ln for ln in entry.read_text().splitlines() if ln.startswith("Exec="))
+    assert exec_line.startswith('Exec="') and "'" not in exec_line
