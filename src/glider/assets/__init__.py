@@ -4,7 +4,7 @@ This subpackage ships the runtime icon alongside the Python code so it's
 available after ``pip install`` or inside a PyInstaller bundle. The higher-
 resolution master lives at ``packaging/icons/glider_source.png`` and is *not*
 shipped — it's the source for derived variants under this directory and for
-``packaging/icons/glider.ico`` (Windows installer).
+the ``packaging/icons`` files that ``glider shortcut`` installs.
 
 Public API:
 
@@ -19,8 +19,8 @@ from __future__ import annotations
 from importlib.resources import files
 from pathlib import Path
 
-from PyQt6.QtCore import QSize
-from PyQt6.QtGui import QIcon
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QIcon
 
 # Sizes actually shipped under this directory. Keep in sync with the PNG files
 # on disk; Qt picks the best match for the current display DPI.

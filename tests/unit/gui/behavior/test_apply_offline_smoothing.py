@@ -12,7 +12,7 @@ import inspect
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 from glider.analysis.behavior.classify.smoothing import (  # noqa: E402
     DEFAULT_OFFLINE_WINDOW,

@@ -17,7 +17,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QLineEdit
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QLineEdit
 
 from glider.core.flow_engine import FlowEngine
 from glider.nodes.base_node import ExecNode, NodeCategory, NodeDefinition
@@ -134,7 +134,7 @@ def test_an_empty_section_says_so(qtbot, monkeypatch):
     """With no plugin nodes the section explains itself rather than sitting
     blank. Forced empty, because a developer machine (and CI) has real plugins
     installed."""
-    from PyQt6.QtWidgets import QLabel
+    from PySide6.QtWidgets import QLabel
 
     monkeypatch.setattr(pm, "_PLUGIN_COMPONENTS", {})
     panel = _library(qtbot)
@@ -233,7 +233,7 @@ def test_a_node_with_no_schema_renders_nothing_extra(qtbot, monkeypatch):
 
     ctrl._update_properties_panel("n1")
 
-    from PyQt6.QtWidgets import QLabel
+    from PySide6.QtWidgets import QLabel
 
     headers = [lb.text() for lb in captured["w"].findChildren(QLabel)]
     assert not any("PROPERTIES" in t for t in headers)
@@ -241,7 +241,7 @@ def test_a_node_with_no_schema_renders_nothing_extra(qtbot, monkeypatch):
 
 def test_built_in_nodes_never_get_a_schema_form(qtbot, monkeypatch):
     """Built-in nodes have hand-written panels; a schema form would duplicate them."""
-    from PyQt6.QtWidgets import QLabel
+    from PySide6.QtWidgets import QLabel
 
     from glider.nodes.interface.display_nodes import LabelNode
 

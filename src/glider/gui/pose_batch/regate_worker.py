@@ -7,7 +7,7 @@ wrapper that carries its callbacks across to the GUI as signals.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from glider.gui.pose_batch.arena_actions import regate_videos
 
@@ -22,10 +22,10 @@ class RegateWorker(QObject):
     in one object.
     """
 
-    progress = pyqtSignal(int, int)  # videos done, total videos
-    log = pyqtSignal(str)
-    finished = pyqtSignal(int, int)  # gated, skipped
-    failed = pyqtSignal(str)  # nothing ran — a bug, not one awkward session
+    progress = Signal(int, int)  # videos done, total videos
+    log = Signal(str)
+    finished = Signal(int, int)  # gated, skipped
+    failed = Signal(str)  # nothing ran — a bug, not one awkward session
 
     def __init__(self, videos, calibrations, *, settings=None):
         super().__init__()

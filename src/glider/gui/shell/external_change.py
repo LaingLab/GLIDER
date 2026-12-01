@@ -10,8 +10,8 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from PyQt6.QtCore import QFileSystemWatcher, QObject, Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
+from PySide6.QtCore import QFileSystemWatcher, QObject, Qt, QTimer, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
 
 def _fingerprint(path: str) -> str | None:
@@ -38,7 +38,7 @@ class ExperimentFileWatcher(QObject):
     negligible.
     """
 
-    changed_externally = pyqtSignal(str)
+    changed_externally = Signal(str)
 
     def __init__(
         self, parent: QObject | None = None, debounce_ms: int = 300, poll_ms: int = 1000
@@ -117,8 +117,8 @@ class ExperimentFileWatcher(QObject):
 class ExternalChangeBar(QWidget):
     """Slim bar offering Reload / Keep mine when the open file changed and edits are unsaved."""
 
-    reload_requested = pyqtSignal()
-    keep_requested = pyqtSignal()
+    reload_requested = Signal()
+    keep_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)

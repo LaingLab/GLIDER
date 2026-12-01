@@ -31,8 +31,8 @@ import logging
 
 import cv2
 import numpy as np
-from PyQt6.QtCore import QPoint, QRect, Qt, pyqtSignal
-from PyQt6.QtGui import (
+from PySide6.QtCore import QPoint, QRect, Qt, Signal
+from PySide6.QtGui import (
     QColor,
     QFont,
     QImage,
@@ -42,7 +42,7 @@ from PyQt6.QtGui import (
     QPixmap,
     QWheelEvent,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -118,7 +118,7 @@ class ArenaCanvas(QWidget):
     move an arena corner onto the frame edge where it does not belong.
     """
 
-    corners_changed = pyqtSignal()
+    corners_changed = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)

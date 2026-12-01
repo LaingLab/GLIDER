@@ -1,7 +1,7 @@
 """Annotator: close keeps the trim (F9); a failed save keeps the vocabulary (F10)."""
 
 import pytest
-from PyQt6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QMessageBox
 
 from glider.analysis.behavior.annotations import AnnotationStore, BehaviorZone
 from glider.analysis.behavior.vocabulary import Behavior, Vocabulary

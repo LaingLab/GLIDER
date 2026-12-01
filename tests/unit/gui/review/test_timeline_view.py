@@ -5,9 +5,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
-from PyQt6.QtGui import QColor  # noqa: E402
+from PySide6.QtGui import QColor  # noqa: E402
 
 from glider.analysis.behavior.session_view import SessionView  # noqa: E402
 from glider.analysis.timeline import (  # noqa: E402
@@ -276,8 +276,8 @@ def test_the_cached_image_follows_the_device_pixel_ratio(view):
     assert view._static_pixmap(rows).devicePixelRatio() == pytest.approx(2.0)
 
 
-from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt  # noqa: E402
-from PyQt6.QtGui import QContextMenuEvent, QMouseEvent, QWheelEvent  # noqa: E402
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt  # noqa: E402
+from PySide6.QtGui import QContextMenuEvent, QMouseEvent, QWheelEvent  # noqa: E402
 
 _HANDLERS = {
     "press": (QEvent.Type.MouseButtonPress, "mousePressEvent"),
@@ -486,7 +486,7 @@ def test_a_right_release_does_not_end_a_left_drag(view):
     assert abs(view.selection()[1] - 150) <= 1
 
 
-from PyQt6.QtWidgets import QTableWidget  # noqa: E402
+from PySide6.QtWidgets import QTableWidget  # noqa: E402
 
 from glider.gui.review.timeline import TimelinePanel  # noqa: E402
 
@@ -597,6 +597,7 @@ def test_the_navigator_strip_follows_the_device_pixel_ratio(panel):
     assert nav._strip_pixmap().devicePixelRatio() == pytest.approx(2.0)
 
 
+@pytest.mark.slow  # a 50 ms wall-clock limit; shared CI runners jitter past it
 def test_a_whole_session_pulse_train_repaints_quickly(qtbot):
     """Zoomed out, every pan or zoom repaints every lane: this cost ~60 ms a lane."""
     import time
@@ -653,7 +654,7 @@ def test_the_navigator_strip_is_tall_enough_to_read(panel):
 
 def test_a_long_value_at_the_playhead_stays_clear_of_the_lane_name(qtbot):
     """The chip sits right of the title's column; a long label elides into it."""
-    from PyQt6.QtGui import QFontMetrics
+    from PySide6.QtGui import QFontMetrics
 
     from glider.gui.review.timeline import _VALUE_CHIP_LEFT, _fit_value
     from glider.gui.widgets.tool_ui import data_font
@@ -669,10 +670,10 @@ def test_a_long_value_at_the_playhead_stays_clear_of_the_lane_name(qtbot):
 # ---------------------------------------------------------------------------
 # the marker row (phase 2)
 
-from PyQt6.QtCore import QEvent as _QEvent  # noqa: E402
-from PyQt6.QtCore import QPointF as _QPointF  # noqa: E402
-from PyQt6.QtCore import Qt as _Qt  # noqa: E402
-from PyQt6.QtGui import QMouseEvent as _QMouseEvent  # noqa: E402
+from PySide6.QtCore import QEvent as _QEvent  # noqa: E402
+from PySide6.QtCore import QPointF as _QPointF  # noqa: E402
+from PySide6.QtCore import Qt as _Qt  # noqa: E402
+from PySide6.QtGui import QMouseEvent as _QMouseEvent  # noqa: E402
 
 from glider.analysis import markers as mk  # noqa: E402
 from glider.gui.review.timeline import MARKER_H, RULER_H  # noqa: E402
@@ -945,3 +946,15 @@ def test_setup_flags_are_drawn_but_not_draggable_markers(view):
     x = _x_at(view, 0.0)
     assert view.marker_at(x, RULER_H + 6) is None
     assert _pixel(view, x + 3, RULER_H + 6) == QColor(colors.NOSE)
+
+
+def test_timeline_more_menu_holds_rare_tools(panel):
+    """＋ Marker, bouts, In/Out, Fit stay out; the rest live under ⋯."""
+    texts = [a.text() for a in panel.more_menu.actions() if not a.isSeparator()]
+    assert texts == ["Range marker", "Snap", "Loop", "Zoom to range"]
+    assert panel.snap.isCheckable() and panel.snap.isChecked()
+    assert panel.loop.isCheckable() and not panel.loop.isChecked()
+    panel.view.set_selection(100, 200)
+    panel.zoom_btn.trigger()
+    assert panel.view.viewport.end - panel.view.viewport.start < 10000.0
+    assert panel.more_btn.menu() is panel.more_menu

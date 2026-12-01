@@ -1,7 +1,7 @@
 """The graph's delete shortcut, including macOS's Backspace-labelled "delete" key (#51)."""
 
 import pytest
-from PyQt6.QtCore import Qt
+from PySide6.QtCore import Qt
 
 from glider.gui.node_graph.graph_view import NodeGraphView
 

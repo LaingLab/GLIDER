@@ -24,6 +24,7 @@ from glider.core.experiment_session import (
     SessionState,
 )
 from glider.core.flow_engine import FlowEngine
+from glider.core.flow_loop import estop_entry, on_flow_loop
 from glider.core.hardware_manager import HardwareManager
 from glider.core.live_signals import LiveSignalBus
 from glider.vision.arena import ArenaCalibration
@@ -845,6 +846,7 @@ class GliderCore:
         # as the choice.
         self._session.set_vision(self._cv_processor.settings.to_dict())
 
+    @on_flow_loop
     async def setup_hardware(self) -> bool:
         """
         Set up hardware from the current session.
@@ -931,6 +933,7 @@ class GliderCore:
 
         return success
 
+    @on_flow_loop
     async def connect_hardware(self) -> dict[str, bool]:
         """
         Connect to all configured hardware.
@@ -982,6 +985,7 @@ class GliderCore:
 
         self._flow_engine.load_from_session(self._session)
 
+    @on_flow_loop
     async def start_experiment(self) -> None:
         """Start running the experiment."""
         async with self._experiment_lock:
@@ -1150,6 +1154,7 @@ class GliderCore:
                 # here rather than at the settings dialog so it holds however
                 # the settings arrived — dialog, .glider load, or default.
                 self._tracking_logger.set_keypoint_names(self._cv_processor.settings.keypoint_names)
+                self._tracking_logger.set_identity_columns(self._cv_processor.identity_active)
                 tracking_path = await self._tracking_logger.start(
                     experiment_name, session=self._session
                 )
@@ -1202,6 +1207,7 @@ class GliderCore:
         self._data_recorder.set_flow_anchor(self._flow_start_wall)
         self._event_logger.record_flow_marker("start")
 
+    @on_flow_loop
     async def stop_experiment(self) -> None:
         """Stop the running experiment and set all devices to safe state."""
         async with self._experiment_lock:
@@ -1279,6 +1285,7 @@ class GliderCore:
 
         # Stop video recording and collect all video paths
         video_paths: list[Path] = []
+        single_video: Path | None = None
 
         # Not gated on is_recording: that is False while PAUSED (and after a
         # writer error), which used to leave a paused-then-stopped run's video
@@ -1299,6 +1306,7 @@ class GliderCore:
             if video_path:
                 logger.info(f"Video saved to: {video_path}")
                 video_paths.append(video_path)
+                single_video = Path(video_path)
                 # Check for annotated video
                 annotated = self._video_recorder.annotated_file_path
                 if annotated and annotated.exists():
@@ -1343,8 +1351,37 @@ class GliderCore:
                     flow_duration_s=self.last_flow_duration_s
                 )
                 logger.info(f"Tracking data saved to: {tracking_path}")
+                await self._export_identity(tracking_path, single_video)
             except Exception as e:
                 logger.error(f"Failed to stop tracking logger: {e}")
+
+    async def _export_identity(self, tracking_path: Path | None, video: Path | None) -> None:
+        """Lay a live identity run out as Batch Pose files beside its video.
+
+        Runs in a worker thread (it reads whole CSVs); never raises.
+        """
+        cv = self._cv_processor
+        rec = self._video_recorder
+        kp_path = self._tracking_logger.keypoints_file_path
+        frame_ts = list(rec.frame_timestamps)
+        if not (cv.identity_active and tracking_path and kp_path and video and video.exists()):
+            return
+        if not frame_ts:  # no frame was ever written
+            return
+        from glider.vision import identity_export
+
+        s = cv.settings
+        await asyncio.to_thread(
+            identity_export.export_live_identity,
+            tracking_path,
+            kp_path,
+            video,
+            Path(s.model_path or "model"),
+            [a["name"] for a in s.animals],
+            s.keypoint_names,
+            rec.fps,
+            frame_ts,
+        )
 
     async def _set_all_devices_low(self) -> None:
         """Set all output devices to LOW/off state for safety.
@@ -1360,6 +1397,7 @@ class GliderCore:
                 return_exceptions=True,
             )
 
+    @on_flow_loop
     async def pause_experiment(self) -> None:
         """Pause the running experiment."""
         if self._session is None or self._session.state != SessionState.RUNNING:
@@ -1378,6 +1416,7 @@ class GliderCore:
 
         self._session.state = SessionState.PAUSED
 
+    @on_flow_loop
     async def resume_experiment(self) -> None:
         """Resume a paused experiment."""
         if self._session is None or self._session.state != SessionState.PAUSED:
@@ -1396,6 +1435,7 @@ class GliderCore:
 
         self._session.state = SessionState.RUNNING
 
+    @estop_entry
     async def emergency_stop(self) -> None:
         """
         Trigger emergency stop.
@@ -1421,6 +1461,7 @@ class GliderCore:
                 if self._session:
                     self._session.state = SessionState.ERROR
 
+    @on_flow_loop
     async def shutdown(self) -> None:
         """Shutdown the GLIDER core."""
         if self._shutting_down:

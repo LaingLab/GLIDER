@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from glider.vision.pose import batch as batch_core
 
@@ -24,11 +24,11 @@ _PROGRESS_INTERVAL_S = 0.1
 class PoseBatchWorker(QObject):
     """Drives :func:`glider.vision.pose.batch.run_batch` and reports progress."""
 
-    progress = pyqtSignal(int, int)  # video index, total videos
-    video_progress = pyqtSignal(int, int)  # frames done, total frames (0 = unknown)
-    log = pyqtSignal(str)
-    finished = pyqtSignal(object)  # BatchResult
-    failed = pyqtSignal(str)  # preflight failure — no video ran
+    progress = Signal(int, int)  # video index, total videos
+    video_progress = Signal(int, int)  # frames done, total frames (0 = unknown)
+    log = Signal(str)
+    finished = Signal(object)  # BatchResult
+    failed = Signal(str)  # preflight failure — no video ran
 
     def __init__(
         self,

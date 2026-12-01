@@ -83,12 +83,12 @@ def test_a_package_missing_its_own_dependency_is_broken_not_absent(capsys, monke
 
 
 def test_core_missing_is_a_failure_not_an_option(capsys, monkeypatch):
-    missing = ModuleNotFoundError("No module named 'PyQt6'", name="PyQt6")
-    monkeypatch.setattr("importlib.import_module", _imports_except({"PyQt6.QtWidgets": missing}))
+    missing = ModuleNotFoundError("No module named 'PySide6'", name="PySide6")
+    monkeypatch.setattr("importlib.import_module", _imports_except({"PySide6.QtWidgets": missing}))
     assert run_doctor() == 1
     out = capsys.readouterr().out
     assert "[FAIL] Core" in out
-    assert "PyQt6.QtWidgets is not installed" in out
+    assert "PySide6.QtWidgets is not installed" in out
 
 
 def test_a_dll_failure_is_reported_not_raised(capsys, monkeypatch):
@@ -164,11 +164,11 @@ def test_a_non_ascii_path_on_a_cp1252_pipe_does_not_crash_it():
 def test_it_runs_when_qt_will_not_load(argv):
     """A Qt that will not load is the commonest thing it has to report.
 
-    glider.__main__ imports PyQt6 at module level, so anything dispatched after
+    glider.__main__ imports PySide6 at module level, so anything dispatched after
     that import dies with a bare DLL error instead of a report. The heavy
     optional stacks are blocked too, only to keep this subprocess quick.
     """
-    blocked = ("PyQt6", "ultralytics", "umap", "lightgbm", "sounddevice")
+    blocked = ("PySide6", "ultralytics", "umap", "lightgbm", "sounddevice")
     code = (
         "import runpy, sys\n"
         f"for name in {blocked!r}: sys.modules[name] = None\n"
@@ -179,7 +179,7 @@ def test_it_runs_when_qt_will_not_load(argv):
         [sys.executable, "-c", code], capture_output=True, text=True, timeout=120
     )
     assert "[FAIL] Core" in result.stdout, result.stderr
-    assert "PyQt6" in result.stdout
+    assert "PySide6" in result.stdout
     assert result.returncode == 1
 
 

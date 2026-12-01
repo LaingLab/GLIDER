@@ -209,7 +209,7 @@ def test_it_plays_the_video_already_loaded_in_the_panel(qtbot):
 
 
 def test_it_prompts_only_when_nothing_is_loaded(qtbot, monkeypatch):
-    from PyQt6.QtWidgets import QFileDialog
+    from PySide6.QtWidgets import QFileDialog
 
     asked = []
 
@@ -227,7 +227,7 @@ def test_it_prompts_only_when_nothing_is_loaded(qtbot, monkeypatch):
 def test_a_chosen_file_is_loaded_into_the_panel_too(qtbot, monkeypatch):
     """So the scrub bar, zone drawing and preview all refer to what is playing,
     rather than the pump quietly running something the panel knows nothing of."""
-    from PyQt6.QtWidgets import QFileDialog
+    from PySide6.QtWidgets import QFileDialog
 
     monkeypatch.setattr(
         QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("/clips/new.mp4", ""))
@@ -243,7 +243,7 @@ def test_a_chosen_file_is_loaded_into_the_panel_too(qtbot, monkeypatch):
 
 
 def test_a_file_that_will_not_load_is_not_rehearsed(qtbot, monkeypatch):
-    from PyQt6.QtWidgets import QFileDialog
+    from PySide6.QtWidgets import QFileDialog
 
     monkeypatch.setattr(
         QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: ("/clips/broken.mp4", ""))
@@ -297,7 +297,7 @@ def test_rehearsal_does_not_need_a_behavior_model(qtbot):
     with no behavior classifier in it. Rehearse used to wait for a behavior
     model to load, so that experiment could not be rehearsed at all -- and it
     sat inside the Live Behavior box, which said the same thing."""
-    from PyQt6.QtWidgets import QGroupBox
+    from PySide6.QtWidgets import QGroupBox
 
     from glider.vision.camera_manager import CameraManager
     from glider.vision.cv_processor import CVProcessor
@@ -381,7 +381,7 @@ def test_a_model_that_will_not_load_stops_the_rehearsal_not_glider(qtbot, monkey
     """A pose backend re-raises its model's own error, and GLIDER installs no
     excepthook -- so it escaping the Rehearse click aborted the whole app. It
     is reported instead, and no hardware is driven."""
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     import glider.vision.video_pump as video_pump
     from glider.vision.pose.spec import PoseModelError
@@ -482,3 +482,60 @@ def test_a_rehearsal_stops_with_its_experiment(qtbot, state, stops):
     panel.on_experiment_state(state)
 
     assert bool(stopped) is stops
+
+
+# --- naming the animals on the first frame ---------------------------------------
+
+
+def test_naming_happens_on_the_first_frame_before_the_rehearsal_runs(qtbot, monkeypatch):
+    """Name at start, rehearsed: the operator clicks the animals on frame 0, and
+    neither the experiment nor the video starts until every name is placed."""
+    from unittest.mock import MagicMock
+
+    import glider.vision.video_pump as video_pump
+    from glider.vision.camera_manager import CameraManager
+    from glider.vision.cv_processor import CVProcessor, CVSettings, Detection, DetectionBackend
+
+    def _det(x):
+        return Detection(class_id=0, class_name="m", confidence=0.9, bbox=(x, 10, 10, 10))
+
+    cv = CVProcessor(
+        CVSettings(
+            backend=DetectionBackend.YOLO_V8,
+            identity_mode="continuity",
+            animals=[
+                {"name": "Mouse A", "class_name": None},
+                {"name": "Mouse B", "class_name": None},
+            ],
+        )
+    )
+    cv._initialized = True
+    cv._detect_yolo = MagicMock(side_effect=lambda *_a: [_det(0), _det(100)])
+    _QuietPump.started = []
+    monkeypatch.setattr(video_pump, "VideoPump", _QuietPump)
+    panel = CameraPanel(CameraManager(), cv)
+    qtbot.addWidget(panel)
+    panel._cv_enabled_cb.setChecked(True)
+    panel._init_cv = lambda: True
+    first = np.zeros((100, 200, 3), dtype=np.uint8)
+    read = []
+    panel._video_source.read_frame = lambda n: (read.append(n), first)[1]
+    panel._rehearsal_video = lambda: "/clips/session12.mp4"
+    panel._preview.to_frame = lambda x, y: (float(x), float(y))
+    requested = []
+    panel.rehearsal_requested.connect(requested.append)
+
+    panel._start_rehearsal()
+
+    assert read == [0]
+    assert panel._naming_label.text() == "Click Mouse A"
+    assert requested == [] and _QuietPump.started == []
+    assert not panel.naming_complete
+
+    panel._preview.frame_clicked.emit(5, 15)
+    panel._preview.frame_clicked.emit(105, 15)
+    assert requested == []
+    panel._naming_done_btn.click()
+
+    assert panel.naming_complete
+    assert requested == ["/clips/session12.mp4"]

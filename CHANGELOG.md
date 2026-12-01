@@ -295,6 +295,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **GLIDER uses PySide6 instead of PyQt6.** PySide6 is the Qt Company's own
+  binding and is licensed under the LGPL, where PyQt6 is GPL. Nothing changes
+  in how GLIDER looks or works. A desktop install gets PySide6 with the `pc`
+  extra. On the Raspberry Pi it now comes from pip with the `rpi` extra
+  instead of apt's `python3-pyqt6`: on Bookworm that is PySide6 6.8, the newest
+  with a wheel for the Pi there. The Pi also needs `libxcb-cursor0`, which the
+  installer, the Pi image and the Pi update script now install.
+
 - **Python 3.12 is the supported version.** CI now tests 3.12 instead of 3.11,
   matching `.python-version` and the release builds, and the README and docs
   say 3.12. `requires-python` still allows 3.11–3.13, because the Raspberry Pi
@@ -370,6 +378,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `tf2onnx>=1.17` (the first release that converts a Keras 3 model, which is
     what any usable TensorFlow loads a SLEAP checkpoint into). Conversion is
     verified end to end on tensorflow-cpu 2.21 with tf2onnx 1.17.
+
+### Removed
+
+- **The macOS and Windows installers.** GLIDER no longer builds a `.dmg` or a
+  Windows installer: `packaging/macos`, `packaging/windows`, their release
+  workflows and the `pyinstaller` dev dependency are gone. Install from source
+  with `install.sh` or `install.ps1`, which also updates GLIDER when run again.
+  An installer you already have keeps working but gets no new versions. The
+  Raspberry Pi SD-card image is unchanged.
 
 ### Fixed
 

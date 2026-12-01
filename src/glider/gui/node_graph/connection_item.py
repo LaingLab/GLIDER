@@ -4,9 +4,9 @@ Connection Item - Visual representation of connections between nodes.
 
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QPointF, Qt
-from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import QGraphicsItem, QGraphicsPathItem
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import QGraphicsItem, QGraphicsPathItem
 
 from glider.gui.styles import colors
 
@@ -178,7 +178,7 @@ class ConnectionItem(QGraphicsPathItem):
             end.y() - arrow_size * (dy * math.cos(arrow_angle) - dx * math.sin(arrow_angle)),
         )
 
-        from PyQt6.QtGui import QBrush, QPolygonF
+        from PySide6.QtGui import QBrush, QPolygonF
 
         arrow = QPolygonF([end, p1, p2])
         painter.setBrush(QBrush(color))

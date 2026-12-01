@@ -30,9 +30,9 @@ import math
 
 import cv2
 import numpy as np
-from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QImage, QMouseEvent, QPainter, QPen, QPixmap, QWheelEvent
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QBrush, QColor, QImage, QMouseEvent, QPainter, QPen, QPixmap, QWheelEvent
+from PySide6.QtWidgets import (
     QGraphicsEllipseItem,
     QGraphicsItem,
     QGraphicsLineItem,
@@ -106,8 +106,8 @@ class LabelCanvas(QGraphicsView):
             after every edit), for the window's hint text and lists.
     """
 
-    changed = pyqtSignal()
-    state_changed = pyqtSignal()
+    changed = Signal()
+    state_changed = Signal()
 
     def __init__(
         self,

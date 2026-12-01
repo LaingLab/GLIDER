@@ -13,7 +13,8 @@ installed and set to auto-launch in Runner (kiosk) mode.
   `plugdev` groups.
 - GLIDER cloned into `/opt/glider/repo`, installed into
   `/opt/glider/venv` (created with `--system-site-packages` so the
-  apt-installed `python3-pyqt6` and `python3-opencv` are picked up).
+  apt-installed `python3-opencv` is picked up). Qt (PySide6) comes from pip
+  with GLIDER's `rpi` extra.
 - A `glider.service` systemd unit that launches `glider --runner` after
   the graphical target is up.
 - lightdm configured to autologin `glider`.

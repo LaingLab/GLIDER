@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QLabel
+from PySide6.QtWidgets import QLabel
 
 from glider.hal.value_spec import KIND_SWITCH, ActionValueSpec
 
@@ -89,7 +89,7 @@ _EMPTY_TEXT = "No devices yet. Add a board and devices in the Design tab."
 
 
 def _empty_labels(w):
-    from PyQt6.QtWidgets import QLabel
+    from PySide6.QtWidgets import QLabel
 
     return [lb for lb in w.findChildren(QLabel) if lb.text() == _EMPTY_TEXT]
 

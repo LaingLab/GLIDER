@@ -11,8 +11,8 @@ A large-button numeric entry for the Runner touchscreen. Returns an int via the
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QGridLayout,

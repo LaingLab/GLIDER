@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 from glider.analysis.behavior.retrieval_setup import RetrievalProtocol  # noqa: E402
 from glider.gui.review.protocol_dialog import ProtocolDialog  # noqa: E402

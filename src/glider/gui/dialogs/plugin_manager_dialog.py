@@ -30,8 +30,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
     QButtonGroup,
     QDialog,
     QFrame,
@@ -172,7 +172,7 @@ class PluginManagerDialog(QDialog):
 
     #: Emitted after plugins were (re)loaded, so views listing plugin
     #: components can rebuild without a restart.
-    plugins_changed = pyqtSignal()
+    plugins_changed = Signal()
 
     def __init__(
         self,

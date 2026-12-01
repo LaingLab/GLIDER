@@ -11,7 +11,7 @@ GPU-bound per-frame progress.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from glider.gui.pose_batch.export_actions import export_sessions
 
@@ -19,10 +19,10 @@ from glider.gui.pose_batch.export_actions import export_sessions
 class ExportWorker(QObject):
     """Export every multi-animal session in a video list, off the GUI thread."""
 
-    progress = pyqtSignal(int, int)  # videos done, total videos
-    log = pyqtSignal(str)
-    finished = pyqtSignal(int, int)  # exported, skipped
-    failed = pyqtSignal(str)  # nothing ran — a bug, not one awkward session
+    progress = Signal(int, int)  # videos done, total videos
+    log = Signal(str)
+    finished = Signal(int, int)  # exported, skipped
+    failed = Signal(str)  # nothing ran — a bug, not one awkward session
 
     def __init__(self, videos):
         super().__init__()

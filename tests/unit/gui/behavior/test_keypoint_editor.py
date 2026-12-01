@@ -144,7 +144,7 @@ class TestEditorDialog:
         assert editor.names()[:2] == ["right_ear", "left_ear"]
 
     def test_dragging_a_point_stores_a_normalised_position(self, qtbot):
-        from PyQt6.QtCore import QPointF
+        from PySide6.QtCore import QPointF
 
         from glider.gui.behavior import keypoint_editor as ke
 
@@ -154,7 +154,7 @@ class TestEditorDialog:
         assert editor.schema().keypoints[0].y == pytest.approx(0.75)
 
     def test_a_drag_outside_the_figure_is_clamped(self, qtbot):
-        from PyQt6.QtCore import QPointF
+        from PySide6.QtCore import QPointF
 
         from glider.gui.behavior import keypoint_editor as ke
 

@@ -23,9 +23,9 @@ this file exists to catch.
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QKeySequence, QPalette
-from PyQt6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QPalette
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from glider.gui.shell.status_strip import STRIP_HEIGHT, StatusStrip
 from glider.gui.styles import load_stylesheet

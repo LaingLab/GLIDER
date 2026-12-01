@@ -9,8 +9,8 @@ worst failure mode this page could have.
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QLabel, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QLabel, QWidget
 
 from glider.gui.main_window import PAGE_EXPERIMENT
 from glider.gui.panels.experiment_page import SECTION_KEYS, ExperimentPage

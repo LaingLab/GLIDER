@@ -18,8 +18,8 @@ keeps only a weak reference, and a dropped top level takes its children with it
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QRect
-from PyQt6.QtWidgets import QDockWidget, QWidget
+from PySide6.QtCore import QRect
+from PySide6.QtWidgets import QDockWidget, QWidget
 
 from glider.gui.shell import AppShell, SidePanel, app_shell
 from glider.gui.styles import colors
@@ -910,7 +910,7 @@ def test_opening_an_experiment_over_another_replaces_the_roster(
     qtbot, main_window_factory, tmp_path, monkeypatch
 ):
     """Open B over A and the strip must describe B's rig, not accumulate."""
-    from PyQt6.QtWidgets import QFileDialog
+    from PySide6.QtWidgets import QFileDialog
 
     from glider.core.experiment_session import BoardConfig
 
@@ -963,7 +963,7 @@ def test_the_builder_layout_survives_a_restart(qtbot, main_window_factory, tmp_p
     not a window, so the window is what has to call it -- on close, and again
     once the tabs exist to restore into.
     """
-    from PyQt6.QtCore import QSettings
+    from PySide6.QtCore import QSettings
 
     settings = QSettings(str(tmp_path / "restart.ini"), QSettings.Format.IniFormat)
 
@@ -977,3 +977,20 @@ def test_the_builder_layout_survives_a_restart(qtbot, main_window_factory, tmp_p
     second.show()
     assert not second._builder_view.left.expanded
     assert second._builder_view.right.current_key() == "camera"
+
+
+def test_board_drop_dialog_does_not_spin_a_nested_event_loop(qtbot, main_window_factory):
+    """It is reached from inside an asyncio task step (a board write noticing
+    the drop). exec() there makes asyncio refuse to step every other task --
+    the flow, the pause, the recorder -- which is the reported unplug "crash".
+    Returning at all proves no nested loop: exec() would block this test."""
+    from PySide6.QtWidgets import QDialog
+
+    window = _builder(main_window_factory)
+    window._show_hardware_disconnection_dialog("a", BoardConnectionState.DISCONNECTED)
+
+    dialogs = [
+        d for d in window.findChildren(QDialog) if d.windowTitle() == "Hardware Disconnected"
+    ]
+    assert dialogs and dialogs[0].isVisible()
+    dialogs[0].reject()

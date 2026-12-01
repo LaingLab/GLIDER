@@ -4,8 +4,8 @@
 # Responsibilities:
 #   1. Create the dedicated `glider` user and add it to hardware groups.
 #   2. Clone GLIDER into /opt/glider/repo at the requested release tag.
-#   3. Install GLIDER into a venv with system-site-packages (so the apt-
-#      installed python3-pyqt6 is visible).
+#   3. Install GLIDER and its [rpi] extra (which brings PySide6) into a venv
+#      with system-site-packages (so the apt-installed OpenCV is visible).
 #   4. Register the systemd unit that launches Runner mode on boot.
 #   5. Configure lightdm autologin for the glider user.
 #   6. Install the in-app updater helper and its sudoers rule.
@@ -34,12 +34,12 @@ install -d -o glider -g glider /opt/glider
 sudo -u glider git clone --depth 1 --branch "$GLIDER_REF" \
     "$GLIDER_REPO_URL" /opt/glider/repo
 
-# --system-site-packages so the apt-installed python3-pyqt6 and python3-opencv
-# are visible. Those are the two heaviest deps and building them from source
-# on the Pi is a non-starter.
+# --system-site-packages so the apt-installed python3-opencv is visible;
+# building it from source on the Pi is a non-starter. PySide6 comes from pip
+# through the [rpi] extra (6.8.0.2 is the newest with a Bookworm wheel).
 sudo -u glider python3 -m venv --system-site-packages /opt/glider/venv
 sudo -u glider /opt/glider/venv/bin/pip install --upgrade pip wheel
-sudo -u glider /opt/glider/venv/bin/pip install -e /opt/glider/repo
+sudo -u glider /opt/glider/venv/bin/pip install -e "/opt/glider/repo[rpi]"
 
 # --- Systemd unit ------------------------------------------------------------
 

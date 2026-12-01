@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 from glider.gui.review.pool import PoolEntry, SessionPool, ethogram_strip  # noqa: E402
 from glider.gui.review.timeline import behavior_qcolor  # noqa: E402
@@ -63,8 +63,8 @@ def test_the_strip_is_the_ethogram_in_miniature(qtbot):
 
 
 def test_reloading_releases_the_old_rows(qtbot):
-    from PyQt6 import sip
-    from PyQt6.QtCore import QCoreApplication, QEvent
+    import shiboken6
+    from PySide6.QtCore import QCoreApplication, QEvent
 
     pool = SessionPool()
     qtbot.addWidget(pool)
@@ -72,12 +72,12 @@ def test_reloading_releases_the_old_rows(qtbot):
     old = [pool.tree.itemWidget(item, 0) for item in pool._items]
     pool.set_entries(_entries())
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-    assert all(sip.isdeleted(widget) for widget in old)
+    assert all(not shiboken6.isValid(widget) for widget in old)
 
 
 def test_a_narrow_pool_shows_every_badge_whole(qtbot):
     """At the default width the badges were clipped to 'VI', 'PO', 'H'."""
-    from PyQt6.QtWidgets import QLabel
+    from PySide6.QtWidgets import QLabel
 
     pool = SessionPool()
     qtbot.addWidget(pool)
@@ -141,3 +141,21 @@ class TestGrouping:
         actions = self._actions(pool.group_menu([0]))
         assert not actions["Remove from group"].isEnabled()
         assert not any(t.startswith("Move to") for t in actions)
+
+
+def test_pool_filter_only_for_many(qtbot):
+    pool = SessionPool()
+    qtbot.addWidget(pool)
+
+    def entries(n):
+        return [PoolEntry(f"m{i}", "", 1.0, False, False, False) for i in range(n)]
+
+    pool.set_entries(entries(8))
+    assert pool.filter.isHidden()
+    pool.set_entries(entries(9))
+    assert not pool.filter.isHidden()
+    pool.filter.setText("m1")
+    # Back to a few: a hidden filter must not keep hiding rows.
+    pool.set_entries(entries(3))
+    assert pool.filter.isHidden()
+    assert not any(item.isHidden() for item in pool._items)

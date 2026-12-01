@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 NAMES = ["snout", "left_ear", "right_ear"]
 
@@ -30,7 +30,7 @@ def _make_panel(qtbot):
 
 
 def _mime(paths):
-    from PyQt6.QtCore import QMimeData, QUrl
+    from PySide6.QtCore import QMimeData, QUrl
 
     mime = QMimeData()
     mime.setUrls([QUrl.fromLocalFile(str(p)) for p in paths])
@@ -45,8 +45,8 @@ def _drop(panel, paths):
     immediately and the event is left pointing at freed memory — which crashes
     the interpreter with an access violation rather than failing a test.
     """
-    from PyQt6.QtCore import QPointF, Qt
-    from PyQt6.QtGui import QDropEvent
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QDropEvent
 
     mime = _mime(paths)
     event = QDropEvent(
@@ -61,8 +61,8 @@ def _drop(panel, paths):
 
 
 def _drag_enter(panel, paths):
-    from PyQt6.QtCore import QPoint, Qt
-    from PyQt6.QtGui import QDragEnterEvent
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtGui import QDragEnterEvent
 
     mime = _mime(paths)  # see _drop: must outlive the event
     event = QDragEnterEvent(
@@ -223,7 +223,7 @@ def test_a_folder_without_a_sidecar_warns_and_keeps_state(qtbot, tmp_path, monke
     (root / "model.onnx").write_bytes(b"stub")
 
     warned: list = []
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     monkeypatch.setattr(
         QMessageBox, "warning", staticmethod(lambda *a, **k: warned.append(a) or None)
@@ -252,7 +252,7 @@ def test_drag_enter_ignores_unknown_kinds(qtbot, tmp_path):
 
 
 def test_drag_leave_clears_the_highlight(qtbot, dlc_folder):
-    from PyQt6.QtGui import QDragLeaveEvent
+    from PySide6.QtGui import QDragLeaveEvent
 
     panel = _make_panel(qtbot)
     _drag_enter(panel, [dlc_folder])

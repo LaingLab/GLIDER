@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QApplication, QFrame, QLabel, QScrollArea, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QFrame, QLabel, QScrollArea, QWidget
 
 from glider.gui.dialogs.zone_dialog import ZoneDialog
 from glider.gui.panels.experiment_page import SECTION_KEYS, ExperimentPage
@@ -90,7 +90,7 @@ def test_compact_zone_editor_is_a_column_and_keeps_its_delete_label(qtbot):
     qtbot.addWidget(editor)
     assert _width_needed(editor) <= 480
     # Rows of three stack on the Pi, so a wide platform font cannot push them past 480 px.
-    from PyQt6.QtWidgets import QBoxLayout
+    from PySide6.QtWidgets import QBoxLayout
 
     for row in (editor._shape_layout, editor._draw_layout, editor._file_layout):
         assert row.direction() == QBoxLayout.Direction.TopToBottom
@@ -103,6 +103,6 @@ def test_desktop_zone_editor_embed_is_unchanged(qtbot):
     qtbot.addWidget(editor)
     assert editor.minimumWidth() == 1000
     assert editor._table.cellWidget(0, 3).maximumWidth() == 40
-    from PyQt6.QtWidgets import QBoxLayout
+    from PySide6.QtWidgets import QBoxLayout
 
     assert editor._shape_layout.direction() == QBoxLayout.Direction.LeftToRight

@@ -4,8 +4,8 @@ GLIDER Help Dialog
 Comprehensive in-app help with tabbed content covering all GLIDER features.
 """
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
     QLabel,

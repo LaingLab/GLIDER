@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 NAMES = ["snout", "left_ear", "right_ear"]
 
@@ -93,7 +93,7 @@ def test_a_backend_that_refuses_to_load_warns_instead_of_crashing(qtbot, dlc_fol
     refusal reaching a Qt slot uncaught takes the whole application down."""
     # camera_panel imports QMessageBox inside the function, so patch it where it
     # is defined rather than on the panel module, which never binds the name.
-    from PyQt6.QtWidgets import QMessageBox
+    from PySide6.QtWidgets import QMessageBox
 
     panel = _make_panel(qtbot)
     monkeypatch.setattr(

@@ -39,11 +39,11 @@ if ! has uv; then
 fi
 
 if $PI; then
-    # PyQt6 comes from apt on the Pi; pip has no wheel for it there. The Qt
-    # modules are the set the Pi image installs.
-    say "Installing git, FFmpeg and PyQt6 from apt"
+    # PySide6 comes from pip on the Pi as everywhere else; its Qt needs
+    # libxcb-cursor0 for the X11 platform plugin.
+    say "Installing git, FFmpeg and Qt's system libraries from apt"
     $SUDO apt-get update -q
-    $SUDO apt-get install -y -q git ffmpeg python3-pyqt6 python3-pyqt6.qtsvg python3-pyqt6.qtopengl
+    $SUDO apt-get install -y -q git ffmpeg libxcb-cursor0
 elif [ "$(uname -s)" = Darwin ]; then
     # /usr/bin/git exists on every Mac, but it is only a stub until Apple's
     # command line tools are installed, and that installer is a dialog.
@@ -76,7 +76,8 @@ cd "$DIR"
 
 say "Installing GLIDER's Python packages"
 if $PI; then
-    # The venv must be the system Python's, or apt's PyQt6 is invisible to it.
+    # The venv must be the system Python's, or apt's OpenCV, NumPy and lgpio
+    # are invisible to it.
     # uv sync and uv run would replace it with one on the Python that
     # .python-version pins, so the Pi installs with uv pip and starts the
     # venv's own glider -- as the Pi image does.

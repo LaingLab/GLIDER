@@ -17,9 +17,9 @@ import logging
 
 import cv2
 import numpy as np
-from PyQt6.QtCore import QObject, Qt, QThread, pyqtSignal
-from PyQt6.QtGui import QImage, QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QObject, Qt, QThread, Signal
+from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -152,8 +152,8 @@ def first_tracked_frame(video, pose_csv):
 class _PreviewWorker(QObject):
     """Finds the preview frame off the UI thread; loading torch takes seconds."""
 
-    done = pyqtSignal(object)  # (frame, keypoints) | None
-    failed = pyqtSignal(str)
+    done = Signal(object)  # (frame, keypoints) | None
+    failed = Signal(str)
 
     def __init__(self, video, yolo_path, pose_csv=None):
         super().__init__()

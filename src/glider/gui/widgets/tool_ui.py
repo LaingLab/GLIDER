@@ -21,9 +21,9 @@ what closes that gap, and every tool window calls it.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, Qt
-from PyQt6.QtGui import QFont
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFrame,
     QGridLayout,
@@ -304,7 +304,7 @@ class _EmptyState(QLabel):
     rather than being toggled by each call site, so a list filled by
     drag-and-drop behaves like one filled from a dialog.
 
-    ``refresh`` has to be a bound method of a QObject, not a closure. PyQt
+    ``refresh`` has to be a bound method of a QObject, not a closure. Qt
     drops a connection when its *receiver* QObject dies, and a plain function
     has no receiver: the model outlives the view briefly during teardown, so a
     closure kept firing against an already-deleted C++ widget and raised

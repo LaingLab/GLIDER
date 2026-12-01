@@ -8,7 +8,7 @@ is how the status bar came to read "Connected" beside a red dot.
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QPushButton
 
 from glider.gui.device_status import (
     link_is_usable,

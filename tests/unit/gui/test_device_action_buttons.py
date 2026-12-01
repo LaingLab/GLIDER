@@ -14,7 +14,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QPushButton
 
 from glider.gui.panels.device_control_panel import DeviceControlPanel
 from glider.hal.base_board import ConnectionState

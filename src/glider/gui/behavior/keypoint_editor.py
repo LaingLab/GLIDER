@@ -15,9 +15,9 @@ from __future__ import annotations
 
 import logging
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QBrush, QColor, QFont, QPainterPath, QPen
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QBrush, QColor, QFont, QPainterPath, QPen
+from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QGraphicsEllipseItem,
@@ -87,7 +87,7 @@ def mouse_silhouette() -> QPainterPath:
 
 
 def _thicken(path: QPainterPath, width: float) -> QPainterPath:
-    from PyQt6.QtGui import QPainterPathStroker
+    from PySide6.QtGui import QPainterPathStroker
 
     stroker = QPainterPathStroker()
     stroker.setWidth(width)

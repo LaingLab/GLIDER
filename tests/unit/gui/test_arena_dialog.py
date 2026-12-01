@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from PyQt6.QtCore import QPoint
+from PySide6.QtCore import QPoint
 
 from glider.gui.dialogs.arena_dialog import ArenaCanvas, ArenaDialog
 
@@ -103,7 +103,7 @@ class TestPicking:
 
 class TestDialog:
     def test_ok_is_disabled_until_four_corners_are_placed(self, qtbot, frame):
-        from PyQt6.QtWidgets import QDialogButtonBox
+        from PySide6.QtWidgets import QDialogButtonBox
 
         dialog = ArenaDialog(frame)
         qtbot.addWidget(dialog)
@@ -119,7 +119,7 @@ class TestDialog:
         assert "px/cm" in dialog.status.text()
 
     def test_a_degenerate_quad_disables_ok(self, qtbot, frame):
-        from PyQt6.QtWidgets import QDialogButtonBox
+        from PySide6.QtWidgets import QDialogButtonBox
 
         dialog = ArenaDialog(frame)
         qtbot.addWidget(dialog)
@@ -135,9 +135,9 @@ class TestDialog:
 
 def _press(pos: QPoint):
     """A left-button press at *pos*, without needing a real event loop."""
-    from PyQt6.QtCore import QPointF
-    from PyQt6.QtCore import Qt as _Qt
-    from PyQt6.QtGui import QMouseEvent
+    from PySide6.QtCore import QPointF
+    from PySide6.QtCore import Qt as _Qt
+    from PySide6.QtGui import QMouseEvent
 
     return QMouseEvent(
         QMouseEvent.Type.MouseButtonPress,
@@ -189,7 +189,7 @@ class TestPlusMaze:
         return dialog
 
     def test_four_arm_ends_make_a_plus_maze(self, qtbot, frame):
-        from PyQt6.QtWidgets import QDialogButtonBox
+        from PySide6.QtWidgets import QDialogButtonBox
 
         dialog = self._plus_dialog(qtbot, frame)
         dialog.arm_spin.setValue(6.0)
@@ -213,7 +213,7 @@ class TestPlusMaze:
         assert not dialog.arm_spin.isVisibleTo(dialog)
 
     def test_arms_wider_than_the_maze_disable_ok(self, qtbot, frame):
-        from PyQt6.QtWidgets import QDialogButtonBox
+        from PySide6.QtWidgets import QDialogButtonBox
 
         dialog = self._plus_dialog(qtbot, frame)
         dialog.arena_spin.setValue(20.0)
@@ -225,7 +225,7 @@ class TestPlusMaze:
         assert "narrower" in dialog.status.text()
 
     def test_a_crossed_click_order_disables_ok_without_crashing_the_paint(self, qtbot, frame):
-        from PyQt6.QtWidgets import QDialogButtonBox
+        from PySide6.QtWidgets import QDialogButtonBox
 
         dialog = self._plus_dialog(qtbot, frame)
         dialog.canvas.set_corners([ARM_ENDS[0], ARM_ENDS[2], ARM_ENDS[1], ARM_ENDS[3]])
@@ -257,9 +257,9 @@ class TestPlusMaze:
 
 
 def _mouse(kind, pos: QPoint, modifiers=None):
-    from PyQt6.QtCore import QPointF
-    from PyQt6.QtCore import Qt as _Qt
-    from PyQt6.QtGui import QMouseEvent
+    from PySide6.QtCore import QPointF
+    from PySide6.QtCore import Qt as _Qt
+    from PySide6.QtGui import QMouseEvent
 
     types = {
         "press": QMouseEvent.Type.MouseButtonPress,
@@ -327,7 +327,7 @@ class TestCircleTool:
         assert c[0] - ru == pytest.approx(220, abs=2)  # the left rim did not move
 
     def test_shift_keeps_it_round(self, round_canvas):
-        from PyQt6.QtCore import Qt as _Qt
+        from PySide6.QtCore import Qt as _Qt
 
         _drag(round_canvas, _CENTRE, _EDGE)
         _drag(round_canvas, (420 / 640, 0.5), (460 / 640, 0.5), _Qt.KeyboardModifier.ShiftModifier)
@@ -341,9 +341,9 @@ class TestCircleTool:
         assert round_canvas.corners == before
 
     def test_the_wheel_scales_it(self, round_canvas):
-        from PyQt6.QtCore import QPointF
-        from PyQt6.QtCore import Qt as _Qt
-        from PyQt6.QtGui import QWheelEvent
+        from PySide6.QtCore import QPointF
+        from PySide6.QtCore import Qt as _Qt
+        from PySide6.QtGui import QWheelEvent
 
         _drag(round_canvas, _CENTRE, _EDGE)
         at = QPointF(round_canvas._to_canvas(_CENTRE))

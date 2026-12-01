@@ -48,9 +48,9 @@ its children with it.
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QAction
-from PyQt6.QtWidgets import QPushButton
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction
+from PySide6.QtWidgets import QPushButton
 
 from glider.gui.main_window import MENU_BAR_TITLES, RELOCATED_MENU_TITLES
 
@@ -76,7 +76,7 @@ ACTIONS_THE_REMOVED_MENUS_CARRIED = {
         "Behavior Analysis…",
         "Batch Pose Tracking…",
         "Session Review…",
-        "GPU / Device Check…",
+        "Device Check…",
         "Plugins…",
     ],
 }
@@ -360,7 +360,7 @@ def test_f5_still_starts_a_run_from_the_keyboard(qtbot, main_window_factory):
     )
     assert start.shortcut().toString() == "F5"
 
-    start.disconnect()
+    start.triggered.disconnect()
     fired: list[bool] = []
     start.triggered.connect(lambda _checked=False: fired.append(True))
 

@@ -57,9 +57,9 @@ from __future__ import annotations
 
 import logging
 
-from PyQt6.QtCore import QRect, QSettings, Qt
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QRect, QSettings, Qt
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import (
     QFrame,
     QSplitter,
     QVBoxLayout,

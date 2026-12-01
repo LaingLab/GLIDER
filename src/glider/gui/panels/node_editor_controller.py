@@ -10,8 +10,8 @@ import logging
 import uuid
 from typing import TYPE_CHECKING, Any
 
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
@@ -82,9 +82,9 @@ def merge_behavior_setting(state: dict, behavior_key: str, field_key: str, value
 class NodeEditorController(QObject):
     """Controller for node graph callbacks and properties panel."""
 
-    flow_functions_changed = pyqtSignal()
-    undo_redo_changed = pyqtSignal()
-    status_message = pyqtSignal(str, int)  # message, timeout_ms
+    flow_functions_changed = Signal()
+    undo_redo_changed = Signal()
+    status_message = Signal(str, int)  # message, timeout_ms
 
     def __init__(
         self,
@@ -158,8 +158,14 @@ class NodeEditorController(QObject):
             "StartFunction": ([], [">next"]),
             "EndFunction": ([">exec"], []),
             "FunctionCall": ([">exec"], [">next"]),
-            "ZoneInput": ([], ["Occupied", "Object Count", ">On Enter", ">On Exit"]),
-            "BehaviorInput": ([], ["Active", "Behavior", ">On Enter", ">On Exit"]),
+            "ZoneInput": (
+                [],
+                ["Occupied", "Object Count", ">On Enter", ">On Exit", "Visible"],
+            ),
+            "BehaviorInput": (
+                [],
+                ["Active", "Behavior", ">On Enter", ">On Exit", "Visible"],
+            ),
         }
 
         if nt in port_configs:
@@ -529,6 +535,28 @@ class NodeEditorController(QObject):
                 note.setWordWrap(True)
                 props_layout.addRow(note)
 
+        elif node_type == "ZoneInput":
+            self._add_section_header(props_layout, "ZONE")
+            saved_state = (node_config.state if node_config else None) or {}
+            animal_combo = QComboBox()
+            animal_combo.setEditable(True)
+            animal_combo.addItem("Any")
+            animal_combo.addItems(self._known_animals())
+            animal_combo.setCurrentText(saved_state.get("animal") or "Any")
+            animal_combo.currentTextChanged.connect(
+                lambda txt, nid=node_id: self._on_node_property_changed(
+                    nid, "animal", "" if txt.strip() in ("", "Any") else txt.strip()
+                )
+            )
+            props_layout.addRow("Animal:", animal_combo)
+            note = QLabel(
+                "Pick a named animal to react only to it "
+                "(set names in Camera settings \u2192 Identity)."
+            )
+            note.setProperty("textRole", "muted")
+            note.setWordWrap(True)
+            props_layout.addRow(note)
+
         elif node_type == "BehaviorInput":
             self._add_section_header(props_layout, "BEHAVIOR")
             saved_state = (node_config.state if node_config else None) or {}
@@ -553,6 +581,23 @@ class NodeEditorController(QObject):
                 )
             )
             props_layout.addRow("Behavior:", behavior_combo)
+
+            animal_combo = QComboBox()
+            animal_combo.setEditable(True)
+            animal_combo.addItem("Any")
+            animal_combo.addItems(self._known_animals())
+            animal_combo.setCurrentText(saved_state.get("animal") or "Any")
+            animal_combo.currentTextChanged.connect(
+                lambda txt, nid=node_id: self._on_node_property_changed(
+                    nid, "animal", "" if txt.strip() in ("", "Any") else txt.strip()
+                )
+            )
+            props_layout.addRow("Animal:", animal_combo)
+            if not saved_state.get("animal") and self._identity_on():
+                id_note = QLabel("With identity on, pick an animal \u2014 Any receives nothing.")
+                id_note.setProperty("textRole", "muted")
+                id_note.setWordWrap(True)
+                props_layout.addRow(id_note)
 
             frames_spin = QSpinBox()
             frames_spin.setRange(1, 300)
@@ -683,7 +728,7 @@ class NodeEditorController(QObject):
                 )
                 props_layout.addRow(f"PWM Value ({lo}-{hi}):", pwm_spin)
             else:
-                from PyQt6.QtWidgets import QRadioButton
+                from PySide6.QtWidgets import QRadioButton
 
                 value_layout = QHBoxLayout()
                 high_radio = QRadioButton("HIGH")
@@ -953,8 +998,8 @@ class NodeEditorController(QObject):
                     ramp_idx += 1
                 ramp_device_combo.setCurrentIndex(ramp_current_index)
                 ramp_device_combo.currentIndexChanged.connect(
-                    lambda idx, nid=node_id, combo=ramp_device_combo: self._on_node_property_changed(
-                        nid, "ramp_device_id", combo.currentData()
+                    lambda idx, nid=node_id, combo=ramp_device_combo: (
+                        self._on_node_property_changed(nid, "ramp_device_id", combo.currentData())
                     )
                 )
                 props_layout.addRow("Ramp Device:", ramp_device_combo)
@@ -1360,6 +1405,19 @@ class NodeEditorController(QObject):
                 signal.connect(_save)
                 return
         logger.debug("No change signal found for schema widget %r (%s)", key, ftype)
+
+    def _known_animals(self) -> list[str]:
+        """Names set in Camera settings -> Identity; empty if unavailable."""
+        try:
+            return [a["name"] for a in self._core.cv_processor.settings.animals if a.get("name")]
+        except Exception:  # noqa: BLE001 - a missing list must not break the panel
+            return []
+
+    def _identity_on(self) -> bool:
+        try:
+            return self._core.cv_processor.settings.identity_mode != "off"
+        except Exception:  # noqa: BLE001
+            return False
 
     def _known_behaviors(self) -> list[str]:
         """Labels the currently loaded behavior model can emit, if any.

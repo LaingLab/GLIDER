@@ -1,5 +1,5 @@
 """
-Main Window - The primary PyQt6 window for GLIDER.
+Main Window - The primary PySide6 window for GLIDER.
 
 Thin coordinator that manages the high-level layout, view switching,
 and signal wiring between extracted panel components.
@@ -15,9 +15,9 @@ from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QEvent, QSettings, Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QAction, QKeySequence
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QEvent, QSettings, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QDockWidget,
@@ -55,7 +55,7 @@ from glider.gui.panels.experiment_page import ExperimentPage
 from glider.gui.panels.hardware_panel import HardwarePanel
 from glider.gui.panels.node_editor_controller import NodeEditorController, node_category_for_type
 from glider.gui.panels.node_library_panel import NodeLibraryPanel
-from glider.gui.panels.tools_page import ToolsPage
+from glider.gui.panels.tools_page import ToolCard, ToolsPage
 from glider.gui.runner.finger_scroll import FingerScroll
 from glider.gui.runner.notice_bar import NoticeBar
 from glider.gui.runner.pi_dashboard import PiDashboard
@@ -160,7 +160,7 @@ MENU_BAR_TITLES = ("File", "Edit", "Experiment", "View", "Help")
 # Experiment and Tools did not satisfy it at all, which is the bug this list now
 # exists to prevent. Experiment Settings, Add Subject and Lab Setup have exactly
 # one call site each and it is the menu action; so do Behavior Analysis, Batch
-# Pose Tracking, Session Review, GPU / Device Check and Plugins. Eight actions
+# Pose Tracking, Session Review, Device Check and Plugins. Eight actions
 # whose only route was a palette you have to know about first -- in an
 # application whose own comment three lines up says every user is a first-time
 # user. Five strings elsewhere in the app were still telling people to use those
@@ -407,22 +407,27 @@ class MainWindow(QMainWindow):
     """
 
     # Signals
-    session_changed = pyqtSignal()
+    session_changed = Signal()
     #: The open experiment's type changed (any writer: Experiment tab, a Run-tab
     #: preset, Session Review). Tool windows follow it; see experiment_types.
-    experiment_type_changed = pyqtSignal(str)
-    state_changed = pyqtSignal(str)  # Session state name
-    error_occurred = pyqtSignal(str, str)  # source, message
+    experiment_type_changed = Signal(str)
+    state_changed = Signal(str)  # Session state name
+    error_occurred = Signal(str, str)  # source, message
 
     # Internal cross-thread marshalling signals
-    _core_state_changed = pyqtSignal(object)
-    _core_error_occurred = pyqtSignal(str, object)
-    _hardware_connection_changed = pyqtSignal(str, object)
+    _core_state_changed = Signal(object)
+    _core_error_occurred = Signal(str, object)
+    _hardware_connection_changed = Signal(str, object)
     # Marshals a device link change onto the Qt thread. Devices fire from a
     # bleak callback and from a background reconnect task, neither of which is
     # on this thread's call stack.
-    _device_link_changed = pyqtSignal(str, object)
-    _session_dirtied = pyqtSignal()
+    _device_link_changed = Signal(str, object)
+    # The node the running flow is executing; fires on the flow loop thread
+    # when that setting is on.
+    _node_active_changed = Signal(str, bool)
+    _session_dirtied = Signal()
+    # Core session replaced; queued so it is safe from the flow loop thread.
+    _session_replaced = Signal(object)
 
     def __init__(
         self,
@@ -1012,7 +1017,13 @@ class MainWindow(QMainWindow):
             self._node_editor.set_zone_configuration(self._zone_config)
 
     def _create_tools_page(self) -> None:
-        """Build the Tools tab: a front door for each tool window.
+        """Build the Tools tab from :meth:`_tool_cards`."""
+        self._tools_page = ToolsPage(self._tool_cards(), parent=self, subheading="", plain=True)
+        self._tools_page.tool_chosen.connect(self._on_tool_chosen)
+        self._tools_page.install_requested.connect(self._on_install_extra)
+
+    def _tool_cards(self) -> list[ToolCard]:
+        """The tool cards shared by the Tools tab and the landing page.
 
         The availability probes are the same ones the Tools menu used, and are
         still lazy imports for the same reason -- they pull the optional
@@ -1028,7 +1039,6 @@ class MainWindow(QMainWindow):
             behavior_available,
             missing_behavior_deps,
         )
-        from glider.gui.panels.tools_page import ToolCard
         from glider.gui.pose_batch.availability import (
             missing_pose_batch_deps,
             pose_batch_available,
@@ -1099,7 +1109,7 @@ class MainWindow(QMainWindow):
             ),
             ToolCard(
                 key="devices",
-                title="GPU / Device Check",
+                title="Device Check",
                 description=(
                     "What inference will actually run on, and why. Worth opening "
                     "precisely when something is missing."
@@ -1113,13 +1123,37 @@ class MainWindow(QMainWindow):
                     "Swap a CPU-only PyTorch for the CUDA build your NVIDIA card can "
                     "run, so tracking and pose models use the GPU."
                 ),
-                glyph="devices",
+                glyph="gpu",
             ),
         ]
 
-        self._tools_page = ToolsPage(cards, parent=self)
-        self._tools_page.tool_chosen.connect(self._on_tool_chosen)
-        self._tools_page.install_requested.connect(self._on_install_extra)
+        return cards
+
+    def _landing_tool_cards(self) -> list[ToolCard]:
+        """The Tools tab's cards plus Plugins, for the landing page.
+
+        Plugins has its own section on the Experiment tab, which is the one
+        place it can be found once an experiment is open -- and the one place
+        it cannot before. The plugin browser needs no experiment, so the
+        landing page offers it alongside the tools.
+        """
+        return [
+            *self._tool_cards(),
+            ToolCard(
+                key="plugins",
+                title="Plugins",
+                description="Browse the plugin catalogue and install hardware and analysis add-ons.",
+                glyph="plugins",
+            ),
+        ]
+
+    def _tool_pages(self) -> list[ToolsPage]:
+        """Every set of tool cards on screen, so an install reports on all."""
+        pages = [getattr(self, "_tools_page", None)]
+        landing = getattr(self, "_landing_page", None)
+        if landing is not None:
+            pages.append(landing.tools())
+        return [page for page in pages if page is not None]
 
     def _on_install_extra(self, extra: str) -> None:
         """Install an extra from its card, then offer the restart that loads it.
@@ -1129,13 +1163,16 @@ class MainWindow(QMainWindow):
         """
         from glider.plugins.installer import install_extra
 
-        page = self._tools_page
-        page.set_install_status(extra, f"Installing the {extra} extra…", busy=True)
+        def _status(message: str, busy: bool) -> None:
+            for page in self._tool_pages():
+                page.set_install_status(extra, message, busy=busy)
+
+        _status(f"Installing the {extra} extra…", True)
 
         async def _install() -> None:
             result = await install_extra(
                 extra,
-                on_output=lambda line: page.set_install_status(extra, line[-120:], busy=True),
+                on_output=lambda line: _status(line[-120:], True),
             )
             # The dialogs run a nested event loop, and the restart closes the
             # window; inside this task both deadlock qasync ("Cannot enter into
@@ -1146,16 +1183,18 @@ class MainWindow(QMainWindow):
 
     def _after_install_extra(self, extra: str, result) -> None:
         """Report an extra's install, and offer the restart if it worked."""
-        page = self._tools_page
+        pages = self._tool_pages()
         if not result.ok:
-            page.set_install_status(extra, f"Install failed: {result.message}", busy=False)
+            for page in pages:
+                page.set_install_status(extra, f"Install failed: {result.message}", busy=False)
             box = QMessageBox(
                 QMessageBox.Icon.Warning, "Install failed", result.message, parent=self
             )
             box.setDetailedText(result.output[-8000:])
             box.exec()
             return
-        page.set_install_status(extra, "Installed. Restart GLIDER to use it.", busy=True)
+        for page in pages:
+            page.set_install_status(extra, "Installed. Restart GLIDER to use it.", busy=True)
         answer = QMessageBox.question(
             self,
             "Restart GLIDER?",
@@ -1194,6 +1233,7 @@ class MainWindow(QMainWindow):
             "multicam": self._open_multi_camera,
             "devices": self._on_gpu_check,
             "gpu_install": self._on_install_gpu_support,
+            "plugins": self._on_open_plugins,
         }.get(key)
         if opener is None:  # pragma: no cover - a card with no handler
             logger.warning("No handler for tool card %r", key)
@@ -1201,13 +1241,19 @@ class MainWindow(QMainWindow):
         opener()
 
     def _create_landing_page(self) -> None:
-        """Build the landing page and wire its five actions to the window."""
-        self._landing_page = LandingPage(settings=self._settings, parent=self)
+        """Build the landing page and wire its actions to the window.
+
+        The tool cards ride on the same handlers as the Tools tab's, so a tool
+        opened from here is the same window, opened the same way.
+        """
+        self._landing_page = LandingPage(
+            settings=self._settings, parent=self, tool_cards=self._landing_tool_cards()
+        )
+        self._landing_page.tool_chosen.connect(self._on_tool_chosen)
+        self._landing_page.install_requested.connect(self._on_install_extra)
         self._landing_page.new_requested.connect(self._on_landing_new)
         self._landing_page.open_requested.connect(self._on_landing_open)
         self._landing_page.recent_requested.connect(self._on_landing_recent)
-        self._landing_page.lab_setup_requested.connect(self._on_lab_setup)
-        self._landing_page.guide_requested.connect(self._on_landing_guide)
 
     def _wire_tab_bar(self) -> None:
         """Connect the tabs to the stack, in both directions.
@@ -1329,8 +1375,28 @@ class MainWindow(QMainWindow):
         if self._load_experiment_path(path):
             self._leave_landing()
 
+    def _build_help_button(self) -> QToolButton:
+        """The round "?" in the menu bar's right corner.
+
+        Holds what used to be the landing page's footer links -- the User Guide
+        and lab setup -- so they are one click away on every page instead of
+        hanging under the start card.
+        """
+        button = QToolButton(self)
+        button.setObjectName("menuHelpButton")
+        button.setText("?")
+        button.setToolTip("Help")
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(button)
+        menu.addAction("User Guide", self._on_landing_guide)
+        menu.addAction("Set up your lab…", self._on_lab_setup)
+        button.setMenu(menu)
+        self._help_button = button
+        return button
+
     def _on_landing_guide(self) -> None:
-        from PyQt6.QtGui import QDesktopServices
+        from PySide6.QtGui import QDesktopServices
 
         from glider.first_run import USER_GUIDE_URL
 
@@ -1661,6 +1727,7 @@ class MainWindow(QMainWindow):
         )
         camera_panel.rehearsal_ended.connect(lambda: self._run_async(self._end_rehearsal_async()))
         self.state_changed.connect(camera_panel.on_experiment_state)
+        self.session_changed.connect(camera_panel.sync_identity_settings)
         camera_panel.set_video_recorder(self._core.video_recorder)
         camera_panel.set_multi_video_recorder(self._core.multi_video_recorder)
         camera_panel.set_tracking_logger(self._core.tracking_logger)
@@ -1832,7 +1899,7 @@ class MainWindow(QMainWindow):
         The graph starts in touch mode and locked; the lock also covers the
         properties form and the hardware map (see ``_apply_pi_lock``).
         """
-        from PyQt6.QtWidgets import QPushButton
+        from PySide6.QtWidgets import QPushButton
 
         self._build_builder_panels()
         graph = self._graph_view
@@ -2068,12 +2135,7 @@ class MainWindow(QMainWindow):
 
         menubar = self.menuBar()
 
-        branding = QLabel("GLIDER")
-        branding.setStyleSheet(
-            f"font-weight: 600; color: {colors.ACCENT}; font-size: 13px; "
-            f"letter-spacing: 0.5px; padding: 0 12px 0 4px;"
-        )
-        menubar.setCornerWidget(branding, Qt.Corner.TopLeftCorner)
+        menubar.setCornerWidget(self._build_help_button(), Qt.Corner.TopRightCorner)
 
         # File menu
         file_menu = self._menu("&File")
@@ -2267,7 +2329,7 @@ class MainWindow(QMainWindow):
 
         behavior_action = QAction("&Behavior Analysis…", self)
         behavior_action.triggered.connect(self._open_behavior_analysis)
-        # Lazy import: keep GLIDER startup free of the behavior/PyQt-heavy
+        # Lazy import: keep GLIDER startup free of the behavior/Qt-heavy
         # window and the optional [behavior] dependency probe until the menu
         # is actually built.
         from glider.gui.behavior.availability import (
@@ -2326,7 +2388,7 @@ class MainWindow(QMainWindow):
 
         # GPU / device diagnostics. Always enabled — it's most useful precisely
         # when torch or a GPU is missing, and it reports that cleanly.
-        gpu_check_action = QAction("&GPU / Device Check…", self)
+        gpu_check_action = QAction("&Device Check…", self)
         gpu_check_action.triggered.connect(self._on_gpu_check)
         tools_menu.addAction(gpu_check_action)
 
@@ -2374,12 +2436,13 @@ class MainWindow(QMainWindow):
 
         Constructed lazily on first use and kept on ``self`` so it isn't
         garbage-collected; the import is deferred so GLIDER startup never
-        pulls in the behavior/PyQt-heavy window unless the user asks for it.
+        pulls in the behavior/Qt-heavy window unless the user asks for it.
         """
         from glider.gui.behavior.window import BehaviorAnalysisWindow
 
         if getattr(self, "_behavior_window", None) is None:
             self._behavior_window = BehaviorAnalysisWindow(parent=None)
+            self._behavior_window.open_in_session_review.connect(self._open_session_review_on)
         self._behavior_window.show()
         self._behavior_window.raise_()
         self._behavior_window.activateWindow()
@@ -2454,6 +2517,15 @@ class MainWindow(QMainWindow):
         self._session_review_window.show()
         self._session_review_window.raise_()
         self._session_review_window.activateWindow()
+
+    def _open_session_review_on(self, folder: str) -> None:
+        """Open Session Review on a folder of sessions (Behavior Apply's output).
+
+        Separate from :meth:`_open_session_review`, which menu ``triggered(bool)``
+        signals call: a folder parameter there would receive their ``False``.
+        """
+        self._open_session_review()
+        self._session_review_window.load_folder(Path(folder))
 
     def _shell(self) -> AppShell | None:
         """The Builder frame, or ``None`` if there is not one yet.
@@ -2647,6 +2719,13 @@ class MainWindow(QMainWindow):
 
         self._core.on_state_change(lambda state: self._core_state_changed.emit(state))
         self._core.on_error(lambda source, error: self._core_error_occurred.emit(source, error))
+        # Through a signal like the callbacks above: with the flow on its own
+        # loop thread this fires there, and the graph must be touched here.
+        # From the GUI thread (the default) the signal delivers directly.
+        self._node_active_changed.connect(self._on_node_active_changed)
+        self._core.flow_engine.on_node_active(
+            lambda node_id, active: self._node_active_changed.emit(node_id, active)
+        )
         self._core.hardware_manager.on_connection_change(
             lambda board_id, state: self._hardware_connection_changed.emit(board_id, state)
         )
@@ -2669,7 +2748,11 @@ class MainWindow(QMainWindow):
         # reason as the two above -- ``_mark_dirty`` is called from callbacks
         # this window does not own.
         self._session_dirtied.connect(self._refresh_strip_experiment)
-        self._core.on_session_change(self._watch_session)
+        # Through a signal: with the flow loop thread on (core/flow_loop.py) the
+        # core can replace the session from that thread, and _watch_session
+        # touches widgets.
+        self._session_replaced.connect(self._watch_session)
+        self._core.on_session_change(self._session_replaced.emit)
         self._watch_session(self._core.session)
 
         # _runner_device_controls is built in both operator views (shared).
@@ -2714,7 +2797,7 @@ class MainWindow(QMainWindow):
         session.on_change(self._session_dirtied.emit)
         self._refresh_strip_experiment()
 
-    @pyqtSlot(object)
+    @Slot(object)
     def _on_core_state_change(self, state) -> None:
         """Handle core state changes.
 
@@ -2801,7 +2884,7 @@ class MainWindow(QMainWindow):
                 level="critical",
             )
 
-    @pyqtSlot(str, object)
+    @Slot(str, object)
     def _on_core_error(self, source: str, error: Exception) -> None:
         """Handle core errors.
 
@@ -2821,7 +2904,7 @@ class MainWindow(QMainWindow):
             level="warning",
         )
 
-    @pyqtSlot(str, object)
+    @Slot(str, object)
     def _on_hardware_connection_change(self, board_id: str, state: BoardConnectionState) -> None:
         """Handle hardware connection state changes.
 
@@ -2833,8 +2916,10 @@ class MainWindow(QMainWindow):
           2. If the board dropped *during* a running experiment, pause and
              surface the hardware-disconnection dialog.
         """
-        # (1) Always refresh the readouts.
+        # (1) Always refresh the readouts. Every pin device's link_state is
+        # derived from its board, so a board moving moves all of their rows.
         self._refresh_hardware_readouts()
+        self._refresh_device_link_widgets()
 
         # (2) Pause-on-drop guard only applies to terminal-failure states
         # reached while an experiment is actually running.
@@ -2854,7 +2939,10 @@ class MainWindow(QMainWindow):
         self._run_async(self._core.pause())
         self._show_hardware_disconnection_dialog(board_id, state)
 
-    @pyqtSlot(str, object)
+    @Slot(str, object)
+    def _on_node_active_changed(self, node_id: str, active: bool) -> None:
+        self._graph_view.set_node_active(node_id, active)
+
     def _on_device_link_change(self, device_id: str, state) -> None:
         """A peripheral's own link moved.
 
@@ -2918,6 +3006,11 @@ class MainWindow(QMainWindow):
                 panel.refresh_link_states()
         if self._device_control_panel:
             self._device_control_panel.refresh_link_state()
+        # The run panel's rows repaint on a timer only while RUNNING; idle,
+        # they kept showing a dead board's devices as connected.
+        self._runner_device_controls.refresh_values()
+        if self._pi_run_page is not None:
+            self._pi_run_page.devices.update_states()
 
     def _refresh_hardware_readouts(self) -> None:
         """Both readouts of the same rig, refreshed together.
@@ -2991,7 +3084,7 @@ class MainWindow(QMainWindow):
         self, board_id: str, state: BoardConnectionState
     ) -> None:
         """Show a dialog when hardware disconnects during an experiment."""
-        from PyQt6.QtWidgets import QDialog, QHBoxLayout
+        from PySide6.QtWidgets import QDialog, QHBoxLayout
 
         dialog = QDialog(self)
         dialog.setWindowTitle("Hardware Disconnected")
@@ -3017,7 +3110,7 @@ class MainWindow(QMainWindow):
         status_label.setProperty("textRole", "muted")
         layout.addWidget(status_label)
 
-        from PyQt6.QtWidgets import QPushButton
+        from PySide6.QtWidgets import QPushButton
 
         button_layout = QVBoxLayout()
         button_layout.setSpacing(8)
@@ -3038,7 +3131,14 @@ class MainWindow(QMainWindow):
         button_layout.addWidget(stop_btn)
 
         layout.addLayout(button_layout)
-        dialog.exec()
+        # open(), never exec(): this is reached synchronously from inside an
+        # asyncio task step (a board write notices the drop -> _set_state ->
+        # same-thread signal -> here, and from retry_connection). A nested
+        # exec() loop there makes asyncio refuse to step every other task
+        # ("Cannot enter into task ... while another task is being executed"),
+        # silently killing the flow, the pause() above and the recorder.
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.open()
 
     def _handle_disconnection_retry(self, dialog: QDialog, board_id: str) -> None:
         dialog.accept()
@@ -3630,7 +3730,7 @@ class MainWindow(QMainWindow):
         self.session_changed.emit()
 
     def _on_show_presets_folder(self) -> None:
-        from PyQt6.QtGui import QDesktopServices
+        from PySide6.QtGui import QDesktopServices
 
         folder = presets.presets_dir()
         folder.mkdir(parents=True, exist_ok=True)
@@ -3711,6 +3811,7 @@ class MainWindow(QMainWindow):
             parent=self,
             view_manager=self._view_manager,
             camera_manager=self._core.camera_manager,
+            class_names=self._core.cv_processor.class_names,
         )
 
         dialog.calibration_requested.connect(self._on_camera_calibration)
@@ -3722,6 +3823,8 @@ class MainWindow(QMainWindow):
             cv_settings = dialog.get_cv_settings()
             try:
                 self._core.cv_processor.update_settings(cv_settings)
+                if self._camera_panel is not None:
+                    self._camera_panel.sync_identity_settings()
             except Exception as exc:
                 # A pose model that will not load raises its own error, and
                 # GLIDER installs no excepthook: escaping this slot aborted the
@@ -3937,7 +4040,7 @@ class MainWindow(QMainWindow):
             self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self._analysis_dock)
 
         if not self._analysis_panel.load_recording(Path(directory)):
-            from PyQt6.QtWidgets import QMessageBox
+            from PySide6.QtWidgets import QMessageBox
 
             QMessageBox.warning(self, "Analysis", f"No GLIDER recording found in:\n{directory}")
             return
@@ -4045,15 +4148,15 @@ class MainWindow(QMainWindow):
 
     # --- Run operations ---
 
-    @pyqtSlot()
+    @Slot()
     def _on_start_clicked(self) -> None:
         self._run_async(self._start_async())
 
-    @pyqtSlot()
+    @Slot()
     def _on_pause_clicked(self) -> None:
         self._run_async(self._core.pause_experiment())
 
-    @pyqtSlot()
+    @Slot()
     def _on_resume_clicked(self) -> None:
         self._run_async(self._core.resume_experiment())
 
@@ -4073,7 +4176,8 @@ class MainWindow(QMainWindow):
             bool(self._core.data_recorder.is_recording)
             and getattr(self, "_last_session_state", None) == "RUNNING"
         )
-        self._dashboard_view.set_health(fps, dropped, recording)
+        lagging = bool(self._camera_panel is not None and self._camera_panel._cv_lagging)
+        self._dashboard_view.set_health(fps, dropped, recording, lagging)
 
     def _run_base_dir(self) -> Path:
         from glider.first_run import default_data_dir
@@ -4158,9 +4262,14 @@ class MainWindow(QMainWindow):
             return
         if self._core.state.name not in ("IDLE", "READY"):
             return  # already live: must not make a folder or move the recorders
-        missing = compute_readiness(self._core).missing_field
-        if missing:
-            self._notify_user("Missing details", f"Fill in {missing} to start.", level="warning")
+        readiness = compute_readiness(self._core)
+        if readiness.missing_field:
+            self._notify_user(
+                "Missing details", f"Fill in {readiness.missing_field} to start.", level="warning"
+            )
+            return
+        if readiness.identity_message:
+            self._notify_user("Animals", readiness.identity_message, level="warning")
             return
         folder = None
         try:
@@ -4206,7 +4315,7 @@ class MainWindow(QMainWindow):
         if started_here and self._core.state.name == "RUNNING":
             await self._stop_async()
 
-    @pyqtSlot()
+    @Slot()
     def _on_stop_clicked(self) -> None:
         self._run_async(self._stop_async())
 
@@ -4217,7 +4326,7 @@ class MainWindow(QMainWindow):
             # Non-blocking: avoid freezing the qasync loop during stop.
             self._notify_user("Stop Error", str(e), level="critical")
 
-    @pyqtSlot()
+    @Slot()
     def _on_emergency_stop(self) -> None:
         self._run_async(self._core.emergency_stop())
 
@@ -4273,6 +4382,7 @@ class MainWindow(QMainWindow):
         """
         from glider.core.experiment_session import SessionState
         from glider.core.flow_engine import FlowState
+        from glider.core.flow_loop import post_to_loop
         from glider.core.graph_functions import find_run_param
 
         if self._manual_run_busy:
@@ -4312,9 +4422,15 @@ class MainWindow(QMainWindow):
             self._runner_device_controls.set_function_running(start_node_id, True)
             try:
                 runner = engine.get_function_runner(start_node_id)
+                # execute() may run on the flow loop thread (core/flow_loop.py),
+                # so the timeout callback posts its widget update back here.
+                gui_loop = asyncio.get_running_loop()
                 completed = await runner.execute(
-                    on_timeout=lambda: self._runner_device_controls.show_status(
-                        "Function is unresponsive — cancelled", level="warn"
+                    on_timeout=lambda: post_to_loop(
+                        gui_loop,
+                        lambda: self._runner_device_controls.show_status(
+                            "Function is unresponsive — cancelled", level="warn"
+                        ),
                     )
                 )
                 if completed:
@@ -4332,7 +4448,7 @@ class MainWindow(QMainWindow):
 
         Returns True to proceed with the run, False if the operator cancelled.
         """
-        from PyQt6.QtWidgets import QInputDialog
+        from PySide6.QtWidgets import QInputDialog
 
         value, ok = QInputDialog.getInt(
             self, param.label, f"{param.label}:", param.value, 1, 1_000_000
@@ -4476,7 +4592,7 @@ class MainWindow(QMainWindow):
         dialog.exec()
 
     def _on_gpu_check(self) -> None:
-        """Show accelerator diagnostics (the Tools tab's GPU / Device Check).
+        """Show accelerator diagnostics (the Tools tab's Device Check).
 
         Reuses the pose subsystem's device utilities so the report matches what
         inference resolves at runtime (CUDA > MPS > CPU). Works — and is worth
@@ -4485,7 +4601,7 @@ class MainWindow(QMainWindow):
         try:
             from glider.vision.pose.device import diagnose, format_gpu_info, resolve_device
         except Exception as e:  # pragma: no cover - only on a broken vision install
-            QMessageBox.warning(self, "GPU / Device Check", f"Diagnostics unavailable: {e}")
+            QMessageBox.warning(self, "Device Check", f"Diagnostics unavailable: {e}")
             return
 
         marks = {"ok": "✓", "warn": "⚠", "fail": "✗", "info": "·"}
@@ -4500,7 +4616,7 @@ class MainWindow(QMainWindow):
         lines += ["", f"Inference will use: {selected}"]
 
         box = QMessageBox(self)
-        box.setWindowTitle("GPU / Device Check")
+        box.setWindowTitle("Device Check")
         box.setIcon(QMessageBox.Icon.Information)
         box.setText("GLIDER GPU / device check")
         box.setInformativeText("\n".join(lines))
@@ -4581,7 +4697,7 @@ class MainWindow(QMainWindow):
 
     def _install_cuda_torch(self, driver: tuple[int, int]) -> None:
         """Install the CUDA torch build in the background, then offer a restart."""
-        from PyQt6.QtWidgets import QProgressDialog
+        from PySide6.QtWidgets import QProgressDialog
 
         from glider.vision.gpu_setup import install_cuda_torch
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("PyQt6")
+pytest.importorskip("PySide6")
 
 from glider.analysis.epochs import CURRENT, Epoch, metric_catalog  # noqa: E402
 from glider.gui.review.epoch_table import BAR_ROLE, EpochSession, EpochTable  # noqa: E402

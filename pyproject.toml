@@ -40,19 +40,23 @@ dependencies = [
     "pandas>=2.0.0",
     "openpyxl>=3.1.0",  # Session Review time-bin export: a sheet per measure
     "bleak>=0.21.0",  # Bluetooth LE (async, cross-platform: WinRT/CoreBluetooth/BlueZ)
-    # PyQt6 is intentionally absent from core: Raspberry Pi uses system-installed PyQt6
-    # (sudo apt install python3-pyqt6). PC installs use the [pc] optional group.
+    # Qt (PySide6) is in the [pc] and [rpi] groups, not core, so a headless
+    # install for analysis can leave it out.
 ]
 
 [project.optional-dependencies]
 rpi = [
+    # The newest PySide6 with a wheel for Raspberry Pi OS Bookworm (glibc 2.36)
+    # is 6.8.0.2; later ones need glibc 2.39 (Trixie). The resolver picks the
+    # newest the Pi can install, so this floor is what Bookworm gets.
+    "PySide6-Essentials>=6.8.0.2",
     "gpiozero>=2.0",
     "lgpio>=0.2.0",
 ]
 vision = [
     # 8.4.136 is the first release known to load the semantic-segmentation
     # task (SemanticSegment head) the pup-retrieval models are trained on.
-    "ultralytics>=8.4.136",
+    "ultralytics>=8.4.192",
     # ByteTrack (model.track(tracker="bytetrack.yaml")) needs `lap` for linear
     # assignment. Ultralytics doesn't declare it because they treat it as
     # opt-in, and they shell out to `pip install` at runtime when it's missing
@@ -119,13 +123,12 @@ dev = [
     "black>=23.0.0",
     "ruff>=0.1.0",
     "mypy>=1.0.0",
-    "pyinstaller>=6.19.0",
     # Pull the full PC + ML + I2C surface for development so dev installs can
     # exercise every code path without remembering individual extras.
     "GLIDER[pc,vision,i2c,behavior,pose-onnx,mcp]",
 ]
 pc = [
-    "PyQt6>=6.4.0",
+    "PySide6-Essentials>=6.8.0.2",
     # Tracking is the reason most labs install GLIDER, so a desktop install
     # comes with YOLO rather than asking for it on first use (#220). The Pi
     # installs [rpi], not [pc], and stays without torch.
@@ -177,6 +180,8 @@ glider = [
     "gui/styles/icons/lucide/*.svg",
     "gui/styles/icons/lucide/LICENSE",
     "assets/*.png",
+    # The launch splash animation (made in tools/splash-animation).
+    "assets/*.gif",
     # The curated plugin catalogue PluginRegistry falls back to when the
     # machine is offline; without this line it exists in a source checkout and
     # is missing from an installed wheel.
@@ -189,6 +194,7 @@ target-version = ["py311", "py312", "py313"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+qt_api = "pyside6"
 # An intermittent full-suite stall has been seen; this dumps every thread's stack if a test hangs 15 minutes.
 faulthandler_timeout = 900
 # Plugins under plugins/ are separate distributions but live in this
@@ -204,6 +210,7 @@ testpaths = [
     "plugins/glider-vapepod/tests",
     "plugins/glider-sleap/tests",
     "plugins/glider-dlc/tests",
+    "plugins/glider-lift3d/tests",
 ]
 # Import test modules by their full path rather than by inserting a rootdir on
 # sys.path. Under the default ("prepend") mode a module's identity is its
@@ -256,6 +263,7 @@ src = [
     "plugins/glider-vapepod/src",
     "plugins/glider-sleap/src",
     "plugins/glider-dlc/src",
+    "plugins/glider-lift3d/src",
 ]
 
 [tool.ruff.lint]

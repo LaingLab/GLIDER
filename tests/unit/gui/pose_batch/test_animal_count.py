@@ -1,7 +1,7 @@
 """The animal count is the one knob that is never guessed."""
 
 import pytest
-from PyQt6.QtCore import QObject, QThread, pyqtSignal
+from PySide6.QtCore import QObject, QThread, Signal
 
 from glider.gui.pose_batch.window import PoseBatchWindow
 
@@ -39,11 +39,11 @@ def test_the_count_reaches_the_worker(window, monkeypatch, tmp_path):
     seen = {}
 
     class StubWorker(QObject):
-        progress = pyqtSignal(int, int)
-        video_progress = pyqtSignal(int, int)
-        log = pyqtSignal(str)
-        finished = pyqtSignal(object)
-        failed = pyqtSignal(str)
+        progress = Signal(int, int)
+        video_progress = Signal(int, int)
+        log = Signal(str)
+        finished = Signal(object)
+        failed = Signal(str)
 
         def __init__(self, *args, **kwargs):
             super().__init__()
