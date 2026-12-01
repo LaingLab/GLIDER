@@ -149,6 +149,12 @@ _WALK_LIMIT = 150
 #: How far before its target a seek aims, so one that lands a few frames late
 #: (as real long-GOP captures do) still lands at or before the target.
 _SEEK_MARGIN = 16
+#: How far the mean period of the frames walked after a seek landing may stray
+#: from the header's. Timestamp jitter (capture clocks, a coarse container time
+#: base) averages well under this over a dozen frames; a change of rate does not.
+_STEADY_TOLERANCE = 0.1
+#: The fewest frames between a landing and its target: enough to time them.
+_STEADY_MIN_FRAMES = 8
 
 
 class ExactFrameReader:
@@ -259,16 +265,48 @@ class ExactFrameReader:
                 return False
             if not self._cap.set(cv2.CAP_PROP_POS_FRAMES, target) or not self._cap.grab():
                 return False
+            landed_ms = float(self._cap.get(cv2.CAP_PROP_POS_MSEC))
             landed = self._stamp_index()
             if landed < target - _WALK_LIMIT:
                 # Nowhere near where it was sent: these stamps are not frame times.
                 self._stamps_ok = False
                 return False
-            if landed <= n:
+            # Far enough short of n to time the frames walked to it (see
+            # _steady_from); a landing past that aims earlier.
+            if landed <= n - _STEADY_MIN_FRAMES:
                 self._held, self._next, self._from_seek = landed, landed + 1, True
-                return True
-            target -= 4 * _SEEK_MARGIN  # landed past n: aim earlier
+                return self._steady_from(landed_ms, n)
+            target -= 4 * _SEEK_MARGIN  # landed too close to n, or past it: aim earlier
         return False
+
+    def _steady_from(self, landed_ms: float, n: int) -> bool:
+        """Whether the frames after a landing run at the header's rate.
+
+        A landing's index is its timestamp times the header fps, which names
+        the frame only if every frame before it lasted one period. A file
+        whose rate changes part way (a variable-rate phone or screen capture)
+        reports its *average* rate, and the seek lands at a time whose index
+        is consistent with that average and wrong: measured at 100 frames
+        (3.3 s) off on a file that ran 30 fps then 15 fps -- and the per-read
+        check cannot see it, since it counts with the same wrong rate.
+
+        So the frames walked from the landing to the target -- decoded anyway
+        -- are timed: off the header's period by more than jitter, the stamps
+        are not frame times and the reader counts from frame 0 instead. They
+        are averaged, so one late or early stamp does not trip it.
+        """
+        k = min(_SEEK_MARGIN, n - self._held)
+        for _ in range(k):
+            if not self._cap.grab():
+                self._next, self._held = -1, None
+                return False
+            self._held, self._next = self._next, self._next + 1
+        period = (float(self._cap.get(cv2.CAP_PROP_POS_MSEC)) - landed_ms) / k
+        expected = 1000.0 / self._fps
+        if abs(period - expected) > _STEADY_TOLERANCE * expected:
+            self._stamps_ok = False
+            return False
+        return True
 
     def _rewind(self) -> None:
         """Back to frame 0, the one seek every capture gets right."""
