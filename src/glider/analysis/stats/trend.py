@@ -48,8 +48,14 @@ __all__ = [
     "trend_contrasts",
 ]
 
-#: A bin shorter than this fraction of the full width is partial.
-_PARTIAL = 0.999
+#: Seconds a bin may fall short of the widest bin and still count as full.
+#: The export takes the first bin's start and the last bin's end from frame
+#: timestamps, so a full bin's edges land within about a frame of nominal,
+#: jitter included. A width fraction (0.999: 10 ms on a 10 s bin) is below one
+#: frame interval and dropped full bins. The tidy frame carries no frame rate,
+#: so allow 1.5 frame intervals at 15 fps, the slowest rate the lab records;
+#: a session that ended mid-bin is short by far more than that.
+_PARTIAL_SLACK_S = 1.5 / 15.0
 
 
 # ---------------------------------------------------------------------------
@@ -321,7 +327,7 @@ def compare_trend(
         edges = tidy.groupby(label, sort=False)[["bin_start_s", "bin_end_s"]].first()
         edges = edges.sort_values("bin_start_s")
         widths = edges["bin_end_s"] - edges["bin_start_s"]
-        partial = widths < _PARTIAL * widths.max()
+        partial = widths < widths.max() - _PARTIAL_SLACK_S
         excluded = [] if include_partial else [str(b) for b in edges.index[partial]]
         edges = edges[~edges.index.isin(excluded)]
         bins = [str(b) for b in edges.index]
