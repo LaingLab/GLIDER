@@ -234,6 +234,43 @@ def test_panels_show_a_computed_session_and_seek_on_click(qtbot, tmp_path):
     assert sought == [3]
 
 
+def test_the_traces_follow_session_switches_with_the_3d_panel_hidden(qtbot, tmp_path):
+    """Session Review calls nothing on a hidden panel, and the two share a controller.
+
+    Fed by the 3-D panel alone, posture traces shown on their own never got a
+    session -- and with the 3-D panel hidden after one, kept the previous
+    animal's traces (and cursor) through every switch.
+    """
+    from glider.gui.review.extensions import PanelHost, ReviewContext
+    from glider_lift3d.review import panels
+
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+    video, pose_csv = _session(tmp_path / "a")
+    cfg = Lift3DConfig(ppc=PPC)
+    compute_session(
+        video, pose_csv, cfg, lift=Lift3D(TEN, cfg, segment=dark_segment, depth=bump_depth)
+    )
+    other_video, other_pose = _session(tmp_path / "b")  # never lifted
+
+    side, trace = made = panels()
+    for p in made:
+        qtbot.addWidget(p.widget())
+    host = PanelHost(made)
+    host.set_active(side, False)  # only the timeline tab is shown
+
+    host.set_session(ReviewContext(_View(pose_csv, video), pose_csv, None, (0, 4), print))
+    host.set_frame(2)
+    assert len(trace.curves["ecc_surface"].getData()[0]) == 5
+    assert trace.cursor.value() == 2
+
+    host.set_session(ReviewContext(_View(other_pose, other_video), other_pose, None, (0, 4), print))
+    host.set_frame(3)
+    data = trace.curves["ecc_surface"].getData()[0]
+    assert data is None or len(data) == 0
+    assert trace.cursor.value() == 3
+
+
 def test_panel_offers_to_compute_when_missing(qtbot, tmp_path):
     from glider.gui.review.extensions import ReviewContext
     from glider_lift3d.review import panels

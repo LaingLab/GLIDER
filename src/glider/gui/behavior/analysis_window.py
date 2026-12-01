@@ -1132,10 +1132,16 @@ class AnalysisWindow(QMainWindow):
         if bout is None:
             return "—"
         start, end, label = bout
-        fps = self._view.fps or 1.0
+        view = self._view
+        # `end` is the bout's last row, which covers a whole row stride (the
+        # classifier cadence), not one frame; and seconds come from the
+        # session's clock, as every other duration here does. `end - start + 1`
+        # frames at the nominal fps read a 1 s bout scored every third frame
+        # as 0.93 s.
+        stop = end + view._row_stride()
         return (
-            f"{label or 'unscored'} · {(end - start + 1) / fps:.2f} s · "
-            f"{(self._frame - start) / fps:.2f} s in"
+            f"{label or 'unscored'} · {view.span_s(start, stop):.2f} s · "
+            f"{view.span_s(start, self._frame):.2f} s in"
         )
 
     # ------------------------------------------------------------------
@@ -3247,6 +3253,10 @@ class AnalysisWindow(QMainWindow):
         if selection is not None:
             self._fill_exploration(*selection)
         self._fill_epochs()
+        # Panels were told the arena when the session was shown; one drawn
+        # since must reach them too, or a plugin scaling by it (the 3-D lift's
+        # px/cm) kept computing with no arena, or the one it replaced.
+        self._publish_panels(*self._cohort[self._shown])
 
     def _draw_arena(self) -> None:
         """Outline the shown session's floor on the frame on screen, and save it."""
