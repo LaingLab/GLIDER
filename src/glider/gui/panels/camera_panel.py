@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 
 from glider.gui.panels.fps_meter import FpsMeter
 from glider.gui.qthreads import retire_thread
+from glider.vision.video_recorder import RecordingState
 
 if TYPE_CHECKING:
     from glider.vision.arena import ArenaCalibration
@@ -64,6 +65,14 @@ _STREAM_OWNER = "camera_panel"
 #: Shown under the keypoint-names field when the operator must type the names.
 #: YOLO checkpoints record class names and a kpt_shape, never body-part names.
 _MANUAL_NAMES_HINT = "Names must be in the model's training order."
+
+#: Why the camera controls are locked. Stopping or swapping the camera while a
+#: recorder writes from it ends the video silently, and a later restart resumes
+#: the same file after a gap that ruins its measured frame rate (LL-105).
+_RECORDING_LOCK_REASON = "Recording in progress: stop the run before changing the camera."
+#: Recorder states that still expect frames from the live camera. PAUSED counts:
+#: resume() continues the same file, so a disconnect in between leaves a gap.
+_RECORDER_BUSY = (RecordingState.RECORDING, RecordingState.PAUSED)
 
 #: How each detected pose-model format is described in the panel.
 _KIND_LABELS = {"yolo": "YOLO", "dlc": "DeepLabCut", "sleap": "SLEAP"}
@@ -407,6 +416,10 @@ class CameraPanel(QWidget):
         self._naming_dets: list = []  # the last processed frame's detections
         self._run_live = False  # a run is RUNNING/PAUSED (one trial)
         self._pending_rehearsal: str | None = None  # played once naming is done
+        # Camera controls locked while a recorder is writing (LL-105), and the
+        # enabled state each had before, restored when the recording ends.
+        self._camera_locked = False
+        self._lock_saved: list[tuple[QWidget, bool, str]] = []
 
         # Video-file source state (offline tracking)
         from glider.vision.video_source import VideoFileSource
@@ -1018,6 +1031,9 @@ class CameraPanel(QWidget):
         if self._run_live and not live:
             self._cv_processor.clear_identity()
         self._run_live = live
+        # The core starts the recorders before RUNNING and stops them before
+        # READY/ERROR, so every state change is a point to re-check the lock.
+        self._update_recording_lock()
 
     def stop_rehearsal(self) -> None:
         pump = self._rehearsal_pump
@@ -1171,9 +1187,66 @@ class CameraPanel(QWidget):
         else:
             self._preview_btn.setEnabled(True)
 
+    def _recording_active(self) -> bool:
+        """Whether a recorder is still writing frames from the live camera(s)."""
+        return any(
+            rec is not None and rec.state in _RECORDER_BUSY
+            for rec in (self._video_recorder, self._multi_video_recorder)
+        )
+
+    def _camera_lock_widgets(self) -> tuple[QWidget, ...]:
+        """Controls whose handlers stop, disconnect or swap the live camera."""
+        return (
+            self._preview_btn,
+            self._multi_cam_cb,
+            self._live_radio,
+            self._video_radio,
+            self._camera_combo,
+            self._refresh_btn,
+        )
+
+    def _update_recording_lock(self) -> None:
+        """Disable the camera controls while recording; restore them after.
+
+        The run view hides these controls, but the builder (F11) re-shows them
+        mid-run, and nothing else stops the operator tearing the camera down
+        under the recorder (LL-105).
+        """
+        locked = self._recording_active()
+        if locked == self._camera_locked:
+            return
+        self._camera_locked = locked
+        if locked:
+            self._lock_saved = [
+                (w, w.isEnabled(), w.toolTip()) for w in self._camera_lock_widgets()
+            ]
+            for widget, _enabled, _tip in self._lock_saved:
+                widget.setEnabled(False)
+                # Qt shows tooltips on disabled widgets: the visible reason.
+                widget.setToolTip(_RECORDING_LOCK_REASON)
+        else:
+            for widget, enabled, tip in self._lock_saved:
+                widget.setEnabled(enabled)
+                widget.setToolTip(tip)
+            self._lock_saved = []
+
+    def _refuse_while_recording(self) -> bool:
+        """Refuse a camera teardown if a recorder still needs the frames.
+
+        Backs up the disabled controls: the lock is applied on state changes
+        and the 1 s timer, so a click can land just after a recorder starts.
+        """
+        if not self._recording_active():
+            return False
+        self._update_recording_lock()
+        self._show_status(_RECORDING_LOCK_REASON)
+        return True
+
     def _toggle_preview(self) -> None:
         """Start/stop camera preview."""
         if self._preview_active:
+            if self._refuse_while_recording():
+                return
             if self._multi_camera_mode:
                 self._stop_multi_cameras()
             else:
@@ -1388,6 +1461,9 @@ class CameraPanel(QWidget):
 
     def _update_fps_display(self) -> None:
         """Update FPS display."""
+        # Also the backstop for the recording lock: a recorder started or
+        # stopped without an experiment state change is still caught here.
+        self._update_recording_lock()
         # During a batch-tracking run show the processing rate (frames/sec) in
         # the same field the live camera uses — it's otherwise idle here.
         if getattr(self, "_run_thread", None) is not None:
@@ -1464,6 +1540,13 @@ class CameraPanel(QWidget):
     def _on_multi_camera_toggle(self, enabled: bool) -> None:
         """Handle multi-camera mode toggle."""
         if self._multi_cam is None:
+            return
+        if self._refuse_while_recording():
+            # Either branch below stops the cameras feeding the recorder; put
+            # the box back without re-entering this handler.
+            self._multi_cam_cb.blockSignals(True)
+            self._multi_cam_cb.setChecked(not enabled)
+            self._multi_cam_cb.blockSignals(False)
             return
 
         self._multi_camera_mode = enabled
@@ -1762,6 +1845,7 @@ class CameraPanel(QWidget):
 
     def set_recording(self, recording: bool) -> None:
         """Update recording indicator."""
+        self._update_recording_lock()
         if recording:
             self._recording_indicator.show()
         else:
@@ -1781,6 +1865,15 @@ class CameraPanel(QWidget):
 
     def _on_source_toggled(self, live_checked: bool) -> None:
         """Switch between live camera and video-file source."""
+        if not live_checked and self._preview_active and self._refuse_while_recording():
+            # Video mode stops the live preview the recorder depends on; put
+            # Live back (the radios are exclusive) without re-entering here.
+            for radio in (self._live_radio, self._video_radio):
+                radio.blockSignals(True)
+            self._live_radio.setChecked(True)
+            for radio in (self._live_radio, self._video_radio):
+                radio.blockSignals(False)
+            return
         self._video_mode = not live_checked
         self._browse_btn.setEnabled(self._video_mode)
         self._video_controls.setVisible(self._video_mode)
