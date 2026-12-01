@@ -138,7 +138,7 @@ class DeviceEventLogger:
     # Frame tracking
     # ------------------------------------------------------------------
 
-    def set_current_frame(self, frame_no: int, frame_ts: float) -> None:
+    def set_current_frame(self, frame_no: int | None, frame_ts: float) -> None:
         """
         Update the most-recent camera frame index and timestamp.
 
@@ -148,13 +148,14 @@ class DeviceEventLogger:
 
         Args:
             frame_no: Canonical camera frame index (matches
-                TrackingDataLogger.frame_count for the same frame).
+                TrackingDataLogger.last_frame for the same frame); None for
+                a frame the video does not hold, written as an empty cell.
             frame_ts: Unix timestamp of the frame (time.time() captured at
                 frame readback inside CameraManager).
         """
         if not self._recording:
             return
-        self._current_frame = int(frame_no)
+        self._current_frame = None if frame_no is None else int(frame_no)
         self._current_frame_ts = float(frame_ts)
 
     # ------------------------------------------------------------------
