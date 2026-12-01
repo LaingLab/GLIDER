@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
-from PySide6.QtCore import QObject, Qt, QThread, Signal
+from PySide6.QtCore import QObject, QSignalBlocker, Qt, QThread, Signal
 from PySide6.QtGui import QAction, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
@@ -140,7 +140,9 @@ class _SpeedWorker(QObject):
 
     def run(self) -> None:
         try:
-            session = load_session_speed(self._pose_csv, px_per_mm=self._px_per_mm)
+            session = load_session_speed(
+                self._pose_csv, px_per_mm=self._px_per_mm, video=self._video
+            )
         except Exception as e:  # noqa: BLE001 - reported, never fatal
             self.failed.emit(self._video, f"{type(e).__name__}: {e}")
         else:
@@ -1068,7 +1070,7 @@ class AnnotatorWindow(QMainWindow):
             self.speed_cache.fail(video, "no pose CSV for this video")
             return
         try:
-            session = load_session_speed(pose_csv, px_per_mm=self.px_per_mm.get(video))
+            session = load_session_speed(pose_csv, px_per_mm=self.px_per_mm.get(video), video=video)
         except Exception as e:  # noqa: BLE001 - shown in the trace, never fatal
             self.speed_cache.fail(video, f"{type(e).__name__}: {e}")
             return
@@ -1521,10 +1523,15 @@ class AnnotatorWindow(QMainWindow):
             win_end = max(win_end, prior.end_frame)
         self.trim_bar.set_window(win_start, win_end)
         self.trim_bar.set_clip_region(clip.start_frame, clip.end_frame)
-        if prior is not None:
-            self.trim_bar.set_bounds(prior.start_frame, prior.end_frame)
-        else:
-            self.trim_bar.set_bounds(clip.start_frame, clip.end_frame)
+        # Silenced: bounds_changed would loop the player over these frames
+        # while it still holds the *previous* clip's video -- a wasted seek
+        # there, with this clip's pose drawn on that video's frame. Everything
+        # _on_trim_changed does is done below, after set_clip.
+        with QSignalBlocker(self.trim_bar):
+            if prior is not None:
+                self.trim_bar.set_bounds(prior.start_frame, prior.end_frame)
+            else:
+                self.trim_bar.set_bounds(clip.start_frame, clip.end_frame)
         in_f, out_f = self.trim_bar.bounds()
         # What the bar showed on load. _persist_current_trim writes only when
         # the bounds have moved from this, i.e. when the user edited them.

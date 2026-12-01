@@ -98,13 +98,16 @@ class ClipPlayer(QLabel):
         try:
             import cv2  # noqa: F401
         except ImportError:
-            self._stop_timer()
+            self.release()
             self.setText("OpenCV not installed.\n\npip install opencv-python")
             return False
 
         path = Path(video_path)
         if not path.exists():
-            self._stop_timer()
+            # Drop the previous clip's capture, not just its timer: a trim drag
+            # on this clip calls set_loop_bounds, which would otherwise seek
+            # and show the *previous* video's frames under this clip's indices.
+            self.release()
             self.setText(f"clip not found:\n{path.name}")
             return False
 
@@ -119,7 +122,7 @@ class ClipPlayer(QLabel):
                 # unknown" and rewinds once rather than trusting a stale count.
                 self._reader = ExactFrameReader(self._cap)
             except OSError:
-                self._stop_timer()
+                self.release()  # see the missing-file branch above
                 self.setText(f"couldn't open\n{path.name}")
                 return False
         else:
