@@ -235,6 +235,8 @@ class AnnotatorWindow(QMainWindow):
         # from existing annotations by overlap so resuming a session shows
         # already-labeled clips as done.
         self._clip_zone: dict[int, BehaviorZone] = {}
+        #: Trim bounds as _refresh_clip loaded them; see _persist_current_trim.
+        self._loaded_bounds: tuple[int, int] | None = None
         self._seed_clip_zones()
         self.current: int = self._first_unlabeled_index()
         self._behavior_shortcuts: list[QShortcut] = []
@@ -776,6 +778,12 @@ class AnnotatorWindow(QMainWindow):
             return
         in_frame, out_frame = self.trim_bar.bounds()
         if (int(in_frame), int(out_frame)) == (prior.start_frame, prior.end_frame):
+            return
+        # Compare against what the clip loaded with, not only against the
+        # zone: if anything on load clamped the bounds (a window or frame-count
+        # limit), they differ from the zone without the user touching them,
+        # and writing them back would silently shorten the saved label.
+        if (int(in_frame), int(out_frame)) == self._loaded_bounds:
             return
         clip = self.clips[self.current]
         store = self._store_for(clip)
@@ -1398,14 +1406,25 @@ class AnnotatorWindow(QMainWindow):
         # the proposed region shaded, and IN/OUT defaulting to the saved
         # zone (if already labeled) or the whole proposed clip.
         win_start, win_end = compute_window(clip.start_frame, clip.end_frame, self._trim_pad_frames)
+        prior = self._clip_zone.get(self.current)
+        if prior is not None:
+            # A saved zone can outrun the padded window (a long bout that the
+            # short proposed clip only overlaps). Widen the window to the zone
+            # rather than letting set_bounds clamp the zone to the window:
+            # the clamped span is what would be shown, played and -- on the
+            # next navigation -- saved over the real one.
+            win_start = min(win_start, prior.start_frame)
+            win_end = max(win_end, prior.end_frame)
         self.trim_bar.set_window(win_start, win_end)
         self.trim_bar.set_clip_region(clip.start_frame, clip.end_frame)
-        prior = self._clip_zone.get(self.current)
         if prior is not None:
             self.trim_bar.set_bounds(prior.start_frame, prior.end_frame)
         else:
             self.trim_bar.set_bounds(clip.start_frame, clip.end_frame)
         in_f, out_f = self.trim_bar.bounds()
+        # What the bar showed on load. _persist_current_trim writes only when
+        # the bounds have moved from this, i.e. when the user edited them.
+        self._loaded_bounds = (in_f, out_f)
         self._update_caption()
         # Speed for this clip's video: start the load if this is the first
         # clip from it, then point the trace at the window either way.
