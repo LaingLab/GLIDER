@@ -311,8 +311,11 @@ class SurfaceView(QWidget):
         if self.spine is not None and np.isfinite(self.spine).all():
             path = QPainterPath()
             for k, (gx, gy) in enumerate(self.spine):
-                i, j = int(np.clip(round(gy), 0, n)), int(np.clip(round(gx), 0, n))
-                q, _ = to_screen(gy, gx, float(vz[i, j]) + 0.05)
+                # Spine points are in cell-centre coordinates (cell i centred on i);
+                # the quads above span corners i .. i + 1, so the centre is at i + 0.5.
+                ey, ex = gy + 0.5, gx + 0.5
+                i, j = int(np.clip(round(ey), 0, n)), int(np.clip(round(ex), 0, n))
+                q, _ = to_screen(ey, ex, float(vz[i, j]) + 0.05)
                 path.moveTo(q) if k == 0 else path.lineTo(q)
             p.setPen(QPen(QColor(255, 90, 90), 2))
             p.setBrush(Qt.BrushStyle.NoBrush)

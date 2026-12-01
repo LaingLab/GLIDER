@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import csv
 import json
+import logging
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -36,8 +37,13 @@ from .curvature import back_arch
 from .pipeline import Lift3D, Lift3DConfig
 from .surface import CROP_CM, CROP_PX
 
+logger = logging.getLogger(__name__)
+
 GRID = 48  # surface cells per side: 4.2 mm each over the 20 cm crop
-FORMAT_VERSION = 1
+#: 2: the grid covers the whole 320 px crop (version 1 covered its top-left 288 px
+#: while claiming 20 cm, so its cells were 3.75 mm, not 4.2) and spine points are in
+#: cell-centre coordinates. Older sidecars are not read: their geometry differs.
+FORMAT_VERSION = 2
 COLUMNS = [
     "frame",
     "t_s",
@@ -104,16 +110,54 @@ def migrate_legacy(pose_csv: str | Path) -> bool:
 
 
 def downsample(height: np.ndarray, grid: int = GRID) -> np.ndarray:
-    """Block-mean a CROP_PX height map to ``grid`` cells (NaN where a cell is off the mouse)."""
-    k = height.shape[0] // grid
-    h = height[: k * grid, : k * grid].reshape(grid, k, grid, k)
-    valid = np.isfinite(h)
-    total = np.where(valid, h, 0.0).sum(axis=(1, 3))
-    count = valid.sum(axis=(1, 3))
+    """Block-mean a CROP_PX height map to ``grid`` cells (NaN where a cell is off the mouse).
+
+    The bins span the whole map. ``CROP_PX`` is not a multiple of ``GRID``, so they are
+    6 or 7 px wide; truncating to equal integer blocks instead dropped the last 32 px
+    and shrank every cell, so the grid no longer matched ``crop_cm``.
+    """
+    size = height.shape[0]
+    edges = np.round(np.linspace(0, size, grid + 1)).astype(int)
+    valid = np.isfinite(height)
+    filled = np.where(valid, height, 0.0)
+
+    def block_sum(a: np.ndarray) -> np.ndarray:
+        return np.add.reduceat(np.add.reduceat(a, edges[:-1], axis=0), edges[:-1], axis=1)
+
+    total = block_sum(filled)
+    count = block_sum(valid.astype(np.int64))
+    widths = np.diff(edges)
+    area = widths[:, None] * widths[None, :]
     out = np.full((grid, grid), np.nan, np.float32)
-    keep = count >= (k * k) // 3  # a cell mostly off the mouse is floor
+    keep = count >= area // 3  # a cell mostly off the mouse is floor
     out[keep] = total[keep] / count[keep]
     return out
+
+
+def to_grid_coords(points_px: np.ndarray, grid: int = GRID) -> np.ndarray:
+    """Crop pixel coordinates to grid coordinates where cell ``i`` is centred on ``i``.
+
+    The surface panel and :func:`curvature.spine_profile` treat a cell index as the
+    cell's centre. Pixel ``u`` (centred on ``u``) lies at ``u + 0.5`` in edge
+    coordinates, and cell ``i`` spans ``[i, i + 1)`` cells; a plain ``u * grid / px``
+    puts every spine point about half a cell off the surface it is drawn on.
+    """
+    return (np.asarray(points_px, float) + 0.5) * (grid / CROP_PX) - 0.5
+
+
+def _producer() -> dict:
+    """What wrote a sidecar, so a cached lift can be traced to the code that made it."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        plugin_version = version("glider-lift3d")
+    except PackageNotFoundError:
+        plugin_version = None
+    return {"plugin": "glider-lift3d", "version": plugin_version, "format": FORMAT_VERSION}
+
+
+def _model_name(path) -> str | None:
+    return None if path is None else Path(path).name
 
 
 def _fmt(v, nd=4):
@@ -147,7 +191,6 @@ def compute_session(
     n = pose.n_frames
     lift = lift or Lift3D(pose.keypoint_names, config)
     crop_ppc = CROP_PX / CROP_CM
-    to_grid = GRID / CROP_PX
 
     tmp = {p: p.with_name(p.name + ".partial") for p in paths.all()}
     surface = np.lib.format.open_memmap(
@@ -177,7 +220,7 @@ def compute_session(
                     arch = back_arch(r, crop_ppc)
                     surface[i] = downsample(r.height).astype(np.float16)
                     if r.spine_c is not None and len(r.spine_c) == 5:
-                        spine[i] = r.spine_c * to_grid
+                        spine[i] = to_grid_coords(r.spine_c)
                     w.writerow(
                         [
                             i,
@@ -198,6 +241,7 @@ def compute_session(
         spine.flush()
         meta = {
             "format": FORMAT_VERSION,
+            "producer": _producer(),
             "video": str(video),
             "pose_csv": str(pose_csv),
             "fps": fps,
@@ -209,6 +253,8 @@ def compute_session(
             "has_neck": has_neck,
             "used_mask_model": lift.segment is not None,
             "used_depth": lift.depth is not None,
+            "mask_model": _model_name(config.mask_model) if lift.segment is not None else None,
+            "depth_model": _model_name(config.depth_model) if lift.depth is not None else None,
         }
         tmp[paths.meta].write_text(json.dumps(meta, indent=2), encoding="utf-8")
         finished = True
@@ -252,10 +298,21 @@ def load_session(pose_csv: str | Path) -> LiftSession | None:
     paths = SidecarPaths.for_pose(pose_csv)
     if not paths.exist():
         return None
+    meta = json.loads(paths.meta.read_text(encoding="utf-8"))
+    if meta.get("format") != FORMAT_VERSION:
+        # Another grid geometry: drawn and sampled as this one it is quietly wrong.
+        # Left on disk; computing the session again replaces it.
+        logger.info(
+            "Ignoring the saved 3-D lift for %s: format %s, this plugin reads %s",
+            Path(pose_csv).name,
+            meta.get("format"),
+            FORMAT_VERSION,
+        )
+        return None
     table = pd.read_csv(paths.table).set_index("frame")
     return LiftSession(
         table=table,
         surface=np.load(paths.surface, mmap_mode="r"),
         spine=np.load(paths.spine, mmap_mode="r"),
-        meta=json.loads(paths.meta.read_text(encoding="utf-8")),
+        meta=meta,
     )

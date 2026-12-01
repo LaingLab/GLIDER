@@ -178,7 +178,8 @@ class OnnxPoseBackend:
 
     One class serves both families: the differences live in the *spec*
     (preprocessing, stride, normalisation) and in which decoder gets selected —
-    a location-refinement stdev means DeepLabCut, its absence means SLEAP.
+    ``kind`` picks the coordinate convention, and a location-refinement stdev
+    says whether a DeepLabCut model has the second (locref) output.
 
     ``session`` is injected rather than constructed here, so the whole class is
     testable with a stub returning canned tensors and CI never needs
@@ -270,6 +271,18 @@ class OnnxPoseBackend:
                 self._as_kchw(outputs[1]),
                 stride=self.spec.output_stride,
                 locref_stdev=self.spec.locref_stdev,
+                apply_sigmoid=self.spec.apply_sigmoid,
+            )
+        elif self.spec.kind == "dlc":
+            # A DeepLabCut model trained without a locref head still reports
+            # cell *centres* (+ stride / 2). Falling through to SLEAP's
+            # convention would shift every keypoint by half a cell and add an
+            # integral refinement DLC never does.
+            xy, conf = decode_dlc_locref(
+                maps,
+                None,
+                stride=self.spec.output_stride,
+                locref_stdev=0.0,
                 apply_sigmoid=self.spec.apply_sigmoid,
             )
         else:
