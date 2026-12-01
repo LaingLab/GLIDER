@@ -147,6 +147,25 @@ def test_hardware_lane_per_device(tmp_path: Path):
     assert {lane.key for lane in lanes} == {"led1", "pump"}
 
 
+def test_an_unnamed_write_joins_the_device_its_pin_belongs_to(tmp_path: Path):
+    """One pin, one lane, one name, whichever rows named it (LL-94)."""
+    directory = _rec(
+        tmp_path,
+        [
+            (500.0, "output_write", "board0", "", "", "5", "DIGITAL", "1"),
+            (1500.0, "output_write", "board0", "led1", "LED", "5", "DIGITAL", "0"),
+            (2000.0, "output_write", "board0", "", "", "7", "DIGITAL", "1"),
+        ],
+    )
+    lanes = hardware_lanes(Session.load(directory))
+    assert {lane.key: lane.label for lane in lanes} == {
+        "led1": "led1",
+        "board0:pin7": "board0:pin7",
+    }
+    led = next(lane for lane in lanes if lane.key == "led1")
+    assert [s.value for s in led.segments] == [1.0, 0.0]
+
+
 def test_value_holds_until_the_next_event(tmp_path: Path):
     """A digital pin written high at 500ms and low at 1500ms is on for 1s."""
     directory = _rec(

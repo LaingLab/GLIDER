@@ -302,6 +302,19 @@ def hardware_lanes(
     rows["_pin"] = [_cell(v) for v in rows["pin"]]
     rows["_pin_type"] = [_cell(v) for v in rows["pin_type"]]
     rows["_source"] = [_cell(v) for v in rows["source"]]
+    # A write the logger could not tie to a device goes to the device that
+    # other rows on the same board and pin name, so the pin is one lane under
+    # one name: otherwise whether it was "LED" or "board0:pin5" -- and so its
+    # hw_* column in a cohort export -- turned on which rows happened to name it.
+    named = {
+        (board, pin): device
+        for device, board, pin in zip(rows["_device"], rows["_board"], rows["_pin"], strict=True)
+        if device and pin
+    }
+    rows["_device"] = [
+        device or named.get((board, pin), "")
+        for device, board, pin in zip(rows["_device"], rows["_board"], rows["_pin"], strict=True)
+    ]
     # A board-level write with no resolved device still deserves a row.
     rows["_key"] = [
         device or f"{board}:pin{pin}"
