@@ -919,7 +919,7 @@ def _lanes(n=300):
         pups=[("pup_0", codes)],
         retrieved_at={"pup_0": 150},
         distance=distance,
-        flags=[(0.0, "Trial start", colors.NOSE)],
+        flags=[(0, "Trial start", colors.NOSE)],
     )
 
 

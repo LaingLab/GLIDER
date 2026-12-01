@@ -207,7 +207,7 @@ class RetrievalLanes:
     pups: list[tuple[str, np.ndarray]]  # name, per-frame index into STATES (-1 blank)
     retrieved_at: dict[str, int]  # name -> frame
     distance: np.ndarray | None  # nose to nest per frame, cm, negative inside
-    flags: list[tuple[float, str, str]]  # seconds, label, hex colour
+    flags: list[tuple[int, str, str]]  # video frame, label, hex colour
 
 
 @dataclass(frozen=True)
@@ -825,13 +825,14 @@ class TimelineView(QWidget):
         # each is named at any zoom -- unless it would overprint the one before
         # (a trial start on the nest's first frame): then the earlier-listed
         # flag keeps both its name and the top pennant.
+        # Placed by frame, as the pup lanes are, so they sit on the same axis.
         flags = sorted(flags, key=lambda flag: flag[0])
-        xs = [self._x_of_seconds(seconds) for seconds, _label, _colour in flags]
-        for x, (_seconds, _label, colour) in reversed(list(zip(xs, flags, strict=True))):
+        xs = [self.x_of_frame(frame) for frame, _label, _colour in flags]
+        for x, (_frame, _label, colour) in reversed(list(zip(xs, flags, strict=True))):
             pennant(x, QColor(colour))
         clear = -np.inf
         p.setPen(QColor(colors.TEXT_SECONDARY))
-        for x, (_seconds, label, _colour) in zip(xs, flags, strict=True):
+        for x, (_frame, label, _colour) in zip(xs, flags, strict=True):
             if row_rect.left() - 10 <= x <= row_rect.right() and x + 12 >= clear:
                 p.drawText(QPointF(x + 12, RULER_H + 11), label)
                 clear = x + 12 + metrics.horizontalAdvance(label) + 6

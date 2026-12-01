@@ -387,12 +387,21 @@ def _with_scale(setup: RetrievalSetup, view: SessionView) -> RetrievalSetup:
 
 
 def _retrieval_lanes(result: SessionRetrieval, setup: RetrievalSetup) -> RetrievalLanes:
-    """A score as the timeline draws it: a lane per pup, the nose -> nest line, the setup."""
+    """A score as the timeline draws it: a lane per pup, the nose -> nest line, the setup.
+
+    Flags are video frames, as the pup lanes are: a pup video paired with its
+    recording has a flow-relative ruler, and video seconds drawn on it sat off
+    by the time between the first video frame and flow start.
+    """
     fps = result.fps
-    flags = [(result.t0 / fps, "Trial start", colors.NOSE)]
-    flags += [(p.from_s, f"Nest {i}", colors.NEST) for i, p in enumerate(setup.nests, start=1)]
+    flags = [(result.t0, "Trial start", colors.NOSE)]
+    flags += [
+        # The first frame the nest period covers (from_s <= frame / fps).
+        (int(math.ceil(p.from_s * fps - 1e-6)), f"Nest {i}", colors.NEST)
+        for i, p in enumerate(setup.nests, start=1)
+    ]
     if result.end < result.n_frames:
-        flags.append((result.end / fps, "Cutoff", colors.ERROR))
+        flags.append((result.end, "Cutoff", colors.ERROR))
     return RetrievalLanes(
         pups=[(name, result.state_codes(k)) for k, name in enumerate(result.pups)],
         retrieved_at={
@@ -1482,10 +1491,18 @@ class AnalysisWindow(QMainWindow):
             if session is None or not recording_filmed(folder, view.video_path):
                 continue
             try:
-                return build_timeline(session, view), session
+                timeline = build_timeline(session, view)
             except (OSError, ValueError, KeyError):
                 logger.debug("unusable events in %s", folder, exc_info=True)
                 self._recordings[folder] = None
+                continue
+            frame_map = timeline.frame_map
+            if view.frame_times is None and frame_map is not None:
+                if frame_map.source == "tracking":
+                    # The recording knows when each frame happened; seconds and
+                    # speeds in a range use that rather than one average fps.
+                    view.frame_times = (frame_map.frames, frame_map.ms)
+            return timeline, session
         return build_timeline(None, view), None
 
     def _on_session_picked(self, index: int) -> None:
@@ -1944,7 +1961,10 @@ class AnalysisWindow(QMainWindow):
             return
         from glider.vision.zones import Zone, ZoneConfiguration
 
-        t = round(self._frame / self._view.fps, 3)
+        # Rounded down to the millisecond, never up: it is read back as
+        # "from_s <= frame / fps", and rounding up left the frame the nest was
+        # drawn on scored against the previous outline.
+        t = math.floor(self._frame / self._view.fps * 1000.0) / 1000.0
         current = state.setup.nest_at(t)
         # The dialog edits its config in place: hand it a copy, so a
         # cancelled edit leaves the saved outline as it was.
