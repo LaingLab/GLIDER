@@ -48,7 +48,7 @@ systemctl enable glider.service
 
 # --- Autologin ---------------------------------------------------------------
 #
-# lightdm runs before our systemd unit (which has After=graphical.target), so
+# lightdm runs before our systemd unit (After=display-manager.service), so
 # we set it to autologin the glider user. The kiosk UI owns the display from
 # the moment the user is logged in.
 mkdir -p /etc/lightdm

@@ -15,8 +15,8 @@ installed and set to auto-launch in Runner (kiosk) mode.
   `/opt/glider/venv` (created with `--system-site-packages` so the
   apt-installed `python3-opencv` is picked up). Qt (PySide6) comes from pip
   with GLIDER's `rpi` extra.
-- A `glider.service` systemd unit that launches `glider --runner` after
-  the graphical target is up.
+- A `glider.service` systemd unit that launches `glider --runner` once
+  lightdm (the display manager) has started.
 - lightdm configured to autologin `glider`.
 - The in-app updater (`/opt/glider/scripts/glider-update.sh`) plus a narrow
   sudoers rule.
@@ -45,8 +45,11 @@ packaging/pi/
 ## Building locally (optional — CI is the canonical builder)
 
 ```bash
-# Clone pi-gen (once).
-git clone https://github.com/RPi-Distro/pi-gen
+# Clone pi-gen (once), pinned to the bookworm arm64 ref that build.sh and
+# release-pi.yml use. The default and `arm64` branches build trixie, which
+# does not match RELEASE="bookworm" in pi-gen-config.
+git clone --depth 1 --branch 2026-12-01-raspios-bookworm-arm64 \
+    https://github.com/RPi-Distro/pi-gen
 cd pi-gen
 
 # Copy this directory's config and stage into pi-gen.

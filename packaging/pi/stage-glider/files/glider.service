@@ -1,9 +1,14 @@
 [Unit]
 Description=GLIDER Runner (kiosk mode)
-# Wait for a graphical session — lightdm + autologin gets us there.
-After=graphical.target network-online.target
+# Start after lightdm (which autologins glider and brings up :0). Do NOT order
+# After=graphical.target: graphical.target pulls this unit in (WantedBy below)
+# and so is implicitly ordered after it, and the resulting ordering cycle makes
+# systemd drop a start job, typically this one, so the kiosk never appears.
+# Moving WantedBy to multi-user.target would not help: graphical.target is
+# ordered after multi-user.target, so the cycle remains. Restart=on-failure
+# covers the moment between lightdm starting and X accepting connections.
+After=display-manager.service network-online.target
 Wants=network-online.target
-Requires=graphical.target
 
 [Service]
 Type=simple
