@@ -4523,8 +4523,9 @@ class MainWindow(QMainWindow):
         # The walkthrough moves through every page; put the person back on the
         # one they were on when it ends, rather than stranding them on Tools.
         # A replay started mid-tour keeps the page the first one started from.
-        if getattr(self, "_active_tour", None) is None and self._stack is not None:
-            self._page_before_tour = self._stack.currentIndex()
+        stack = getattr(self, "_stack", None)
+        if getattr(self, "_active_tour", None) is None and stack is not None:
+            self._page_before_tour = stack.currentIndex()
         tour = start_tour(self)
         # Lab Setup follows the walkthrough rather than racing it. Gating on the
         # flag alone would never fire: nothing else asks after the tour resolves,
@@ -4547,12 +4548,13 @@ class MainWindow(QMainWindow):
             return  # a replay took over; it restores at its own end
         page = getattr(self, "_page_before_tour", None)
         self._page_before_tour = None
-        if page is None or self._stack is None:
+        stack = getattr(self, "_stack", None)
+        if page is None or stack is None:
             return
         if page == PAGE_LANDING:
             self._show_landing()
         else:
-            self._stack.setCurrentIndex(page)
+            stack.setCurrentIndex(page)
 
     def offer_lab_setup_once(self, settings: QSettings | None = None) -> bool:
         """Show the lab setup form the first time, and never again.
