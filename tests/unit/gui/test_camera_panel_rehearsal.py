@@ -539,3 +539,41 @@ def test_naming_happens_on_the_first_frame_before_the_rehearsal_runs(qtbot, monk
 
     assert panel.naming_complete
     assert requested == ["/clips/session12.mp4"]
+
+
+# --- rehearse(): the Rehearse button's path, for callers that know the video ---
+
+
+def _real_panel(qtbot):
+    from glider.vision.camera_manager import CameraManager
+    from glider.vision.cv_processor import CVProcessor
+
+    panel = CameraPanel(CameraManager(), CVProcessor())
+    qtbot.addWidget(panel)
+    return panel
+
+
+def test_rehearse_with_show_tracking_turns_tracking_on_and_asks(qtbot, monkeypatch):
+    """The demo's way in: someone who has never seen the panel should watch
+    the tracking, at real time, without ticking anything first."""
+    panel = _real_panel(qtbot)
+    panel._rehearse_speed.setCurrentIndex(panel._rehearse_speed.findData(0.0))
+    monkeypatch.setattr(panel, "_init_cv", lambda: True)
+
+    with qtbot.waitSignal(panel.rehearsal_requested, timeout=1000) as blocker:
+        assert panel.rehearse("clip.mp4", show_tracking=True) is True
+
+    assert blocker.args == ["clip.mp4"]
+    assert panel._cv_enabled_cb.isChecked()
+    assert panel._overlay_cb.isChecked()
+    assert panel._rehearse_speed.currentData() == 1.0
+
+
+def test_rehearse_does_not_ask_when_cv_will_not_start(qtbot, monkeypatch):
+    panel = _real_panel(qtbot)
+    monkeypatch.setattr(panel, "_init_cv", lambda: False)
+    asked: list[str] = []
+    panel.rehearsal_requested.connect(asked.append)
+
+    assert panel.rehearse("clip.mp4", show_tracking=True) is False
+    assert asked == []

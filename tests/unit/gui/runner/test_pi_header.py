@@ -48,7 +48,6 @@ def test_gear_menu_items(qtbot, main_window_factory):
         "Save As…",
         "Connect boards…",
         "Help",
-        "Switch to Desktop",
         "Exit",
     ]
 

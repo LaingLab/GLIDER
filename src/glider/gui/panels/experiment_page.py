@@ -343,16 +343,6 @@ class ExperimentPage(QWidget):
         self._stack.setCurrentWidget(self._placeholder)
         self._placeholder.setText("")
 
-    def release_finger_scrolling(self) -> None:
-        """Drop drag-scrolling from every section, now and for later builds.
-
-        For Switch to Desktop: the page stays compact, but a mouse drag must
-        reach the editors again.
-        """
-        if self._finger_scroll is not None:
-            self._finger_scroll.release()
-            self._finger_scroll = None
-
     def refresh(self) -> None:
         """Re-show the current section, building it if it is not up yet.
 

@@ -120,6 +120,8 @@ class VideoTrackingRunner:
             self._cv.initialize()
 
         fps = source.fps
+        # The video's own rate, so identity's frame counts are this file's.
+        self._cv.set_frame_rate(fps if source.fps_known else None)
         total = source.frame_count
         width, height = source.resolution
         # Throttle live-preview callbacks to ~_PREVIEW_FPS updates per second of

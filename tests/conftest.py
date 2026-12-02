@@ -17,6 +17,12 @@ import os as _os
 # Set QT_QPA_PLATFORM yourself to override.
 _os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+# Log files go to a throwaway folder, never the real ~/.glider/logs (LL-43).
+# Set before any GLIDER import so nothing can resolve the real one first.
+import tempfile as _tempfile  # noqa: E402
+
+_os.environ["GLIDER_LOG_DIR"] = _tempfile.mkdtemp(prefix="glider-test-logs-")
+
 if _importlib_util.find_spec("torch") is not None:
     try:
         import torch as _torch  # noqa: F401

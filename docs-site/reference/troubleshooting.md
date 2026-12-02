@@ -53,11 +53,11 @@ Confirm your machine's compute setup from the **Tools** tab, with
 
 ## The Runner is stuck in kiosk mode
 
-Runner mode is one-mode-per-process by design. To get back to the desktop
-editor, use **⚙ › Switch to Desktop** (it is refused while a run is live, so
-stop the run first), or relaunch without the `--runner` flag. On a Raspberry
-Pi kiosk you can log in as the `pi` user over SSH to recover. See
-[Raspberry Pi Kiosk](../runner/pi-kiosk.md).
+Runner mode is one-mode-per-process by design, and it has no way into the
+desktop editor. Relaunch without the `--runner` flag, or edit the experiment in
+GLIDER on another computer. On a Raspberry Pi running GLIDER OS, log in as the
+`pi` user over SSH to maintain or recover it. See
+[GLIDER OS](../runner/pi-kiosk.md#maintenance-over-ssh).
 
 ## Still stuck?
 
