@@ -55,9 +55,35 @@ def _card(qtbot, core, device, build, state):
     panel, repaint = build(qtbot, core)
     if hasattr(panel, "refresh_devices"):
         panel.refresh_devices()
-        return panel, repaint, panel.cards()["stim"]._ready_label
+        return panel, repaint, _TileLabel(panel.tiles()["stim"])
     panel.refresh()
     return panel, repaint, _RowLabel(panel._rows["stim"])
+
+
+class _TileLabel:
+    """Adapts a home-screen tile's link line to text/styleSheet.
+
+    The tile says "Connected" where the rest of the app says "Ready" (LL-69:
+    the home screen is read from across the room), and colours by a ``link``
+    property touch.qss paints; this maps both back so one test covers both.
+    """
+
+    _COLOR = {
+        "ok": colors.SUCCESS,
+        "warn": colors.WARNING,
+        "error": colors.ERROR,
+        "unknown": colors.TEXT_DISABLED,
+    }
+
+    def __init__(self, tile):
+        self._label = tile.link_label
+
+    def text(self):
+        word = self._label.text().lstrip("● ").strip()
+        return "Ready" if word == "Connected" else word
+
+    def styleSheet(self):
+        return self._COLOR[self._label.property("link")]
 
 
 class _RowLabel:

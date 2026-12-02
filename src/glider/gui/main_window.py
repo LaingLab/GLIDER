@@ -496,6 +496,7 @@ class MainWindow(QMainWindow):
         # (LL-71), so on the Pi this is page 0 for the life of the window.
         self._pi_dashboard: PiDashboard | None = None
         self._finger_scroll: FingerScroll | None = None  # runner mode
+        self._pi_pin_dialog = None  # the open PinPickerDialog, runner mode
         # The editor behind the Metadata and Animals sections, and the two pages
         # it was split into. Both are rebuilt per session; see
         # _experiment_detail_pages.
@@ -1655,6 +1656,9 @@ class MainWindow(QMainWindow):
         page.resume_requested.connect(self._on_resume_clicked)
         page.header.run_values_changed.connect(self._refresh_run_info)
         page.control.elapsed_updated.connect(self._on_pi_elapsed)
+        page.device_tapped.connect(self._on_pi_device_tapped)
+        # A run that ended says DONE until the next one, or another experiment.
+        self.session_changed.connect(page.header.clear_done)
         self._run_header = page.header
         self._run_control_panel = page.control
         self._camera_slot = page.camera_slot
@@ -1725,6 +1729,111 @@ class MainWindow(QMainWindow):
         state = getattr(self, "_last_session_state", None)
         if self._view_manager.is_runner_mode and state in _PI_LOCKED_STATES:
             self._enter_dashboard()
+
+    # --- Pin editing on the kiosk (LL-70) ---
+
+    def _pi_pins_locked(self) -> bool:
+        """Whether a run holds the pins: from Start until it has fully ended."""
+        state = getattr(self, "_last_session_state", None)
+        return state in _PI_LOCKED_STATES or self._run_is_live()
+
+    def _on_pi_device_tapped(self, device_id: str) -> None:
+        """A home-screen tile was tapped: offer its pins, unless a run is live."""
+        from glider.gui.runner import pin_edit
+        from glider.gui.runner.pin_picker import PinPickerDialog
+
+        device = self._core.hardware_manager.get_device(device_id)
+        if device is None:
+            return
+        name = getattr(device, "name", None) or device_id
+        if self._pi_pins_locked():
+            self._notify_user(
+                "Pins are locked",
+                f"Stop the run to change {name}'s pin.",
+                level="info",
+            )
+            return
+        if not pin_edit.can_edit_pins(device):
+            self._notify_user(
+                "No pin to change",
+                f"{name} has no pin that can be changed on this screen.",
+                level="info",
+            )
+            return
+        session = self._core.session
+        config = session.get_device(device_id) if session is not None else None
+        roles = dict(config.pins if config is not None else device.pins)
+        dialog = PinPickerDialog(
+            name,
+            roles,
+            pin_edit.valid_pins(device),
+            pin_edit.pin_owners(self._core.hardware_manager, session, device),
+            kind=pin_edit.pin_kind(device),
+            parent=self,
+        )
+        # Over the whole kiosk: a finger needs the room, and nothing else on
+        # the screen should be pressed while a pin is half-chosen.
+        dialog.setWindowFlags(dialog.windowFlags() | Qt.WindowType.FramelessWindowHint)
+        dialog.setGeometry(self.geometry())
+        dialog.accepted.connect(lambda: self._apply_pi_pin_change(device_id, dialog.new_pins()))
+        dialog.finished.connect(dialog.deleteLater)
+        self._pi_pin_dialog = dialog
+        dialog.open()
+
+    def _apply_pi_pin_change(self, device_id: str, new_pins: dict[str, int]) -> bool:
+        """Move ``device_id`` to ``new_pins`` and save that to the open file.
+
+        Checked again here, not only in the picker: a run may have started, or
+        another device taken the pin, while the picker was up. True if the
+        change was applied (saved or not).
+        """
+        from glider.gui.runner import pin_edit
+
+        manager = self._core.hardware_manager
+        session = self._core.session
+        device = manager.get_device(device_id)
+        if device is None or session is None:
+            return False
+        name = getattr(device, "name", None) or device_id
+        if self._pi_pins_locked():
+            self._notify_user("Pins are locked", f"Stop the run to change {name}'s pin.")
+            return False
+        config = session.get_device(device_id)
+        old_pins = dict(config.pins if config is not None else device.pins)
+        if new_pins == old_pins:
+            return False
+        problem = pin_edit.pins_problem(manager, session, device, new_pins)
+        if problem:
+            self._notify_user("Pin not changed", problem)
+            return False
+
+        # Provenance first: the first edit hashes the file as it was loaded.
+        pin_edit.record_pin_edit(session, device_id, old_pins, new_pins)
+        session.update_device(device_id, pins=dict(new_pins))
+        # The live device follows: its old pin driven safe, then re-claimed.
+        self._run_async(self._hardware_panel.move_device_pins(device_id, dict(new_pins)))
+        self._pi_run_page.devices.update_states()
+
+        pins = ", ".join(str(p) for p in new_pins.values())
+        if not session.file_path:
+            self._notify_user(
+                "Pin changed, not saved",
+                f"{name} is on pin {pins} until GLIDER closes: this experiment has no file.",
+            )
+            return True
+        try:
+            self._core.save_session()
+        except Exception as e:
+            logger.exception("Could not save a pin change")
+            self._notify_user(
+                "Pin changed, not saved",
+                f"{name} is on pin {pins} until GLIDER closes. Saving failed: {e}",
+            )
+            return True
+        self._watch_open_experiment()
+        self._refresh_strip_experiment()
+        self._notify_user("Pin saved", f"{name} is now on pin {pins}.", level="info")
+        return True
 
     def _build_camera_panel(self) -> CameraPanel:
         """Construct and fully configure a CameraPanel.

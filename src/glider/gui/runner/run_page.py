@@ -1,8 +1,15 @@
-"""The Pi's Run page: header, big clock, device cards, camera slot, run controls.
+"""The Pi's home screen: run state, device tiles, camera slot, Start/Stop.
+
+GLIDER OS opens here (LL-69). Top to bottom: the run header (clock, animal,
+state pill, run fields), one large tile per device, the camera when it is
+streaming, and the run bar. At 800x480 all of it fits under the kiosk header
+with two rows of tiles; more devices than that scroll inside the tile area,
+never the page.
 
 Self-contained. MainWindow owns the session, the core and the camera; it feeds
 this page ``update_state`` / ``refresh``, drops a camera widget into
-``camera_slot`` and listens to the four forwarded run signals.
+``camera_slot``, listens to the four forwarded run signals and to
+``device_tapped`` (a tile asking to change its pin).
 """
 
 from __future__ import annotations
@@ -19,6 +26,10 @@ from glider.gui.runner.device_grid import DeviceCardGrid
 
 if TYPE_CHECKING:
     from glider.core.glider_core import GliderCore
+
+
+#: Run states in which a tile's pin cannot be changed (LL-70: locked during a run).
+_PINS_LOCKED = ("RUNNING", "PAUSED", "INITIALIZING", "STOPPING")
 
 
 class _FitClock(QLabel):
@@ -60,17 +71,23 @@ class PiRunPage(QWidget):
     stop_requested = Signal()
     pause_requested = Signal()
     resume_requested = Signal()
+    #: A device tile was tapped: its device id.
+    device_tapped = Signal(str)
 
     def __init__(self, core: GliderCore, parent=None):
         super().__init__(parent)
         self.setObjectName("piRunPage")
 
         self.header = RunHeader(core, touch=True)
+        # The clock rides on the header's pill row: a line of its own cost
+        # the tiles a whole row at 800x480.
         self.clock = _FitClock("00:00.00")
         self.clock.setObjectName("piRunClock")
-        self.clock.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.clock.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.clock.setProperty("live", False)
+        self.header.add_leading(self.clock)
         self.devices = DeviceCardGrid(core)
+        self.devices.tile_tapped.connect(self.device_tapped)
         self.camera_slot = QWidget()
         QVBoxLayout(self.camera_slot).setContentsMargins(0, 0, 0, 0)
         # Like the cards, the video gives way on a short screen (it clips).
@@ -82,7 +99,6 @@ class PiRunPage(QWidget):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(8)
         layout.addWidget(self.header)
-        layout.addWidget(self.clock)
         layout.addWidget(self.devices, 1)
         layout.addWidget(self.camera_slot)
         layout.addWidget(self.control)
@@ -101,6 +117,8 @@ class PiRunPage(QWidget):
         self.control.update_state(state_name)
         live = state_name == "RUNNING"
         self.devices.set_live(live)
+        # Pins stay put from the moment a run starts until it has fully ended.
+        self.devices.set_pins_locked(state_name in _PINS_LOCKED)
         self.clock.setProperty("live", live)
         self.clock.style().unpolish(self.clock)
         self.clock.style().polish(self.clock)

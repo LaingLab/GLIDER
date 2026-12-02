@@ -238,7 +238,7 @@ async def test_moving_a_pin_drives_the_old_one_low_first(qtbot, monkeypatch):
 
     panel = HardwarePanel(manager, session_fn=lambda: None, run_async_fn=lambda c: None)
     qtbot.addWidget(panel)
-    await panel._move_device_pins("led", {"output": 7})
+    await panel.move_device_pins("led", {"output": 7})
 
     assert board.get_pin_state(5) is False  # old pin safe
     assert led.pins == {"output": 7}

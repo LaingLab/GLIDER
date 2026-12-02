@@ -74,6 +74,9 @@ def test_the_pi_run_box_wraps_its_board_line(qtbot, mock_core):
     qtbot.addWidget(desktop)
     assert touch._sub.wordWrap()
     assert not desktop._sub.wordWrap()
+    # LL-69: the device tiles say which boards are up, so the line is off.
+    assert not touch._sub.isVisibleTo(touch)
+    assert desktop._sub.isVisibleTo(desktop)
 
 
 def test_vocabulary_rows_and_remove_buttons_are_44px_on_the_pi(qtbot):
