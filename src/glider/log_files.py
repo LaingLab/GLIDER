@@ -81,7 +81,7 @@ def prune(folder: Path, keep: int = KEEP) -> list[Path]:
                 path.unlink()
                 removed.append(path)
             except OSError:
-                pass
+                pass  # still open (another GLIDER running); pruned next launch
     return removed
 
 

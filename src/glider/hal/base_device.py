@@ -632,7 +632,7 @@ class DigitalInputDevice(BaseDevice):
                 try:
                     callback(value)
                 except Exception:
-                    pass
+                    logger.warning("%s: on-change callback raised", self.name, exc_info=True)
         return value
 
     def on_change(self, callback: Callable[[bool], None]) -> None:

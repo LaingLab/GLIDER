@@ -630,7 +630,7 @@ class RunnerDeviceControls(QWidget):
             try:
                 self._committed[key] = int(value[0])
             except (TypeError, ValueError):
-                pass
+                pass  # non-numeric value: keep the last committed one
         device = self._hardware_manager.devices.get(dev_id)
         if device is not None and dev_id in self._rows:
             self._paint_row(dev_id, device)
@@ -679,7 +679,11 @@ def _needs_args(device, action: str) -> bool:
         try:
             return bool(asker(action))
         except Exception:
-            pass
+            logger.debug(
+                "action_needs_args(%r) raised; inspecting the signature instead",
+                action,
+                exc_info=True,
+            )
     import inspect
 
     try:

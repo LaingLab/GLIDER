@@ -241,7 +241,7 @@ class TimerNode(ExecNode):
             try:
                 await self._timer_task
             except asyncio.CancelledError:
-                pass
+                pass  # expected: we just cancelled it
             self._timer_task = None
 
     async def pause(self) -> None:

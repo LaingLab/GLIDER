@@ -51,6 +51,7 @@ from PySide6.QtWidgets import (
 )
 
 from glider.analysis.behavior.classify.smoothing import DEFAULT_OFFLINE_WINDOW
+from glider.core.error_text import describe_failure
 from glider.gui.behavior.step_parts import OptionsPopup, StepFooter, summary_label
 from glider.gui.qthreads import retire_thread
 from glider.gui.styles import restyle
@@ -1193,7 +1194,15 @@ class AnnotateTab(QWidget):
                         # session — the clips are already in hand.
                         logger.warning("could not write the clip queue: %s", e)
         except Exception as e:  # noqa: BLE001 - surfaced to the user, not fatal
-            QMessageBox.critical(self, "Annotate", f"Could not build the clip list:\n{e}")
+            QMessageBox.critical(
+                self,
+                "Annotate",
+                describe_failure(
+                    "Could not build the clip list",
+                    e,
+                    next_step="Check the videos and pose CSVs, then try again.",
+                ),
+            )
             return
 
         # Say which queue this is and how much of it is done. Resuming was
@@ -1984,7 +1993,15 @@ class TrainTab(QWidget):
         self._progress.setVisible(False)
         self._fit_btn.setEnabled(True)
         self._footer.set_message("Training failed.", warning=True)
-        QMessageBox.critical(self, "Training failed", message)
+        QMessageBox.critical(
+            self,
+            "Training failed",
+            describe_failure(
+                "The classifier could not be trained",
+                message,
+                next_step="Check the training sessions have labels for every class, then train again.",
+            ),
+        )
 
     def _teardown_train_thread(self) -> None:
         if self._train_thread is not None:
@@ -3402,7 +3419,15 @@ class ApplyTab(QWidget):
     def _on_cohort_failed(self, message: str) -> None:
         self._end_cohort_run()
         self._results.append(f"Cohort thresholds failed: {message}")
-        QMessageBox.critical(self, "Cohort thresholds", message)
+        QMessageBox.critical(
+            self,
+            "Cohort thresholds",
+            describe_failure(
+                "Could not compute the cohort thresholds",
+                message,
+                next_step="Check the pose CSV folder, then run it again.",
+            ),
+        )
 
     def _speed_mode_value(self) -> str:
         return self._speed_mode.currentData() or "absolute"
@@ -3573,7 +3598,15 @@ class ApplyTab(QWidget):
     def _on_apply_failed(self, message: str, video: Path) -> None:
         self._teardown_apply_thread()
         self._results.append(f"{video.name}: FAILED - {message}")
-        QMessageBox.critical(self, "Apply failed", f"{video.name}:\n{message}")
+        QMessageBox.critical(
+            self,
+            "Apply failed",
+            describe_failure(
+                f"Could not score {video.name}",
+                message,
+                next_step="The other videos carry on. Check this video and its pose CSV, then apply again.",
+            ),
+        )
         self._run_next()
 
     def _finish_run(self) -> None:

@@ -179,7 +179,7 @@ class AudioPlaybackNode(GliderNode):
 
             sd.stop()
         except ImportError:
-            pass
+            pass  # no sounddevice means nothing can be playing
 
     def exec_output(self, index: int = 0) -> None:
         """Trigger execution output."""

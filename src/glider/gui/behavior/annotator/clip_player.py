@@ -274,5 +274,5 @@ class ClipPlayer(QLabel):
         try:
             if self._capture_cache is None and self._cap is not None:
                 self._cap.release()
-        except Exception:
+        except Exception:  # noqa: S110 - __del__ may run at interpreter exit, when logging is unsafe
             pass

@@ -99,7 +99,7 @@ class DeviceActionNode(HardwareNode):
         try:
             return int(token)
         except ValueError:
-            pass
+            pass  # not an int; try float next
         try:
             return float(token)
         except ValueError:

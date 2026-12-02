@@ -220,4 +220,6 @@ def test_a_model_that_will_not_load_is_reported_not_fatal(monkeypatch):
 
     mw.MainWindow._on_camera_settings(window)
 
-    assert warned == ["exp-14.pt is a YOLO checkpoint"]
+    assert len(warned) == 1
+    assert warned[0].startswith("Could not apply the Computer Vision settings.")
+    assert "exp-14.pt is a YOLO checkpoint" in warned[0]

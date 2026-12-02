@@ -290,6 +290,7 @@ class HardwareManager:
 
         logger.info(f"Connecting to board: {board_id}")
         was_connected = board.is_connected
+        board._last_error = None  # so a failure here is not blamed on an old one
         success = await board.connect()
         if success and not was_connected:
             # A manual connect after a passive drop: the board reset, but its
@@ -917,7 +918,7 @@ class HardwareManager:
         try:
             await task
         except asyncio.CancelledError:
-            pass
+            pass  # expected: we just cancelled it
 
     async def shutdown(self) -> None:
         """Shutdown the hardware manager."""

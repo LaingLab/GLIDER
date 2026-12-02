@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from glider.core.error_text import describe_failure
+
 
 def build_schema_widgets(
     layout,
@@ -186,9 +188,21 @@ def build_ble_address_widget(run_async=None, parent=None):
                         detail += chr(10) + "services: " + ", ".join(peripheral.service_uuids)
                     combo.setItemData(combo.count() - 1, detail, Qt.ItemDataRole.ToolTipRole)
             except ImportError:
-                report_failure("bleak is not installed.")
+                report_failure(
+                    describe_failure(
+                        "Could not scan for BLE devices",
+                        "the bleak package is not installed",
+                        next_step="Install it with: pip install bleak, then restart GLIDER.",
+                    )
+                )
             except Exception as e:  # noqa: BLE001 - surfaced to the user
-                report_failure(str(e))
+                report_failure(
+                    describe_failure(
+                        "Could not scan for BLE devices",
+                        e,
+                        next_step="Check Bluetooth is turned on, then scan again.",
+                    )
+                )
             finally:
                 scan_btn.setEnabled(True)
                 scan_btn.setText("Scan")

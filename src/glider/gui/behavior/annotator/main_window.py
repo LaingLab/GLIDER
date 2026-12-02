@@ -62,6 +62,7 @@ from glider.analysis.behavior.vocabulary import (
     Vocabulary,
     VocabularyError,
 )
+from glider.core.error_text import describe_failure
 from glider.gui.behavior.annotator.clip_player import ClipPlayer
 from glider.gui.behavior.annotator.sampler import ProposedClip
 from glider.gui.behavior.annotator.speed_source import SpeedCache, load_session_speed
@@ -701,13 +702,22 @@ class AnnotatorWindow(QMainWindow):
                 QMessageBox.warning(
                     self,
                     "No hotkeys left",
-                    "Every single-character hotkey is taken.",
+                    "Every single-character hotkey is taken. Remove a behavior you no "
+                    "longer need to free its key.",
                 )
                 return
         try:
             self.vocab.add(Behavior(name=name, hotkey=hotkey))
         except VocabularyError as e:
-            QMessageBox.warning(self, "Couldn't add behavior", str(e))
+            QMessageBox.warning(
+                self,
+                "Couldn't add behavior",
+                describe_failure(
+                    f"{name} was not added",
+                    str(e),
+                    next_step="Pick another name or hotkey.",
+                ),
+            )
             return
         self.add_name.setText("")
         self.add_hotkey.setText("")
@@ -858,8 +868,16 @@ class AnnotatorWindow(QMainWindow):
                 try:
                     store.add(prior)
                 except OverlapError:
-                    pass
-            QMessageBox.warning(self, "Couldn't label", str(e))
+                    pass  # prior overlaps too; the error below is still shown
+            QMessageBox.warning(
+                self,
+                "Couldn't label",
+                describe_failure(
+                    "The label was not saved",
+                    str(e),
+                    next_step="Move the In/Out marks so the bout does not overlap another, then label again.",
+                ),
+            )
             return
         self._clip_zone[self.current] = zone
         self._save_annotations_for(clip)
@@ -1264,7 +1282,15 @@ class AnnotatorWindow(QMainWindow):
                 sampled = self._clip_sampler(n)
             except Exception as exc:  # noqa: BLE001 - shown to the labeller
                 logger.warning("Render more failed: %s", exc)
-                QMessageBox.warning(self, "Render more", f"Could not sample more clips:\n{exc}")
+                QMessageBox.warning(
+                    self,
+                    "Render more",
+                    describe_failure(
+                        "Could not sample more clips",
+                        exc,
+                        next_step="Check the videos and pose CSVs are still there, then try again.",
+                    ),
+                )
                 return
             skipped.update(dict(getattr(self._clip_sampler, "skipped", ()) or ()))
             for c in sampled:
@@ -1427,7 +1453,9 @@ class AnnotatorWindow(QMainWindow):
         try:
             self.vocab.save(self.vocab_path)
         except OSError as e:
-            self.statusBar().showMessage(f"vocab save failed: {e}", 4000)
+            self.statusBar().showMessage(
+                f"Could not save the vocabulary ({e}); check the folder is writable", 8000
+            )
 
     def _open_vocab_dialog(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -1439,7 +1467,15 @@ class AnnotatorWindow(QMainWindow):
             self.vocab = Vocabulary.load(path)
             self.vocab_path = Path(path)
         except Exception as e:  # noqa: BLE001
-            QMessageBox.critical(self, "Couldn't load vocabulary", str(e))
+            QMessageBox.critical(
+                self,
+                "Couldn't load vocabulary",
+                describe_failure(
+                    f"Could not load {Path(path).name}",
+                    e,
+                    next_step="Pick a behaviors .yaml file saved by the annotator.",
+                ),
+            )
             return
         self._rebuild_behavior_shortcuts()
         self._refresh_all()
@@ -1609,7 +1645,9 @@ class AnnotatorWindow(QMainWindow):
             fps=self._clip_rate(Path(clip.video_path)),
         )
         if not ok:
-            self.statusBar().showMessage(f"clip player failed to open {clip.video_path}", 3000)
+            self.statusBar().showMessage(
+                f"Could not open {clip.video_path}; check the video is still there", 5000
+            )
 
     def _on_trim_changed(self, in_frame: int, out_frame: int) -> None:
         """Handle bar drags/nudges: loop the new span so the preview tracks
@@ -1645,13 +1683,13 @@ class AnnotatorWindow(QMainWindow):
         try:
             self.clip.release()
         except Exception:
-            pass
+            logger.debug("Clip player release failed during close", exc_info=True)
         # And close every cache-owned capture.
         if self._capture_cache is not None:
             try:
                 self._capture_cache.close_all()
             except Exception:
-                pass
+                logger.debug("Capture cache close failed during close", exc_info=True)
         super().closeEvent(event)
 
 

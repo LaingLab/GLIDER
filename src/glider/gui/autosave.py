@@ -154,7 +154,7 @@ class RecoveryFile:
         try:
             self.path.unlink()
         except FileNotFoundError:
-            pass
+            pass  # already gone is what discard wants
         except OSError:
             logger.warning("Could not delete recovery file %s", self.path, exc_info=True)
 
@@ -318,7 +318,7 @@ class Autosaver(QObject):
         try:
             path.unlink()
         except FileNotFoundError:
-            pass
+            pass  # already gone is what unlink wants
         except OSError:
             logger.warning("Could not delete recovery file %s", path, exc_info=True)
 

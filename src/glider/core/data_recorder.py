@@ -692,7 +692,9 @@ class DataRecorder:
                 try:
                     await self._record_sample()
                 except Exception:
-                    pass
+                    logger.warning(
+                        "Could not write the final sample before stopping", exc_info=True
+                    )
         finally:
             # Whatever happened above, the run is over: a recorder left
             # "recording" refuses the next start, and that run silently has no

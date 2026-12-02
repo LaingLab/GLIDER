@@ -347,7 +347,9 @@ def run(
                 vocab = Vocabulary.load(sibling)
                 resolved_vocab_path = sibling
             except Exception:  # noqa: BLE001
-                pass
+                logger.warning(
+                    "Could not load vocabulary %s; using the default", sibling, exc_info=True
+                )
 
     capture_cache = VideoCaptureCache(max_open=3)
 

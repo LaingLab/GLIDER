@@ -48,6 +48,7 @@ from PySide6.QtWidgets import (
 )
 
 from glider._version import __version__ as GLIDER_VERSION
+from glider.core.error_text import describe_failure
 from glider.gui.widgets.plugin_card import PluginCard
 from glider.plugins.installer import incompatibility_message, install, is_compatible
 from glider.plugins.registry import PluginRegistry, ResolvedIndex
@@ -667,8 +668,11 @@ class PluginManagerDialog(QDialog):
             QMessageBox.warning(
                 parent,
                 "Plugins",
-                f"The plugin catalogue could not be read, so the Plugins window "
-                f"could not open:\n\n{exc}",
+                describe_failure(
+                    "The plugin catalogue could not be read, so the Plugins window could not open",
+                    exc,
+                    next_step="Check the internet connection, then open Plugins again.",
+                ),
             )
             return None
 

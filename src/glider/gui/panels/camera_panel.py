@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from glider.core.error_text import describe_failure
 from glider.gui.panels.fps_meter import FpsMeter
 from glider.gui.qthreads import retire_thread
 from glider.vision.video_recorder import RecordingState
@@ -1146,7 +1147,16 @@ class CameraPanel(QWidget):
             converter.convert(folder)
         except Exception as exc:  # noqa: BLE001 - a converter is third-party code
             logger.exception("%s conversion failed for %s", label, folder)
-            QMessageBox.warning(self, f"Convert {label} model", str(exc))
+            QMessageBox.warning(
+                self,
+                f"Convert {label} model",
+                describe_failure(
+                    f"Could not convert the {label} model in {folder.name}",
+                    exc,
+                    next_step=f"Check the folder holds a complete {label} model export, "
+                    "then load it again.",
+                ),
+            )
             return False
         finally:
             QApplication.restoreOverrideCursor()
@@ -1305,7 +1315,12 @@ class CameraPanel(QWidget):
 
             logger.info(f"Started camera preview: {camera_idx}")
         else:
-            self._preview.show_placeholder("Failed to connect")
+            self._preview.show_placeholder("Camera did not open")
+            self._show_status(
+                f"Camera {camera_idx} could not be opened. Check it is plugged in and not "
+                "in use by another program (Zoom, OBS, another GLIDER), then start the "
+                "preview again."
+            )
 
     def _stop_preview(self) -> None:
         """Stop camera preview."""
@@ -1522,7 +1537,15 @@ class CameraPanel(QWidget):
             self._cv_processor.initialize()
         except Exception as exc:
             logger.exception("Computer Vision could not start")
-            QMessageBox.warning(self, "Computer Vision", str(exc))
+            QMessageBox.warning(
+                self,
+                "Computer Vision",
+                describe_failure(
+                    "Computer Vision could not start",
+                    exc,
+                    next_step="Check the model in Computer Vision settings, then try again.",
+                ),
+            )
             return False
         return True
 
@@ -1959,7 +1982,13 @@ class CameraPanel(QWidget):
 
         path = str(path)
         if not self._video_source.load(path):
-            QMessageBox.warning(self, "Video", f"Could not open:\n{path}")
+            QMessageBox.warning(
+                self,
+                "Video",
+                f"Could not open the video:\n{path}\n\n"
+                "The file may be missing, damaged, or in a format OpenCV cannot read. "
+                "Check it plays in a video player, or convert it to MP4 (H.264).",
+            )
             return False
         n = self._video_source.frame_count
         self._seek_slider.setEnabled(True)
@@ -2088,7 +2117,15 @@ class CameraPanel(QWidget):
         self._teardown_run_thread()
         self._progress_container.setVisible(False)
         self._run_btn.setEnabled(True)
-        QMessageBox.critical(self, "Tracking failed", message)
+        QMessageBox.critical(
+            self,
+            "Tracking failed",
+            describe_failure(
+                "Tracking stopped with an error",
+                message,
+                next_step="Check the video and the model settings, then run again.",
+            ),
+        )
 
     def _on_draw_zones(self) -> None:
         """Ask the host window to open the zone editor on the current video frame."""
@@ -2183,7 +2220,15 @@ class CameraPanel(QWidget):
             # a .pt, which would import torch and stall for seconds.
             spec = identify_pose_model(path)
         except PoseModelError as exc:
-            QMessageBox.warning(self, "Pose model", str(exc))
+            QMessageBox.warning(
+                self,
+                "Pose model",
+                describe_failure(
+                    f"Could not use {Path(path).name} as a pose model",
+                    str(exc),
+                    next_step="Pick a YOLO pose .pt, an ONNX export, or a supported model folder.",
+                ),
+            )
             return False
 
         self._pose_model_path = Path(path)
@@ -2230,7 +2275,12 @@ class CameraPanel(QWidget):
                 QMessageBox.warning(
                     self,
                     "Pose model",
-                    f"{Path(path).name} loaded, but tracking could not use it:\n\n{exc}",
+                    describe_failure(
+                        f"{Path(path).name} loaded, but tracking could not use it",
+                        exc,
+                        next_step="Check the model matches the backend in Computer Vision "
+                        "settings, or pick another model.",
+                    ),
                 )
 
         self._update_live_controls_enabled()
@@ -2389,7 +2439,15 @@ class CameraPanel(QWidget):
                 model, settings.keypoint_names, [a["name"] for a in settings.animals]
             )
         except Exception as exc:  # noqa: BLE001 - report every failure to the UI
-            QMessageBox.warning(self, "Live Behavior", str(exc))
+            QMessageBox.warning(
+                self,
+                "Live Behavior",
+                describe_failure(
+                    f"Could not load the behavior model {Path(self._behavior_pkl).name}",
+                    exc,
+                    next_step="Pick a model trained by Behavior Training (.pkl), then start again.",
+                ),
+            )
             return
         self._cv_processor.set_animal_classifiers(classifiers)
         self._go_live(list(model.classes))
@@ -2422,7 +2480,15 @@ class CameraPanel(QWidget):
         self._behavior_running = False
         self._live_behavior_btn.setText("Start")
         self._update_live_controls_enabled()
-        QMessageBox.warning(self, "Live Behavior", message)
+        QMessageBox.warning(
+            self,
+            "Live Behavior",
+            describe_failure(
+                "Could not load the behavior model",
+                message,
+                next_step="Pick a model trained by Behavior Training (.pkl), then start again.",
+            ),
+        )
 
     def _on_behavior_result(self, label: str, keypoints: Any) -> None:
         """Push a classified frame's label + pose overlay onto the preview.
@@ -2487,7 +2553,7 @@ class CameraPanel(QWidget):
                 try:
                     signal.disconnect(slot)
                 except (TypeError, RuntimeError):
-                    pass
+                    pass  # already disconnected
             for signal, slot in (
                 (self._behavior_init_requested, worker.initialize),
                 (self._behavior_frame_requested, worker.process_frame),
@@ -2495,7 +2561,7 @@ class CameraPanel(QWidget):
                 try:
                     signal.disconnect(slot)
                 except (TypeError, RuntimeError):
-                    pass
+                    pass  # already disconnected
 
         thread = self._behavior_thread
         if thread is not None:

@@ -12,6 +12,7 @@ import logging
 
 from PySide6.QtCore import QObject, Signal
 
+from glider.core.error_text import short_reason
 from glider.vision.cv_processor import CVProcessor
 from glider.vision.video_tracking_runner import VideoTrackingConfig, VideoTrackingRunner
 
@@ -47,4 +48,4 @@ class VideoTrackingWorker(QObject):
             (self.cancelled if self._cancelled else self.finished).emit(str(out))
         except Exception as exc:  # surfaced to the panel, never crashes the UI
             logger.exception("VideoTrackingWorker failed")
-            self.failed.emit(str(exc))
+            self.failed.emit(short_reason(exc))

@@ -488,8 +488,8 @@ def infer_video_tracks(
             from tqdm import tqdm
 
             results_iter = tqdm(results_iter, total=total_frames or None, desc="YOLO tracking")
-        except Exception:
-            pass
+        except ImportError:
+            pass  # tqdm is optional; run without a progress bar
 
     for frame_index, r in enumerate(results_iter):
         if cancel_cb is not None and cancel_cb():
@@ -759,8 +759,8 @@ def infer_video(
             from tqdm import tqdm
 
             results_iter = tqdm(results_iter, total=total_frames or None, desc="YOLO inference")
-        except Exception:
-            pass
+        except ImportError:
+            pass  # tqdm is optional; run without a progress bar
 
     xy_rows: list[np.ndarray] = []
     conf_rows: list[np.ndarray] = []

@@ -866,5 +866,5 @@ class DeviceControlPanel(QWidget):
                 try:
                     timer.stop()
                 except Exception:
-                    pass
+                    logger.debug("Timer %s stop failed during teardown", attr, exc_info=True)
         super().closeEvent(event)

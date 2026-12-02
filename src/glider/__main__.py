@@ -46,7 +46,7 @@ if sys.argv[1:2] == ["_splash"]:
 if sys.platform == "win32" and os.environ.get("GLIDER_SKIP_TORCH_PRELOAD") != "1":
     try:
         import torch  # noqa: F401  (imported for its DLL-load side effect)
-    except Exception:
+    except Exception:  # noqa: S110 - torch is optional; this import only fixes DLL load order
         pass
 
 # `glider doctor` is dispatched here: after the torch preload, so it loads

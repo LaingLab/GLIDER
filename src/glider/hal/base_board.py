@@ -177,6 +177,17 @@ class BaseBoard(ABC):
         return self._state == BoardConnectionState.CONNECTED
 
     @property
+    def last_error(self) -> Exception | None:
+        """The error from the most recent failed connect, for user messages.
+
+        None while connected, or when the failure was never reported through
+        ``_notify_error``.
+        """
+        if self.is_connected:
+            return None
+        return getattr(self, "_last_error", None)
+
+    @property
     @abstractmethod
     def capabilities(self) -> BoardCapabilities:
         """
@@ -410,6 +421,7 @@ class BaseBoard(ABC):
 
     def _notify_error(self, error: Exception) -> None:
         """Notify all registered error callbacks."""
+        self._last_error = error
         for callback in self._error_callbacks:
             try:
                 callback(error)

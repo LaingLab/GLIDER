@@ -858,7 +858,7 @@ class FlowEngine:
                 try:
                     from_node._update_callbacks.remove(callback)
                 except ValueError:
-                    pass
+                    pass  # callback was already removed
         self._connection_callbacks.clear()
 
         # Cancel any in-flight execution tasks (e.g. a function still running)

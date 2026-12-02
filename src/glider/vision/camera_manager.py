@@ -164,7 +164,7 @@ class FFmpegCapture:
                 try:
                     self._process.stderr.close()
                 except Exception:
-                    pass
+                    logger.debug("Could not close FFmpeg stderr pipe", exc_info=True)
 
             self._is_open = True
             logger.info("FFmpeg capture started successfully")
@@ -248,7 +248,7 @@ class FFmpegCapture:
                 try:
                     self._process.kill()
                 except Exception:
-                    pass
+                    logger.debug("Could not kill FFmpeg process", exc_info=True)
             self._process = None
             logger.info("FFmpeg capture released")
 
@@ -1389,7 +1389,7 @@ class CameraManager:
                 try:
                     self._capture.release()
                 except Exception:
-                    pass
+                    logger.debug("Capture release failed", exc_info=True)
                 self._capture = None
             return False
 
@@ -1478,7 +1478,7 @@ class CameraManager:
             try:
                 self._capture.release()
             except Exception:
-                pass
+                logger.debug("Capture release failed", exc_info=True)
             self._capture = None
 
     def _try_connect_grayscale_camera(self, backend: int) -> bool:
@@ -1557,7 +1557,8 @@ class CameraManager:
             try:
                 self._capture.set(cv2.CAP_PROP_HW_ACCELERATION, cv2.VIDEO_ACCELERATION_NONE)
             except Exception:
-                pass  # Property might not exist in older OpenCV
+                # Property might not exist in older OpenCV
+                logger.debug("Could not disable HW acceleration", exc_info=True)
 
             # Set resolution
             width, height = self._settings.resolution
@@ -1764,7 +1765,7 @@ class CameraManager:
                 try:
                     self._capture.release()
                 except Exception:
-                    pass
+                    logger.debug("Capture release failed", exc_info=True)
             self._capture = None
             return False
 
@@ -1774,7 +1775,7 @@ class CameraManager:
                 try:
                     self._capture.release()
                 except Exception:
-                    pass
+                    logger.debug("Capture release failed", exc_info=True)
                 self._capture = None
             return False
 
@@ -1829,7 +1830,7 @@ class CameraManager:
                 try:
                     self._capture.release()
                 except Exception:
-                    pass
+                    logger.debug("Capture release failed", exc_info=True)
                 self._capture = None
             return False
 
@@ -1917,7 +1918,7 @@ class CameraManager:
                 try:
                     self._picamera2.close()
                 except Exception:
-                    pass
+                    logger.debug("picamera2 close failed", exc_info=True)
                 self._picamera2 = None
             return False
 
@@ -2085,7 +2086,7 @@ class CameraManager:
             try:
                 self._capture.release()
             except Exception:
-                pass
+                logger.debug("Capture release failed", exc_info=True)
             self._capture = None
         self._using_ffmpeg = False
 
@@ -2093,7 +2094,7 @@ class CameraManager:
             try:
                 self._picamera2.close()
             except Exception:
-                pass
+                logger.debug("picamera2 close failed", exc_info=True)
             self._picamera2 = None
         self._using_picamera2 = False
 
@@ -2365,7 +2366,8 @@ class CameraManager:
                 fourcc = cv2.VideoWriter_fourcc(*"MJPG")
                 self._capture.set(cv2.CAP_PROP_FOURCC, fourcc)
             except Exception:
-                pass  # Camera may not support MJPEG, that's okay
+                # Camera may not support MJPEG, that's okay
+                logger.debug("Camera rejected MJPEG fourcc", exc_info=True)
 
         # Resolution
         self._capture.set(cv2.CAP_PROP_FRAME_WIDTH, self._settings.resolution[0])
@@ -2740,7 +2742,7 @@ class CameraManager:
                 try:
                     self._frame_queue.get_nowait()
                 except Empty:
-                    pass
+                    pass  # the consumer took it first
             self._frame_queue.put((frame, timestamp))
 
             # Notify callbacks (each gets its own copy so one callback

@@ -60,6 +60,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from glider.core.error_text import WRITE_NEXT_STEP, describe_failure
 from glider.core.presets import slugify
 from glider.gui.animal_annotator.add_images import AddImagesDialog
 from glider.gui.animal_annotator.canvas import SEQUENTIAL, SKELETON, LabelCanvas, read_image
@@ -645,7 +646,15 @@ class AnimalAnnotatorWindow(QMainWindow):
         try:
             self._project.save()
         except OSError as e:
-            QMessageBox.warning(self, "Save project", f"Could not save the project: {e}")
+            QMessageBox.warning(
+                self,
+                "Save project",
+                describe_failure(
+                    "Could not save the project",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
         for row in rows:
             self._gallery.gallery_model.invalidate(row)
         self._grid.refresh()
@@ -666,7 +675,13 @@ class AnimalAnnotatorWindow(QMainWindow):
             removal = self._project.remove_video(key)
         except OSError as e:
             QMessageBox.warning(
-                self, "Remove video", f"Could not save the project, so nothing was removed: {e}"
+                self,
+                "Remove video",
+                describe_failure(
+                    "Could not save the project, so nothing was removed",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
             )
             return
         self._report_undeleted(removal.undeleted)
@@ -715,7 +730,13 @@ class AnimalAnnotatorWindow(QMainWindow):
             removal = self._project.remove_frames({f.name for f in frames})
         except OSError as e:
             QMessageBox.warning(
-                self, "Delete images", f"Could not save the project, so nothing was deleted: {e}"
+                self,
+                "Delete images",
+                describe_failure(
+                    "Could not save the project, so nothing was deleted",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
             )
             return
         self._report_undeleted(removal.undeleted)
@@ -1275,7 +1296,15 @@ class AnimalAnnotatorWindow(QMainWindow):
         try:
             self._project.save()
         except OSError as e:
-            QMessageBox.warning(self, "Save project", f"Could not save the project: {e}")
+            QMessageBox.warning(
+                self,
+                "Save project",
+                describe_failure(
+                    "Could not save the project",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
         # Not grid.refresh(): that re-filters, and the open image must stay in the steps.
         self._update_frame_item(self._frame_index)
         self._refresh_frame_header()
@@ -1329,7 +1358,15 @@ class AnimalAnnotatorWindow(QMainWindow):
         try:
             self._project.write_instances(frame, after)
         except OSError as e:
-            QMessageBox.warning(self, "Save labels", f"Could not save labels for {frame.name}: {e}")
+            QMessageBox.warning(
+                self,
+                "Save labels",
+                describe_failure(
+                    f"Could not save labels for {frame.name}",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
             return
         self._history.push(Edit(self._frame_index, LABELS, self._baseline, after))
         self._baseline = after
@@ -1429,7 +1466,15 @@ class AnimalAnnotatorWindow(QMainWindow):
         try:
             self._project.set_class_names(names)
         except (StudioProjectError, OSError) as e:
-            QMessageBox.warning(self, "Classes", str(e))
+            QMessageBox.warning(
+                self,
+                "Classes",
+                describe_failure(
+                    "The class names were not changed",
+                    e,
+                    next_step="Fix the names, then try again.",
+                ),
+            )
             return
         canvas = self._seg_canvas()
         if canvas is not None:
@@ -1697,7 +1742,15 @@ class AnimalAnnotatorWindow(QMainWindow):
                     layout=[(k.x, k.y) for k in template.keypoints],
                 )
         except (StudioProjectError, OSError) as e:
-            QMessageBox.warning(self, "New project", str(e))
+            QMessageBox.warning(
+                self,
+                "New project",
+                describe_failure(
+                    "Could not create the project",
+                    e,
+                    next_step="Pick another folder or name, then try again.",
+                ),
+            )
             return
         self._set_project(project)
 
@@ -1717,7 +1770,15 @@ class AnimalAnnotatorWindow(QMainWindow):
             project = StudioProject.load(folder)
         except StudioProjectError as e:
             if not quiet:
-                QMessageBox.warning(self, "Open project", str(e))
+                QMessageBox.warning(
+                    self,
+                    "Open project",
+                    describe_failure(
+                        f"Could not open the project in {folder}",
+                        str(e),
+                        next_step="Pick a folder that holds an Animal Annotator project.",
+                    ),
+                )
             return False
         if ensure_splits(project):  # a project from before splits were stored
             try:
@@ -1785,7 +1846,13 @@ class AnimalAnnotatorWindow(QMainWindow):
             try:
                 project.write_instances(frame, value)
             except OSError as e:
-                QMessageBox.warning(self, "Undo", f"Could not restore {frame.name}: {e}")
+                QMessageBox.warning(
+                    self,
+                    "Undo",
+                    describe_failure(
+                        f"Could not restore {frame.name}", e, next_step=WRITE_NEXT_STEP
+                    ),
+                )
                 return
             if on_screen:
                 self._baseline = value
@@ -1895,7 +1962,15 @@ class AnimalAnnotatorWindow(QMainWindow):
         try:
             result = export_dataset(self._project)
         except (DatasetError, OSError) as e:
-            QMessageBox.warning(self, "Export dataset", str(e))
+            QMessageBox.warning(
+                self,
+                "Export dataset",
+                describe_failure(
+                    "Could not export the dataset",
+                    e,
+                    next_step="Fix the problem, then export again.",
+                ),
+            )
             return
         text = (
             f"Wrote {result.data_yaml}\n\n"

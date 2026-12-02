@@ -51,7 +51,7 @@ def resolve_cache_dir(
         if common_path.is_dir():
             return common_path
     except ValueError:
-        pass
+        pass  # no common path (different drives): fall through
     return video_list[0].parent
 
 

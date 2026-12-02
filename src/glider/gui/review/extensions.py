@@ -130,7 +130,7 @@ class PanelHost:
             self._dead.add(id(panel))
             try:
                 panel.widget().setEnabled(False)
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001, S110 - failure already logged above
                 pass
 
     def set_session(self, context: ReviewContext | None) -> None:

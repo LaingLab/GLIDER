@@ -755,7 +755,7 @@ def run_batch(
     try:
         asyncio.get_running_loop()
     except RuntimeError:
-        pass
+        pass  # no running loop: safe to block
     else:
         raise RuntimeError(
             "run_batch() blocks and must not run on the asyncio event loop; "
