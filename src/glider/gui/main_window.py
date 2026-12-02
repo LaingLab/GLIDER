@@ -5067,7 +5067,7 @@ class MainWindow(QMainWindow):
             if self._core.state.name != "RUNNING":
                 self._demo_run_pending = False
                 return
-            if self._demo_run_pending:
+            if getattr(self, "_demo_run_pending", False):
                 self._demo_run_folder = self._live_run_folder
             self._rehearsal_started_run = started_here
             # Node start()s run as tasks the flow engine just scheduled; let
@@ -5083,7 +5083,7 @@ class MainWindow(QMainWindow):
         started_here, self._rehearsal_started_run = self._rehearsal_started_run, False
         if started_here and self._core.state.name == "RUNNING":
             await self._stop_async()
-        if self._demo_run_pending:
+        if getattr(self, "_demo_run_pending", False):  # tests build windows without __init__
             self._demo_run_pending = False
             folder, self._demo_run_folder = self._demo_run_folder, None
             self._finish_demo(folder)
