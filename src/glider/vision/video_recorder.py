@@ -194,7 +194,7 @@ def fix_video_fps(video_path: Path, correct_fps: float, codec: str) -> bool:
         try:
             temp_path.unlink(missing_ok=True)
         except OSError:
-            pass
+            pass  # best-effort temp cleanup; the failure is logged above
         return False
 
 

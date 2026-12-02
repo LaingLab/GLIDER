@@ -623,6 +623,6 @@ def _probe_display() -> tuple[bool, str]:
     except Exception as e:  # noqa: BLE001 - cv2.error or anything else
         try:
             cv2.destroyAllWindows()
-        except Exception:
+        except Exception:  # noqa: S110 - best-effort cleanup; the original error is returned below
             pass
         return False, str(e)

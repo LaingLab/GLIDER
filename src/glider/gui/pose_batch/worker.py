@@ -14,6 +14,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
+from glider.core.error_text import short_reason
 from glider.vision.pose import batch as batch_core
 
 # A 30 fps hour-long video would emit ~108,000 cross-thread signals; throttle
@@ -130,7 +131,7 @@ class PoseBatchWorker(QObject):
                 litter_size=self._litter_size,
             )
         except Exception as e:  # surface as a UI message, never crash the thread
-            self.failed.emit(str(e))
+            self.failed.emit(short_reason(e))
             return
         self.log.emit(result.summary)
         self.finished.emit(result)

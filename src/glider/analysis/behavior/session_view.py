@@ -238,7 +238,7 @@ def _recorded_or_moved(recorded: str, folder: Path, what: str) -> Path | None:
         if path.is_file():
             return path
     except OSError:
-        pass
+        pass  # unreachable path counts as missing
     # The manifest may have been written on another OS; take the last
     # component either way.
     name = recorded.replace("\\", "/").rsplit("/", 1)[-1]

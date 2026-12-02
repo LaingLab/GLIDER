@@ -52,7 +52,7 @@ class VideoCaptureCache:
             _evicted_key, evicted_cap = self._caps.popitem(last=False)
             try:
                 evicted_cap.release()
-            except Exception:  # pragma: no cover - defensive
+            except Exception:  # noqa: S110  # pragma: no cover - release is best-effort
                 pass
         return cap
 
@@ -62,5 +62,5 @@ class VideoCaptureCache:
             _k, cap = self._caps.popitem(last=False)
             try:
                 cap.release()
-            except Exception:  # pragma: no cover - defensive
+            except Exception:  # noqa: S110  # pragma: no cover - release is best-effort
                 pass

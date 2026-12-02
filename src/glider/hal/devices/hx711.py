@@ -221,7 +221,7 @@ class HX711Device(BaseDevice):
                 try:
                     dout.close()
                 except Exception:
-                    pass
+                    logger.debug("%s: could not release DOUT pin", self._name, exc_info=True)
                 raise
             return dout, sck
 
@@ -384,7 +384,9 @@ class HX711Device(BaseDevice):
                         try:
                             dev.close()
                         except Exception:
-                            pass
+                            logger.debug(
+                                "%s: could not release GPIO pin", self._name, exc_info=True
+                            )
 
             await asyncio.to_thread(_release)
         finally:

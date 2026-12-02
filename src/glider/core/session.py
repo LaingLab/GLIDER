@@ -156,7 +156,7 @@ class Session:
             try:
                 folders += sorted(p for p in self.root.iterdir() if p.is_dir())
             except OSError:
-                pass
+                pass  # unreadable root: search the folders already listed
         return list(dict.fromkeys(folders))
 
     # ------------------------------------------------------------------

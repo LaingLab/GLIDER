@@ -267,7 +267,10 @@ src = [
 ]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "N", "UP", "B", "C4"]
+# S110: no silent `except Exception: pass` -- log it, or say why with a noqa
+# (LL-45). BLE001 (blind except) is not enabled: it flags 322 sites, most of
+# them deliberate crash guards around plugins, hardware and the GUI.
+select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "S110"]
 ignore = [
     "E501",  # line too long (handled by formatter)
     "N802",  # function name should be lowercase (Qt method overrides use camelCase)
@@ -279,3 +282,6 @@ ignore = [
 # Hardware abstraction files use imports for availability checking
 "src/glider/hal/boards/*.py" = ["F401"]
 "src/glider/hal/base_device.py" = ["F401"]
+# Tests may swallow errors on purpose (teardown, probing).
+"tests/**" = ["S110"]
+"plugins/*/tests/**" = ["S110"]

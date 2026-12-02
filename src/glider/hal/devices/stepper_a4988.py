@@ -68,7 +68,7 @@ def _take_parked(bcm: int, active_high: bool) -> Any | None:
     try:
         dev.close()
     except Exception:  # close is best-effort
-        pass
+        logger.debug("Could not close a mismatched parked pin", exc_info=True)
     return None
 
 
@@ -81,7 +81,7 @@ def release_parked_pins() -> None:
         try:
             dev.close()
         except Exception:  # close is best-effort
-            pass
+            logger.debug("Could not close a parked GPIO pin", exc_info=True)
 
 
 class StepperA4988Device(BaseDevice):
@@ -206,7 +206,7 @@ class StepperA4988Device(BaseDevice):
                     try:
                         dev.close()
                     except Exception:
-                        pass
+                        logger.debug("Could not release a stepper GPIO pin", exc_info=True)
                 raise
             return pins
 
@@ -333,7 +333,9 @@ class StepperA4988Device(BaseDevice):
                     # can no longer release the pins mid-move — but if the
                     # de-energize write fails anyway, the completed step count
                     # must still be returned.
-                    pass
+                    logger.warning(
+                        "%s: could not de-energize after the move", self.name, exc_info=True
+                    )
         return done if steps >= 0 else -done
 
     async def move_turns(self, turns: Any = None, steptype: Any = None) -> int:

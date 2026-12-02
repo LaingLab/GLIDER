@@ -635,7 +635,9 @@ class NodeEditorController(QObject):
                         try:
                             action_combo.addItems(list(dev.actions.keys()))
                         except Exception:
-                            pass
+                            logger.debug(
+                                "Could not list actions for device %s", bound_id, exc_info=True
+                            )
                 saved_action = ""
                 if node_config and node_config.state:
                     saved_action = node_config.state.get("action_name", "")

@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from glider.core.error_text import describe_failure
 from glider.core.experiment_types import ANALYSIS_PUP_RETRIEVAL, has_analysis
 from glider.gui.pose_batch.calibration_table import CalibrationTable
 from glider.gui.qthreads import retire_thread
@@ -89,7 +90,7 @@ def _disconnect_worker(worker) -> None:
             try:
                 signal.disconnect()
             except (RuntimeError, TypeError):
-                pass
+                pass  # nothing was connected
 
 
 class _Sources:
@@ -940,7 +941,8 @@ class PoseBatchWindow(QMainWindow):
             QMessageBox.warning(
                 self,
                 "Cannot Open Video",
-                f"{video.name} could not be opened to draw its arena.",
+                f"{video.name} could not be opened to draw its arena. Check the video "
+                "plays in a video player, or pick another one.",
             )
             return
 
@@ -1181,7 +1183,15 @@ class PoseBatchWindow(QMainWindow):
         except CalibrationSetError as e:
             # Never half-apply: leave the current state alone and say why.
             self._add_log(f"Could not read {path.name}: {e}")
-            QMessageBox.warning(self, "Calibration File", str(e))
+            QMessageBox.warning(
+                self,
+                "Calibration File",
+                describe_failure(
+                    f"Could not load {path.name}; nothing was changed",
+                    str(e),
+                    next_step="Fix or replace the calibration file, then load it again.",
+                ),
+            )
             return
 
         # Not a hand-rolled two-map update: the confirmed state is a third map
@@ -1258,7 +1268,15 @@ class PoseBatchWindow(QMainWindow):
             merged.save(path, model=self._model_path)
         except (OSError, ValueError) as e:
             self._add_log(f"Could not write {path}: {e}")
-            QMessageBox.critical(self, "Master File", f"Could not write the calibration file:\n{e}")
+            QMessageBox.critical(
+                self,
+                "Master File",
+                describe_failure(
+                    f"Could not write the calibration file {path}",
+                    e,
+                    next_step="Choose a folder you can write to, then save again.",
+                ),
+            )
             return False
         self._loaded_master = path
         return True
@@ -1644,7 +1662,15 @@ class PoseBatchWindow(QMainWindow):
             return
         self._status.set_state("error", "Failed")
         self._add_log(f"Batch could not start: {message}")
-        QMessageBox.critical(self, "Batch Pose Tracking", message)
+        QMessageBox.critical(
+            self,
+            "Batch Pose Tracking",
+            describe_failure(
+                "The batch could not run",
+                message,
+                next_step="Check the model file and the video folder, then start again.",
+            ),
+        )
         self._teardown_thread()
 
     def _teardown_thread(self) -> None:
@@ -1719,7 +1745,15 @@ class PoseBatchWindow(QMainWindow):
             return
         self._status.set_state("error", "Failed")
         self._add_log(f"Re-gate could not run: {message}")
-        QMessageBox.critical(self, "Re-gate tracked CSVs", message)
+        QMessageBox.critical(
+            self,
+            "Re-gate tracked CSVs",
+            describe_failure(
+                "Re-gating could not run",
+                message,
+                next_step="Check the tracked CSV folder, then run it again.",
+            ),
+        )
         self._teardown_regate()
 
     def _teardown_regate(self) -> None:
@@ -1779,7 +1813,15 @@ class PoseBatchWindow(QMainWindow):
             return
         self._status.set_state("error", "Failed")
         self._add_log(f"Export could not run: {message}")
-        QMessageBox.critical(self, "Export multi-animal DLC CSV", message)
+        QMessageBox.critical(
+            self,
+            "Export multi-animal DLC CSV",
+            describe_failure(
+                "The export could not run",
+                message,
+                next_step="Check the tracked CSVs and the output folder, then export again.",
+            ),
+        )
         self._teardown_export()
 
     def _teardown_export(self) -> None:

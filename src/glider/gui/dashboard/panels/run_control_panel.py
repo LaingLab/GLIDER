@@ -346,5 +346,5 @@ class RunControlPanel(QWidget):
                 timer.stop()
             except Exception:
                 # Qt objects may already be partially torn down.
-                pass
+                logger.debug("Timer stop failed during close", exc_info=True)
         super().closeEvent(event)

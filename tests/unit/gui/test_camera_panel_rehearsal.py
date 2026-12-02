@@ -404,7 +404,9 @@ def test_a_model_that_will_not_load_stops_the_rehearsal_not_glider(qtbot, monkey
 
     panel._start_rehearsal()
 
-    assert warned == ["enter the keypoint names"]
+    assert len(warned) == 1
+    assert warned[0].startswith("Computer Vision could not start.")
+    assert "enter the keypoint names" in warned[0]
     assert requested == [], "the experiment must not be started"
     assert _QuietPump.started == []
     assert panel._rehearsal_pump is None

@@ -411,7 +411,8 @@ class TelemetrixBoard(BaseBoard):
                 # Import telemetrix here to allow graceful failure if not installed
                 try:
                     from telemetrix_aio import telemetrix_aio
-                except ImportError:
+                except ImportError as e:
+                    self._last_error = e
                     logger.error(
                         "telemetrix-aio not installed. Install with: pip install telemetrix-aio"
                     )
@@ -461,7 +462,9 @@ class TelemetrixBoard(BaseBoard):
                     try:
                         self._call_telemetrix("disable_analog_reporting", analog_pin)
                     except Exception:
-                        pass
+                        logger.debug(
+                            "Could not disable analog reporting on A%s", analog_pin, exc_info=True
+                        )
 
             if self._telemetrix_thread is not None:
                 try:

@@ -93,6 +93,7 @@ from glider.analysis.timeline import (
     is_binary,
     lane_role,
 )
+from glider.core.error_text import WRITE_NEXT_STEP, describe_failure
 from glider.core.experiment_types import (
     ANALYSIS_PUP_RETRIEVAL,
     EXPERIMENT_TYPES,
@@ -1219,7 +1220,15 @@ class AnalysisWindow(QMainWindow):
         try:
             view = SessionView.load(ethogram_csv, pose_csv=pose_csv)
         except _UNREADABLE as e:
-            QMessageBox.critical(self, "Open session", str(e))
+            QMessageBox.critical(
+                self,
+                "Open session",
+                describe_failure(
+                    f"Could not open {Path(ethogram_csv).name}",
+                    e,
+                    next_step="Check the file is a GLIDER ethogram CSV and is not open in another program.",
+                ),
+            )
             return
         # A different recording: the range (and its heatmap) belonged to the
         # one that just left. Only switching within a cohort keeps it.
@@ -1233,7 +1242,15 @@ class AnalysisWindow(QMainWindow):
         try:
             view = self._view_for(video)
         except _UNREADABLE as e:
-            QMessageBox.critical(self, "Open video", str(e))
+            QMessageBox.critical(
+                self,
+                "Open video",
+                describe_failure(
+                    f"Could not open {video.name}",
+                    e,
+                    next_step="Check the video plays, and that its pose CSV sits beside it.",
+                ),
+            )
             return
         self._bar.clear_selection()
         self._cohort_root = None
@@ -1273,7 +1290,15 @@ class AnalysisWindow(QMainWindow):
         try:
             sources, warning = discover_sessions(root)
         except (OSError, ValueError) as e:
-            QMessageBox.critical(self, "Open cohort", f"Could not read {root}: {e}")
+            QMessageBox.critical(
+                self,
+                "Open cohort",
+                describe_failure(
+                    f"Could not read {root}",
+                    e,
+                    next_step="Check the folder is still reachable, then open it again.",
+                ),
+            )
             return
         if not sources:
             QMessageBox.warning(
@@ -1294,7 +1319,13 @@ class AnalysisWindow(QMainWindow):
             ids.append(source.session_id)
             groups.append(source.group)
         if not loaded:
-            QMessageBox.critical(self, "Open cohort", "\n".join(failed) or "nothing loaded")
+            QMessageBox.critical(
+                self,
+                "Open cohort",
+                "No session in the cohort could be opened:\n\n"
+                + ("\n".join(failed) or "nothing was found to load")
+                + "\n\nCheck the files are GLIDER outputs and not open in another program.",
+            )
             return
         self._cohort_root = root
         self._set_cohort(loaded, ids=ids, groups=groups)
@@ -1315,7 +1346,13 @@ class AnalysisWindow(QMainWindow):
             except _UNREADABLE as e:  # one bad file must not lose the rest
                 failed.append(f"{path.parent.name}: {e}")
         if not loaded:
-            QMessageBox.critical(self, "Open cohort", "\n".join(failed) or "nothing loaded")
+            QMessageBox.critical(
+                self,
+                "Open cohort",
+                "No session in the cohort could be opened:\n\n"
+                + ("\n".join(failed) or "nothing was found to load")
+                + "\n\nCheck the files are GLIDER outputs and not open in another program.",
+            )
             return
         self._cohort_root = None
         self._set_cohort(loaded)
@@ -1409,11 +1446,21 @@ class AnalysisWindow(QMainWindow):
         except ProjectError as e:
             # Never saved over: the manifest holds the subject mapping too.
             QMessageBox.warning(
-                self, "Set group", f"{e}\n\nFix or remove it, then set the groups again."
+                self,
+                "Set group",
+                f"The groups were not set: {e}\n\nFix or remove it, then set the groups again.",
             )
             return False
         except OSError as e:
-            QMessageBox.warning(self, "Set group", f"Could not save the groups: {e}")
+            QMessageBox.warning(
+                self,
+                "Set group",
+                describe_failure(
+                    "Could not save the groups",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
             return False
         self.statusBar().showMessage(f"Groups saved to {path.name}", 5000)
         return True
@@ -1452,7 +1499,15 @@ class AnalysisWindow(QMainWindow):
         try:
             view = self._view_for(path, pose_csv=pose_csv or old.pose_path)
         except _UNREADABLE as e:
-            QMessageBox.critical(self, "Open session", str(e))
+            QMessageBox.critical(
+                self,
+                "Open session",
+                describe_failure(
+                    f"Could not reload {Path(path).name}",
+                    e,
+                    next_step="Check the files are still there and not open in another program.",
+                ),
+            )
             return
         self._cohort[index] = (path, view)
         self._timelines[index], self._recordings_of[index] = self._timeline_for(path, view)
@@ -1895,7 +1950,7 @@ class AnalysisWindow(QMainWindow):
         except OSError as e:
             reason = f"Could not save {path.name}: {e}"
             if failures is None:
-                QMessageBox.critical(self, "Retrieval", reason)
+                QMessageBox.critical(self, "Retrieval", f"{reason}\n\n{WRITE_NEXT_STEP}")
             else:
                 failures.append(reason)
             return False
@@ -1962,7 +2017,8 @@ class AnalysisWindow(QMainWindow):
             QMessageBox.warning(
                 self,
                 "Nest",
-                "The nest is drawn on a video frame, and this video could not be read.",
+                "The nest is drawn on a video frame, and this video could not be read. "
+                "Check the video plays in a video player, or pick another one.",
             )
             return
         from glider.vision.zones import Zone, ZoneConfiguration
@@ -1998,7 +2054,11 @@ class AnalysisWindow(QMainWindow):
         grabbed = provider.get_frame() if provider.is_connected else None
         if grabbed is None:
             provider.release()
-            QMessageBox.warning(self, "Set scale", f"{video.name} could not be opened.")
+            QMessageBox.warning(
+                self,
+                "Set scale",
+                f"{video.name} could not be opened. Check the video plays in a video player, or pick another one.",
+            )
             return None
 
         def scrub(index: int):
@@ -2089,7 +2149,13 @@ class AnalysisWindow(QMainWindow):
             message += f"; could not save the scale for {', '.join(unsaved)}"
         self.statusBar().showMessage(message, 15000)
         if failures:
-            QMessageBox.critical(self, "Set scale", "\n".join(failures))
+            QMessageBox.critical(
+                self,
+                "Set scale",
+                "The scale was not set for every session:\n\n"
+                + "\n".join(failures)
+                + f"\n\n{WRITE_NEXT_STEP}",
+            )
 
     def _run_protocol_dialog(self, protocol: RetrievalProtocol, keypoints: list[str]):
         """The protocol as edited, or None if cancelled."""
@@ -2117,7 +2183,13 @@ class AnalysisWindow(QMainWindow):
             save_protocol(folder, new)
         except OSError as e:
             QMessageBox.critical(
-                self, "Retrieval thresholds", f"Could not save {PROTOCOL_FILE}: {e}"
+                self,
+                "Retrieval thresholds",
+                describe_failure(
+                    f"Could not save {PROTOCOL_FILE}",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
             )
             return
         # Sessions opened one by one can come from different folders, each
@@ -2656,7 +2728,9 @@ class AnalysisWindow(QMainWindow):
         resolution = video_resolution(path)
         if resolution is None:
             QMessageBox.warning(
-                self, "Arena size", f"Could not read a frame size from {Path(path).name}."
+                self,
+                "Arena size",
+                f"Could not read a frame size from {Path(path).name}. Check the video plays in a video player, or pick another one.",
             )
             return
         if not backfill_resolution(self._view.pose_path, resolution):
@@ -2945,7 +3019,15 @@ class AnalysisWindow(QMainWindow):
         try:
             store.save()
         except (OSError, mk.MarkerFileError) as e:
-            QMessageBox.critical(self, "Markers", f"Could not write {store.path}: {e}")
+            QMessageBox.critical(
+                self,
+                "Markers",
+                describe_failure(
+                    f"Could not write {store.path}",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
         self._publish_markers()
 
     def _marker_dragged(self, marker_id: str, start_s: float, end_s) -> None:
@@ -3035,7 +3117,15 @@ class AnalysisWindow(QMainWindow):
         try:
             pd.DataFrame.from_records(records, columns=columns).to_csv(path, index=False)
         except OSError as e:
-            QMessageBox.critical(self, "Export markers", f"Could not write {path}: {e}")
+            QMessageBox.critical(
+                self,
+                "Export markers",
+                describe_failure(
+                    f"Could not write {path}",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
             return
         self.statusBar().showMessage(f"Wrote {path}", 10000)
 
@@ -3241,7 +3331,15 @@ class AnalysisWindow(QMainWindow):
         try:
             path.write_text(json.dumps(arena.to_dict(), indent=2), encoding="utf-8")
         except OSError as e:
-            QMessageBox.critical(self, title, f"Could not save the arena to {path}: {e}")
+            QMessageBox.critical(
+                self,
+                title,
+                describe_failure(
+                    f"Could not save the arena to {path}",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
             return
         self._arenas[self._shown] = (arena, path)
         self._canvas.set_arena(arena)
@@ -3300,7 +3398,10 @@ class AnalysisWindow(QMainWindow):
         arena = read_arena(path)
         if arena is None:
             QMessageBox.critical(
-                self, "Load arena", f"{Path(path).name} is not a readable arena file."
+                self,
+                "Load arena",
+                f"{Path(path).name} is not a readable arena file. "
+                "Pick an arena file saved by GLIDER.",
             )
             return
         self._adopt_arena(arena, title="Load arena")
@@ -3321,7 +3422,15 @@ class AnalysisWindow(QMainWindow):
         try:
             self._zones = load_zones(path)
         except SpatialError as e:
-            QMessageBox.critical(self, "Load zones", str(e))
+            QMessageBox.critical(
+                self,
+                "Load zones",
+                describe_failure(
+                    f"Could not load zones from {Path(path).name}",
+                    str(e),
+                    next_step="Pick a zone file saved by GLIDER's zone editor.",
+                ),
+            )
             return
         self._adopt_zones()
 
@@ -3579,7 +3688,15 @@ class AnalysisWindow(QMainWindow):
         try:
             frame.to_csv(path, index=False, encoding=_EXCEL_CSV)
         except OSError as e:
-            QMessageBox.critical(self, "Export window", f"Could not write {path}: {e}")
+            QMessageBox.critical(
+                self,
+                "Export window",
+                describe_failure(
+                    f"Could not write {path}",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
             return
         self.statusBar().showMessage(f"Wrote {path}", 10000)
 
@@ -3632,7 +3749,15 @@ class AnalysisWindow(QMainWindow):
             pd.DataFrame(pups).to_csv(folder / "retrieval.csv", index=False)
             pd.DataFrame(litters).to_csv(folder / "retrieval_litter.csv", index=False)
         except OSError as e:
-            QMessageBox.critical(self, "Retrieval tables", f"Could not write to {folder}: {e}")
+            QMessageBox.critical(
+                self,
+                "Retrieval tables",
+                describe_failure(
+                    f"Could not write to {folder}",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
             return
         self.statusBar().showMessage(
             f"Wrote retrieval.csv and retrieval_litter.csv to {folder}{note}", 10000
@@ -3661,7 +3786,15 @@ class AnalysisWindow(QMainWindow):
                     folder / f"{name}_nest_distance.csv", index=False
                 )
         except OSError as e:
-            QMessageBox.critical(self, "Nest distance", f"Could not write to {folder}: {e}")
+            QMessageBox.critical(
+                self,
+                "Nest distance",
+                describe_failure(
+                    f"Could not write to {folder}",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
             return
         self.statusBar().showMessage(
             f"Wrote {len(scored)} nest distance file(s) to {folder}{note}", 10000
@@ -3755,7 +3888,15 @@ class AnalysisWindow(QMainWindow):
         try:
             frame.to_csv(path, index=False, encoding=_EXCEL_CSV)
         except OSError as e:
-            QMessageBox.critical(self, "Export epoch table", f"Could not write {path}: {e}")
+            QMessageBox.critical(
+                self,
+                "Export epoch table",
+                describe_failure(
+                    f"Could not write {path}",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
             return
         self.statusBar().showMessage(f"Wrote {path}", 10000)
 
@@ -3940,7 +4081,15 @@ class AnalysisWindow(QMainWindow):
             )
             return
         except OSError as e:
-            QMessageBox.critical(self, "Export time bins", f"Could not write {path}: {e}")
+            QMessageBox.critical(
+                self,
+                "Export time bins",
+                describe_failure(
+                    f"Could not write {path}",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
             return
         self.statusBar().showMessage(f"Wrote {path}", 10000)
 
@@ -3978,7 +4127,15 @@ class AnalysisWindow(QMainWindow):
                 ),
             )
         except (OSError, ValueError) as e:
-            QMessageBox.critical(self, "Export heatmap", f"Could not write {path}: {e}")
+            QMessageBox.critical(
+                self,
+                "Export heatmap",
+                describe_failure(
+                    f"Could not write {path}",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
             return
         wrote = str(csv_path) if png_path is None else f"{png_path} and {csv_path.name}"
         note = "" if png_path is not None else " (no figure: matplotlib is not installed)"
@@ -4004,7 +4161,9 @@ class AnalysisWindow(QMainWindow):
         if not path:
             return
         if not image.save(path, "PNG"):
-            QMessageBox.critical(self, "Export frame", f"Could not write {path}")
+            QMessageBox.critical(
+                self, "Export frame", f"Could not write {path}.\n\n{WRITE_NEXT_STEP}"
+            )
             return
         self.statusBar().showMessage(f"Wrote {path}", 10000)
 

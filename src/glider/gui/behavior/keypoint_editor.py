@@ -14,6 +14,7 @@ answerable at a glance.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QPainterPath, QPen
@@ -38,6 +39,7 @@ from glider.analysis.behavior.keypoint_schema import (
     KeypointSchema,
     KeypointSchemaError,
 )
+from glider.core.error_text import describe_failure
 from glider.gui.styles import colors
 
 logger = logging.getLogger(__name__)
@@ -312,7 +314,15 @@ class KeypointEditorDialog(QDialog):
         try:
             self._schema.save(path)
         except OSError as e:
-            QMessageBox.critical(self, "Keypoint schema", f"Could not save:\n{e}")
+            QMessageBox.critical(
+                self,
+                "Keypoint schema",
+                describe_failure(
+                    f"Could not save {Path(path).name}",
+                    e,
+                    next_step="Choose a folder you can write to, then save again.",
+                ),
+            )
 
     def _load(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -323,7 +333,15 @@ class KeypointEditorDialog(QDialog):
         try:
             self._schema = KeypointSchema.load(path)
         except KeypointSchemaError as e:
-            QMessageBox.warning(self, "Keypoint schema", str(e))
+            QMessageBox.warning(
+                self,
+                "Keypoint schema",
+                describe_failure(
+                    f"Could not load {Path(path).name}",
+                    str(e),
+                    next_step="Pick a keypoint schema JSON saved by GLIDER.",
+                ),
+            )
             return
         self._refresh(0)
 

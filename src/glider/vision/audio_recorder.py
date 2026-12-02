@@ -202,13 +202,13 @@ class AudioRecorder:
             try:
                 self._stream.close()
             except Exception:
-                pass
+                logger.debug("Audio stream close failed during cleanup", exc_info=True)
             self._stream = None
         if self._wav_file is not None:
             try:
                 self._wav_file.close()
             except Exception:
-                pass
+                logger.debug("WAV file close failed during cleanup", exc_info=True)
             self._wav_file = None
         self._file_path = None
 

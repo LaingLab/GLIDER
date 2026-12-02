@@ -197,7 +197,7 @@ class AnalogReadNode(HardwareNode):
             try:
                 await self._polling_task
             except asyncio.CancelledError:
-                pass
+                pass  # expected: we just cancelled it
             self._polling_task = None
 
     async def _poll_loop(self) -> None:

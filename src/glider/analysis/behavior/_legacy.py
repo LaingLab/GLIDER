@@ -120,7 +120,9 @@ def load_bundle(path) -> tuple[dict, bool]:
             raise
     except Exception:
         # Fall through to the embedding-tolerant attempt below.
-        pass
+        logger.debug(
+            "Plain joblib load of %s failed; retrying with legacy aliases", path, exc_info=True
+        )
 
     try:
         with legacy_module_aliases():

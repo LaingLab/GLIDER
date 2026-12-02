@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from glider.core import flow_clock
 from glider.core.data_recorder import DataRecorder
+from glider.core.error_text import short_reason
 from glider.core.event_logger import DeviceEventLogger
 from glider.core.experiment_session import (
     ConnectionConfig,
@@ -1116,7 +1117,7 @@ class GliderCore:
                 logger.info(f"Recording data ({mode}) to: {file_path}")
             except Exception as e:
                 logger.error(f"Failed to start recording: {e}")
-                failures.append(f"data recorder: {e}")
+                failures.append(f"data recorder: {short_reason(e)}")
 
         # Start the device event logger if enabled. It subscribes to
         # per-board output callbacks (write_digital/analog/servo) and to
@@ -1129,7 +1130,7 @@ class GliderCore:
                 logger.info(f"Recording device events to: {event_path}")
             except Exception as e:
                 logger.error(f"Failed to start event logger: {e}")
-                failures.append(f"event logger: {e}")
+                failures.append(f"event logger: {short_reason(e)}")
 
         # Start video recording if enabled and camera is connected
         experiment_name = self._session.metadata.name or "experiment"
@@ -1148,7 +1149,7 @@ class GliderCore:
                         logger.info("Also recording annotated video (primary camera only)")
                 except Exception as e:
                     logger.error(f"Failed to start multi-camera video recording: {e}")
-                    failures.append(f"multi-camera video: {e}")
+                    failures.append(f"multi-camera video: {short_reason(e)}")
             elif self._camera_manager.is_connected:
                 try:
                     # Single camera mode
@@ -1161,7 +1162,7 @@ class GliderCore:
                         logger.info("Also recording annotated video with tracking overlays")
                 except Exception as e:
                     logger.error(f"Failed to start video recording: {e}")
-                    failures.append(f"video: {e}")
+                    failures.append(f"video: {short_reason(e)}")
 
         # Start audio recording if configured
         audio_device_name = self._session.camera.audio_device_name
@@ -1188,7 +1189,7 @@ class GliderCore:
                         logger.info(f"Recording audio to: {audio_path}")
                 except Exception as e:
                     logger.error(f"Failed to start audio recording: {e}")
-                    failures.append(f"audio: {e}")
+                    failures.append(f"audio: {short_reason(e)}")
 
         # Start tracking logger if CV processing enabled and camera is connected
         # (separate from video recording so tracking works even if video recording is disabled)
@@ -1210,7 +1211,7 @@ class GliderCore:
                 logger.info(f"Tracking data to: {tracking_path}")
             except Exception as e:
                 logger.error(f"Failed to start tracking logger: {e}")
-                failures.append(f"tracking logger: {e}")
+                failures.append(f"tracking logger: {short_reason(e)}")
 
         if failures:
             raise RuntimeError(
@@ -1384,7 +1385,7 @@ class GliderCore:
                 try:
                     audio_path.unlink()
                     logger.info("Deleted intermediate audio WAV file")
-                except Exception as e:
+                except OSError as e:
                     logger.error(f"Failed to delete WAV file: {e}")
             else:
                 logger.warning(f"Some muxes failed — keeping {audio_path} for manual retry")

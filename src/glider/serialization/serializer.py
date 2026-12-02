@@ -162,7 +162,7 @@ class ExperimentSerializer:
             try:
                 os.unlink(tmp_path)
             except OSError:
-                pass
+                pass  # best-effort temp cleanup; the original error re-raises below
             raise
 
         logger.info(f"Saved experiment to {path}")

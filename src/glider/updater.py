@@ -43,6 +43,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QMessageBox, QWidget
 
 from glider._version import __version__
+from glider.core.error_text import describe_failure
 from packaging import version
 
 logger = logging.getLogger(__name__)
@@ -452,7 +453,12 @@ class UpdateChecker(QObject):
                 QMessageBox.warning(
                     self._parent_widget,
                     "Update Failed",
-                    f"Could not pull {branch}:\n\n{message}",
+                    describe_failure(
+                        f"Could not update to the latest {branch}",
+                        message,
+                        next_step="Check the internet connection and that the GLIDER "
+                        "folder has no local changes, then check for updates again.",
+                    ),
                 )
         elif clicked is download_btn:
             QDesktopServices.openUrl(QUrl(info.release_url))

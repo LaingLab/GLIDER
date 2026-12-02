@@ -44,6 +44,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from glider.core.error_text import describe_failure
+
 logger = logging.getLogger(__name__)
 
 # Cache the availability check — importlib.util.find_spec is cheap but not
@@ -248,7 +250,11 @@ def ensure_ultralytics_installed(parent: QWidget | None = None) -> bool:
         QMessageBox.warning(
             parent,
             "Install failed",
-            (result.message if result else "Install was interrupted."),
+            describe_failure(
+                "Could not install YOLO support",
+                result.message if result else "the install was interrupted",
+                next_step="Check the internet connection, then select YOLO again to retry.",
+            ),
         )
         return False
 

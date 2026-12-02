@@ -399,7 +399,9 @@ class MultiCameraWindow(QMainWindow):
                         logger.exception("MultiCameraWindow: could not start %s", camera_id)
                 else:
                     self.statusBar().showMessage(
-                        f"{self._labels.display_name(camera_id)} would not connect", 5000
+                        f"{self._labels.display_name(camera_id)} would not connect. Check it "
+                        "is plugged in and not in use by another program, then try again.",
+                        8000,
                     )
         else:
             # The manager drops its callbacks with the camera, so connecting it
@@ -664,11 +666,15 @@ class MultiCameraWindow(QMainWindow):
         try:
             result = task.result()
         except asyncio.CancelledError:
-            pass
+            pass  # cancelled at shutdown; nothing to report
         except Exception as e:
             logger.exception("MultiCameraWindow: %s", description)
             # The log alone reached nobody: the operator saw a button do nothing.
-            self.statusBar().showMessage(f"Recording: {description}: {e}", 10000)
+            self.statusBar().showMessage(
+                f"Recording: {description} ({e}). Check the camera and output folder, "
+                "then try again.",
+                10000,
+            )
         else:
             # start_camera answers a refusal (still saving, recorder busy or
             # errored, no such camera) with None rather than raising.
@@ -739,7 +745,7 @@ class MultiCameraWindow(QMainWindow):
                 try:
                     fps = float(self._manager.get_camera_fps(camera_id) or 0.0)
                 except Exception:
-                    pass
+                    logger.debug("Could not read FPS for camera %s", camera_id, exc_info=True)
                 self.status_table.update_status(
                     camera_id,
                     fps=fps,

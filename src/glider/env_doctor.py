@@ -89,7 +89,7 @@ def write_utf8_output() -> None:
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")
-        except Exception:  # noqa: BLE001 - not every stream can be reconfigured
+        except Exception:  # noqa: BLE001, S110 - not every stream can be reconfigured
             pass
 
 

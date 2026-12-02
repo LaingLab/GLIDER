@@ -45,6 +45,7 @@ from PySide6.QtWidgets import (
 )
 
 from glider.analysis.behavior.run_report import RunReportError, TrainingRun
+from glider.core.error_text import describe_failure
 from glider.gui.behavior.embedding_view import EmbeddingView
 from glider.gui.styles import colors, radius
 from glider.gui.widgets.tool_ui import (
@@ -498,7 +499,15 @@ class ReviewTab(QWidget):
         try:
             run = TrainingRun.load(report_dir)
         except RunReportError as e:
-            QMessageBox.warning(self, "Open training report", str(e))
+            QMessageBox.warning(
+                self,
+                "Open training report",
+                describe_failure(
+                    f"Could not open the report in {report_dir}",
+                    str(e),
+                    next_step="Pick the folder a training run wrote its report to.",
+                ),
+            )
             return False
         self.show_run(run)
         return True

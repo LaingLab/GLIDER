@@ -1366,7 +1366,12 @@ class ZoneDialog(QDialog):
                     self, "Loaded", f"Loaded {len(self._zone_config.zones)} zones"
                 )
             else:
-                QMessageBox.warning(self, "Error", "Failed to load zone configuration file")
+                QMessageBox.warning(
+                    self,
+                    "Load Zones",
+                    "Could not load that zone configuration file. It may be damaged or "
+                    "not a zone file; pick a .json file saved by the zone editor.",
+                )
 
     def _clear_zones(self) -> None:
         """Clear all zones."""

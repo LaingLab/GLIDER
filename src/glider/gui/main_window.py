@@ -41,6 +41,11 @@ from PySide6.QtWidgets import (
 
 from glider.core import presets
 from glider.core.config import get_config
+from glider.core.error_text import (
+    CONNECT_NEXT_STEP,
+    describe_connect_failures,
+    describe_failure,
+)
 from glider.gui.commands import UndoStack
 from glider.gui.device_status import link_status_text, link_strip_state
 from glider.gui.dialogs.camera_settings_dialog import CameraSettingsDialog
@@ -447,7 +452,7 @@ class MainWindow(QMainWindow):
             from glider.assets import get_app_icon
 
             self.setWindowIcon(get_app_icon())
-        except Exception:  # pragma: no cover — cosmetic fallback
+        except Exception:  # noqa: S110  # pragma: no cover — cosmetic fallback
             pass
 
         self._core = core
@@ -1219,9 +1224,13 @@ class MainWindow(QMainWindow):
         if not result.ok:
             for page in pages:
                 page.set_install_status(extra, f"Install failed: {result.message}", busy=False)
-            box = QMessageBox(
-                QMessageBox.Icon.Warning, "Install failed", result.message, parent=self
+            text = describe_failure(
+                f"Could not install {extra}",
+                result.message,
+                next_step="Check the internet connection, then try again. "
+                "Show Details has the installer's output.",
             )
+            box = QMessageBox(QMessageBox.Icon.Warning, "Install failed", text, parent=self)
             box.setDetailedText(result.output[-8000:])
             box.exec()
             return
@@ -2975,7 +2984,11 @@ class MainWindow(QMainWindow):
         # escalates to critical when the session actually enters ERROR.
         self._notify_user(
             f"GLIDER error: {source}",
-            str(error),
+            describe_failure(
+                f"{source} reported an error",
+                error,
+                next_step="Check the rig is doing what you expect; stop the run if not.",
+            ),
             level="warning",
         )
 
@@ -3241,12 +3254,16 @@ class MainWindow(QMainWindow):
                     self._show_status_message(f"Reconnected to {board_id}. Resuming...", 3000)
                     await self._core.resume_experiment()
                 else:
-                    self._show_status_message(f"Failed to reconnect to {board_id}", 5000)
+                    self._show_status_message(
+                        f"Could not reconnect to {board_id}; check its cable and port", 5000
+                    )
                     self._show_hardware_disconnection_dialog(
                         board_id, BoardConnectionState.DISCONNECTED
                     )
             except Exception as e:
-                self._show_status_message(f"Error: {e}", 5000)
+                self._show_status_message(
+                    f"Reconnecting {board_id} failed ({e}); check its cable and port", 5000
+                )
                 self._show_hardware_disconnection_dialog(board_id, BoardConnectionState.ERROR)
 
         self._run_async(retry_connection())
@@ -3615,7 +3632,16 @@ class MainWindow(QMainWindow):
             zone_config = self._zone_config_from_session(session)
         except Exception as e:
             logger.exception(f"Failed to open file: {e}")
-            QMessageBox.critical(self, "Error", f"Failed to open file: {e}")
+            QMessageBox.critical(
+                self,
+                "Open Experiment",
+                describe_failure(
+                    f"Could not open {Path(file_path).name}",
+                    e,
+                    next_step="Check it is a GLIDER experiment file and not damaged, "
+                    "then open it again.",
+                ),
+            )
             return False
         try:
             self._core.adopt_session(session, file_path)
@@ -3655,8 +3681,13 @@ class MainWindow(QMainWindow):
             self._start_fresh_session()
             QMessageBox.critical(
                 self,
-                "Error",
-                f"Failed to open file: {e}\n\nA new, empty experiment is open instead.",
+                "Open Experiment",
+                describe_failure(
+                    f"Could not open {Path(file_path).name}",
+                    e,
+                    next_step="A new, empty experiment is open instead. Nothing on disk "
+                    "changed; check the file, then open it again.",
+                ),
             )
             return False
 
@@ -3756,7 +3787,15 @@ class MainWindow(QMainWindow):
                 self._show_status_message("Saved")
                 return True
             except Exception as e:
-                QMessageBox.critical(self, "Error", f"Failed to save: {e}")
+                QMessageBox.critical(
+                    self,
+                    "Save Experiment",
+                    describe_failure(
+                        "Could not save the experiment",
+                        e,
+                        next_step="Use File > Save As to save it somewhere else.",
+                    ),
+                )
                 return False
         return self._on_save_as()
 
@@ -3787,7 +3826,15 @@ class MainWindow(QMainWindow):
                 self._show_status_message(f"Saved: {file_path}")
                 return True
             except Exception as e:
-                QMessageBox.critical(self, "Error", f"Failed to save: {e}")
+                QMessageBox.critical(
+                    self,
+                    "Save Experiment",
+                    describe_failure(
+                        f"Could not save to {file_path}",
+                        e,
+                        next_step="Choose another folder and save again.",
+                    ),
+                )
         return False
 
     # --- Presets ---
@@ -3946,13 +3993,20 @@ class MainWindow(QMainWindow):
                 # coroutine freeze the event loop (especially bad in runner
                 # mode on a Pi). _notify_user schedules the dialog for the
                 # next tick or routes to the status bar on the runner.
+                boards = self._core.hardware_manager.boards
                 self._notify_user(
                     "Connection Warning",
-                    f"Failed to connect: {', '.join(failed)}",
+                    describe_connect_failures(
+                        {k: getattr(boards.get(k), "last_error", None) for k in failed}
+                    ),
                     level="warning",
                 )
         except Exception as e:
-            self._notify_user("Connection Error", str(e), level="critical")
+            self._notify_user(
+                "Connection Error",
+                describe_failure("Could not connect the hardware", e, next_step=CONNECT_NEXT_STEP),
+                level="critical",
+            )
 
     def _on_disconnect_hardware(self) -> None:
         # Drops every board out from under a live run; the hardware tree already
@@ -4026,7 +4080,15 @@ class MainWindow(QMainWindow):
                 # which here rather than leave it to the generic unexpected-
                 # error notice.
                 logger.exception("Could not apply the Computer Vision settings")
-                QMessageBox.warning(self, "Computer Vision", str(exc))
+                QMessageBox.warning(
+                    self,
+                    "Computer Vision",
+                    describe_failure(
+                        "Could not apply the Computer Vision settings",
+                        exc,
+                        next_step="Check the model file and settings, then apply them again.",
+                    ),
+                )
 
     #: QSettings key for the live camera's arena. The rig's camera stays put
     #: between sessions, so its arena should too.
@@ -4201,7 +4263,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(
                 self,
                 "Plugins",
-                f"The Plugins window could not be opened:\n\n{exc}",
+                describe_failure("The Plugins window could not be opened", exc),
             )
             return
 
@@ -4238,7 +4300,12 @@ class MainWindow(QMainWindow):
         if not self._analysis_panel.load_recording(Path(directory)):
             from PySide6.QtWidgets import QMessageBox
 
-            QMessageBox.warning(self, "Analysis", f"No GLIDER recording found in:\n{directory}")
+            QMessageBox.warning(
+                self,
+                "Analysis",
+                f"No GLIDER recording was found in:\n{directory}\n\n"
+                "Pick the run folder that holds the recording's CSV files.",
+            )
             return
 
         self._analysis_dock.show()
@@ -4554,9 +4621,18 @@ class MainWindow(QMainWindow):
                 try:
                     folder.rmdir()  # a failed start must not use up a run number
                 except OSError:
-                    pass
+                    pass  # not empty or already gone; leaving it is harmless
             # Non-blocking: avoid freezing the qasync loop during start.
-            self._notify_user("Start Error", str(e), level="critical")
+            self._notify_user(
+                "Start Error",
+                describe_failure(
+                    "The experiment could not start",
+                    e,
+                    next_step="Check the hardware is connected in the Hardware panel, "
+                    "then press Start again.",
+                ),
+                level="critical",
+            )
         finally:
             self._start_in_flight = False
 
@@ -4599,7 +4675,16 @@ class MainWindow(QMainWindow):
             await self._core.stop_experiment()
         except Exception as e:
             # Non-blocking: avoid freezing the qasync loop during stop.
-            self._notify_user("Stop Error", str(e), level="critical")
+            self._notify_user(
+                "Stop Error",
+                describe_failure(
+                    "The experiment did not stop cleanly",
+                    e,
+                    next_step="Check every output device is off (use Emergency Stop if "
+                    "not) before touching the rig.",
+                ),
+                level="critical",
+            )
 
     @Slot()
     def _on_emergency_stop(self) -> None:
@@ -4615,14 +4700,16 @@ class MainWindow(QMainWindow):
         dev = self._core.hardware_manager.get_device(dev_id)
         if dev is None:
             self._runner_device_controls.on_action_failed(
-                dev_id, action, f"{dev_id} is no longer available"
+                dev_id, action, f"{dev_id} is no longer available; reload the experiment"
             )
             return
         try:
             await dev.execute_action(action, *value)
             self._runner_device_controls.on_action_succeeded(dev_id, action, *value)
         except Exception as e:  # noqa: BLE001
-            self._runner_device_controls.on_action_failed(dev_id, action, f"{action} failed: {e}")
+            self._runner_device_controls.on_action_failed(
+                dev_id, action, f"{action} failed ({e}); check {dev_id} is connected"
+            )
 
     def _surface_load_warnings(self) -> None:
         """Show out-of-range-at-load warnings (D11) on the runner status strip."""
@@ -4643,7 +4730,9 @@ class MainWindow(QMainWindow):
             value = await dev.execute_action(action)
             self._runner_device_controls.set_read_value(dev_id, action, str(value))
         except Exception as e:  # noqa: BLE001
-            self._runner_device_controls.show_status(f"Read failed: {e}")
+            self._runner_device_controls.show_status(
+                f"Could not read {dev_id} ({e}); check it is connected"
+            )
 
     async def _run_function_async(self, start_node_id: str) -> None:
         """Run a graph function from a Runner Functions button.
@@ -4712,7 +4801,9 @@ class MainWindow(QMainWindow):
             finally:
                 self._runner_device_controls.set_function_running(start_node_id, False)
         except Exception as e:  # noqa: BLE001
-            self._runner_device_controls.show_status(f"Function failed: {e}")
+            self._runner_device_controls.show_status(
+                f"The function stopped with an error ({e}); check the devices it uses"
+            )
         finally:
             self._manual_run_busy = False
 
@@ -4908,7 +4999,15 @@ class MainWindow(QMainWindow):
         try:
             from glider.vision.pose.device import diagnose, format_gpu_info, resolve_device
         except Exception as e:  # pragma: no cover - only on a broken vision install
-            QMessageBox.warning(self, "Device Check", f"Diagnostics unavailable: {e}")
+            QMessageBox.warning(
+                self,
+                "Device Check",
+                describe_failure(
+                    "GPU diagnostics are unavailable",
+                    e,
+                    next_step='The vision install looks broken: run pip install "glider[vision]".',
+                ),
+            )
             return
 
         marks = {"ok": "✓", "warn": "⚠", "fail": "✗", "info": "·"}
@@ -5047,8 +5146,14 @@ class MainWindow(QMainWindow):
         self._gpu_install_running = False
         progress.close()
         if not result.ok:
+            text = describe_failure(
+                "Could not install GPU support",
+                result.message,
+                next_step="Check the internet connection, then try again. "
+                "Show Details has the installer's output.",
+            )
             box = QMessageBox(
-                QMessageBox.Icon.Warning, "GPU support not installed", result.message, parent=self
+                QMessageBox.Icon.Warning, "GPU support not installed", text, parent=self
             )
             if result.output:
                 box.setDetailedText(result.output[-8000:])
@@ -5183,7 +5288,7 @@ class MainWindow(QMainWindow):
             try:
                 self._camera_panel.close()
             except Exception:
-                pass
+                logger.debug("Camera panel close failed during shutdown", exc_info=True)
 
         async def _drain_and_shutdown() -> None:
             pending = [t for t in self._pending_tasks if not t.done()]

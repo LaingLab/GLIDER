@@ -328,23 +328,23 @@ class PoseTracker(threading.Thread):
             if cv2.imwrite(str(path), frame_bgr):
                 self.n_undetected_saved += 1
         except Exception:  # noqa: BLE001 - never let disk I/O kill the pipeline
-            pass
+            logger.debug("Could not save undetected frame to %s", path, exc_info=True)
 
     def _propagate_eos(self) -> None:
         # Make sure both downstream consumers see end-of-stream.
         try:
             self.tracked_queue.put(END_OF_STREAM, timeout=1.0)
         except queue.Full:
-            pass
+            pass  # consumer stalled; it also stops on stop_event
         try:
             self.display_queue.put(END_OF_STREAM, timeout=1.0)
         except queue.Full:
-            pass
+            pass  # consumer stalled; it also stops on stop_event
         for q in self.extra_queues:
             try:
                 q.put(END_OF_STREAM, timeout=1.0)
             except queue.Full:
-                pass
+                pass  # consumer stalled; it also stops on stop_event
 
 
 # ---------------------------------------------------------------------------
@@ -440,7 +440,7 @@ class PoseReplay(threading.Thread):
             try:
                 q.put(END_OF_STREAM, timeout=1.0)
             except queue.Full:
-                pass
+                pass  # consumer stalled; it also stops on stop_event
 
 
 class ImageLaneWorker(threading.Thread):
@@ -545,7 +545,7 @@ class ImageLaneWorker(threading.Thread):
         try:
             self.out_queue.put(END_OF_STREAM, timeout=1.0)
         except queue.Full:
-            pass
+            pass  # consumer stalled; it also stops on stop_event
 
 
 class FeatureEngine(threading.Thread):
@@ -700,7 +700,7 @@ class FeatureEngine(threading.Thread):
         try:
             self.classifier_queue.put(END_OF_STREAM, timeout=1.0)
         except queue.Full:
-            pass
+            pass  # consumer stalled; it also stops on stop_event
 
 
 # ---------------------------------------------------------------------------
@@ -926,7 +926,7 @@ class SequenceClassifier(threading.Thread):
                 for fidx, lab in self._ethogram:
                     w.writerow([fidx, lab])
         except OSError:
-            pass
+            logger.warning("Could not write ethogram to %s", self.ethogram_path, exc_info=True)
 
 
 # ---------------------------------------------------------------------------
@@ -1039,7 +1039,7 @@ class DisplayConsumer(threading.Thread):
                 try:
                     cv2.destroyAllWindows()
                 except Exception:
-                    pass
+                    logger.debug("cv2.destroyAllWindows failed", exc_info=True)
             if self._writer is not None:
                 self._writer.release()
 
@@ -1092,7 +1092,7 @@ def _fan_out_extra(queues, payload, stop_event: threading.Event) -> None:
         try:
             q.put_nowait((frame_idx, frame, keypoints, confidences))
         except queue.Full:
-            pass
+            pass  # drop this frame for the slow extra stage
 
 
 def _put_or_drop(
