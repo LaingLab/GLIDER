@@ -265,6 +265,20 @@ async def init_glider(
     return core
 
 
+def _start_kiosk(window: "MainWindow") -> None:
+    """Runner mode is the Pi appliance: last experiment, cut-off runs, USB sticks.
+
+    Best-effort, like the rest of start-up: a kiosk folder that cannot be read
+    must not keep the runner from coming up.
+    """
+    try:
+        from glider.kiosk import KioskState, default_usb_roots
+
+        window.start_kiosk(KioskState(), default_usb_roots())
+    except Exception:
+        logger.warning("Kiosk start-up failed", exc_info=True)
+
+
 def create_main_window(
     app: QApplication,
     core: "GliderCore",
@@ -305,6 +319,7 @@ def create_main_window(
     if is_runner:
         stylesheet = get_touch_stylesheet()
         window.switch_to_runner()
+        _start_kiosk(window)
         logger.info("Starting in Runner mode")
     else:
         stylesheet = get_desktop_stylesheet()
@@ -606,6 +621,7 @@ def run_sync_fallback(app: QApplication, args: argparse.Namespace) -> int:
     if is_runner:
         app.setStyleSheet(get_touch_stylesheet())
         window.switch_to_runner()
+        _start_kiosk(window)
     else:
         app.setStyleSheet(get_desktop_stylesheet())
         if not window.is_on_landing():  # see create_main_window

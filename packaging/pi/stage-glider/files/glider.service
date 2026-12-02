@@ -5,10 +5,13 @@ Description=GLIDER Runner (kiosk mode)
 # and so is implicitly ordered after it, and the resulting ordering cycle makes
 # systemd drop a start job, typically this one, so the kiosk never appears.
 # Moving WantedBy to multi-user.target would not help: graphical.target is
-# ordered after multi-user.target, so the cycle remains. Restart=on-failure
+# ordered after multi-user.target, so the cycle remains. Restart= below also
 # covers the moment between lightdm starting and X accepting connections.
 After=display-manager.service network-online.target
 Wants=network-online.target
+# Never give up restarting (LL-67): the default start limit would leave a
+# crash-looping kiosk on a blank screen until someone power-cycles it.
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -23,9 +26,12 @@ Environment=XAUTHORITY=/home/glider/.Xauthority
 # --runner forces touch/kiosk layout regardless of screen size auto-detection.
 ExecStart=/opt/glider/venv/bin/glider --runner
 
-# Restart-on-failure rather than always — if GLIDER exits cleanly (user quit
-# via Settings → Power Off), we should respect that.
-Restart=on-failure
+# Always (LL-67): the Pi is an appliance that powers on straight into the
+# experiment, so GLIDER comes back however it ended -- a crash, or Exit from the
+# gear menu (which therefore acts as "restart GLIDER"). It reloads the last
+# experiment and waits for Start; it never restarts a run. To actually leave the
+# kiosk, SSH in as `pi` and `sudo systemctl stop glider` (stop is not restarted).
+Restart=always
 RestartSec=3
 
 # StandardOutput/Error → journal so `journalctl -u glider` shows the logs.
