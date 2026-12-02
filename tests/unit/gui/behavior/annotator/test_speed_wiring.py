@@ -385,3 +385,39 @@ def test_session_speed_is_built_with_the_videos_scale(tmp_path, qtbot):
     session: SessionSpeed = w.speed_cache.get(video)
     assert session.is_calibrated is True
     assert session.unit == "cm/s"
+
+
+def test_the_video_rate_is_read_on_the_gui_thread_and_reaches_the_worker(
+    tmp_path, qtbot, monkeypatch
+):
+    """Opening the video with OpenCV from the speed worker's thread aborted the
+    process intermittently (about two runs in five of this folder's tests).
+    The window reads the rate on its own thread and hands the number over."""
+    import threading
+
+    import glider.analysis.behavior.classify as classify
+
+    calls = []
+
+    def fake_video_fps(video):
+        calls.append(threading.current_thread() is threading.main_thread())
+        return 15.0
+
+    monkeypatch.setattr(classify, "_video_fps", fake_video_fps)
+
+    pose = _pose_csv(tmp_path, "a.csv")
+    video = tmp_path / "a.mp4"
+    video.write_bytes(b"")  # exists; the fake above stands in for reading it
+    ann = tmp_path / "a_annotations.csv"
+    AnnotationStore().save_csv(ann)
+    w = AnnotatorWindow(
+        clips=[ProposedClip(0, 50, 40, 60, 0.7, str(video))],
+        videos_meta={video: ann},
+        pose_csvs={video: pose},
+    )
+    qtbot.addWidget(w)
+    qtbot.waitUntil(lambda: w.speed_cache.state(video) == "ready", timeout=10000)
+
+    assert calls and all(calls)
+    assert w.speed_cache.get(video).fps == 15.0
+    w.close()
