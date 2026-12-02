@@ -241,6 +241,7 @@ class LandingPage(QWidget):
         new_requested: *New Experiment* pressed.
         open_requested: *Open Experiment…* pressed.
         recent_requested: A recent row pressed, with its path as a string.
+        demo_requested: *Try the Demo* pressed.
         tool_chosen: An available tool card pressed, with its key.
         install_requested: A tool card's Install pressed, with the extra.
     """
@@ -248,6 +249,7 @@ class LandingPage(QWidget):
     new_requested = Signal()
     open_requested = Signal()
     recent_requested = Signal(str)
+    demo_requested = Signal()
     tool_chosen = Signal(str)
     install_requested = Signal(str)
 
@@ -343,6 +345,18 @@ class LandingPage(QWidget):
         self._open_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self._open_button.clicked.connect(self.open_requested.emit)
         body.addWidget(self._open_button)
+        body.addSpacing(8)
+
+        # For someone with no rig yet: a whole run on simulated devices.
+        self._demo_button = QPushButton("Try the Demo — no hardware needed")
+        self._demo_button.setObjectName("landingSecondary")
+        self._demo_button.setToolTip(
+            "Run a small experiment on a simulated board: a bundled arena video is "
+            "tracked, an LED turns on in the zone, and the run opens in Session Review."
+        )
+        self._demo_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._demo_button.clicked.connect(self.demo_requested.emit)
+        body.addWidget(self._demo_button)
 
         body.addSpacing(24)
 
