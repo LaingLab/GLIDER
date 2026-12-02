@@ -217,8 +217,8 @@ def adopt_demo_video(folder: Path, video: Path | None = None) -> Path | None:
 
     A run fed by a rehearsal has no camera, so it records no video, and Session
     Review would show its tracking over a blank frame. The clip *is* what the
-    "camera" saw, frame for frame (the rehearsal never skips one), so it goes
-    beside the tracking CSV under the recording's own name -- ``<base>.mp4``
+    "camera" saw, frame for frame (the pump never skips one, and a frame the
+    CV queue drops is still logged, empty), so it goes beside the tracking CSV under the recording's own name -- ``<base>.mp4``
     for ``<base>_tracking.csv`` -- which is how review pairs a video with its
     run. Returns the copy, or None when the folder holds no tracking to pair
     it with.
