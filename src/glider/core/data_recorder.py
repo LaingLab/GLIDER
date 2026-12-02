@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 import csv
 import logging
+import os
 import threading
 from datetime import datetime
 from pathlib import Path
@@ -22,6 +23,12 @@ if TYPE_CHECKING:
     from glider.vision.zones import ZoneConfiguration
 
 logger = logging.getLogger(__name__)
+
+# Rows between fsyncs of the device-state CSV. Every row is flushed to the OS
+# already; this bounds what a power cut (the Pi kiosk's usual way of stopping)
+# can take with it to ~10 s at the 100 ms default, without an SD-card fsync
+# per row. Same trade-off as the tracking and event logs.
+_FSYNC_INTERVAL_ROWS = 100
 
 
 class DataRecorder:
@@ -77,6 +84,13 @@ class DataRecorder:
         # (core/flow_loop.py) those are two threads sharing one csv writer.
         # Held around every write and the close, never across an await.
         self._write_lock = threading.Lock()
+        # The periodic fsync runs on a helper thread (record_at_frame writes
+        # from the GUI thread, and an SD-card fsync takes tens of ms). Held
+        # around that fsync and the close, so the descriptor cannot be closed
+        # and its number reused underneath it.
+        self._sync_lock = threading.Lock()
+        self._sync_pending = False
+        self._rows_since_fsync = 0
         self._device_columns: list[str] = []
         # Devices whose state_columns() raised or returned something
         # malformed. They fall back to a single column, and
@@ -488,6 +502,9 @@ class DataRecorder:
             # Write metadata and headers
             self._write_metadata(experiment_name, session)
             self._file.flush()
+            self._rows_since_fsync = 0
+            # The header says what the run was; have it on disk from the start.
+            self._fsync_now()
 
             # Start sampling task only when the recorder is timer-driven.
             # In camera-driven mode the per-frame record_at_frame() calls
@@ -615,6 +632,7 @@ class DataRecorder:
                 return  # stop() closed the file while the row was being built
             self._writer.writerow(row)
             self._file.flush()
+            self._fsync_if_due()
 
     async def record_at_frame(self, frame_no: int, frame_ts: float) -> None:
         """
@@ -653,6 +671,7 @@ class DataRecorder:
                 return  # stop() closed the file while the row was being built
             self._writer.writerow(row)
             self._file.flush()
+            self._fsync_if_due()
 
     async def stop(self) -> Path | None:
         """
@@ -706,6 +725,39 @@ class DataRecorder:
             await task
         return True
 
+    def _fsync_now(self) -> None:
+        if self._file is None:
+            return
+        try:
+            os.fsync(self._file.fileno())
+        except (OSError, ValueError):
+            logger.debug("DataRecorder: os.fsync failed", exc_info=True)
+
+    def _fsync_if_due(self) -> None:
+        """Count a written row; every ``_FSYNC_INTERVAL_ROWS``, fsync off-thread."""
+        self._rows_since_fsync += 1
+        if self._rows_since_fsync < _FSYNC_INTERVAL_ROWS or self._sync_pending:
+            return
+        self._rows_since_fsync = 0
+        self._sync_pending = True
+        threading.Thread(
+            target=self._background_fsync,
+            args=(self._file,),
+            name="data-recorder-fsync",
+            daemon=True,
+        ).start()
+
+    def _background_fsync(self, file: Any) -> None:
+        """fsync *file* off the write path, unless it has been closed since."""
+        try:
+            with self._sync_lock:
+                if file is self._file and not file.closed:
+                    os.fsync(file.fileno())
+        except (OSError, ValueError):
+            logger.debug("DataRecorder: background os.fsync failed", exc_info=True)
+        finally:
+            self._sync_pending = False
+
     def _finish_file(self) -> Path | None:
         """Write the footer and close the file. Called under the write lock."""
         try:
@@ -714,9 +766,15 @@ class DataRecorder:
             # Close file, even if a footer row failed: an open handle keeps
             # the CSV locked on Windows.
             if self._file:
-                self._file.close()
-                self._file = None
-                self._writer = None
+                with self._sync_lock:
+                    try:
+                        self._file.flush()
+                        self._fsync_now()  # the footer marks a clean end; keep it
+                    except (OSError, ValueError):
+                        logger.debug("DataRecorder: final flush failed", exc_info=True)
+                    self._file.close()
+                    self._file = None
+                    self._writer = None
 
         file_path = self._file_path
         logger.info(f"Stopped recording. Data saved to {file_path}")

@@ -17,6 +17,9 @@ class FakeCV:
     def initialize(self):
         return True
 
+    def set_frame_rate(self, fps):
+        self.fps = fps
+
     def process_frame(self, frame, timestamp):
         obj = TrackedObject(1, "subject", (0, 0, 8, 8), 0.9, (4, 4))
         return [], [obj], MotionResult(False, 0.0)
