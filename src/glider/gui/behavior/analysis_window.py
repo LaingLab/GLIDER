@@ -1805,7 +1805,8 @@ class AnalysisWindow(QMainWindow):
             )
         # NotScorable is one; the rest are a setup that read fine but cannot
         # be measured (a nest outline that covers no pixel of the frame), and
-        # an exception escaping a Qt slot would end GLIDER.
+        # an exception escaping a Qt slot would reach only the generic
+        # unexpected-error notice instead of a message the panel can show.
         except ValueError as e:
             return str(e)
 

@@ -851,7 +851,7 @@ class CameraPanel(QWidget):
                 return
             try:
                 dets, tracked, motion = self._cv_processor.process_frame(frame, time.time())
-            except Exception as exc:  # noqa: BLE001 - escaping a slot ends GLIDER
+            except Exception as exc:  # noqa: BLE001 - named here, not the generic notice
                 logger.exception("Could not track the first rehearsal frame")
                 self._show_rehearse_status(str(exc))
                 return
@@ -2186,7 +2186,9 @@ class CameraPanel(QWidget):
             except Exception as exc:  # noqa: BLE001 - surfaced, never fatal
                 # A pose backend refuses to load rather than degrading to a
                 # different algorithm, which is right -- but that refusal
-                # reaching a Qt slot uncaught takes the application down.
+                # escaping the slot would reach only the generic
+                # unexpected-error notice (gui/error_notice.py), which cannot
+                # say which model failed.
                 logger.exception("Could not use %s for tracking", path)
                 QMessageBox.warning(
                     self,

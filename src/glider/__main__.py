@@ -395,8 +395,13 @@ def main() -> int:
 
     # Setup logging
     setup_logging(args.debug)
+    # One file per launch under ~/.glider/logs (LL-43): stdout is a console
+    # nobody has open in a packaged build.
+    from glider.log_files import start_session_log
 
-    logger.info("Starting GLIDER...")
+    log_path = start_session_log()
+
+    logger.info("Starting GLIDER... (log file: %s)", log_path)
 
     # Tell Windows we're GLIDER, not python.exe. Must come before QApplication
     # is constructed so the taskbar entry is tagged correctly on first paint.
@@ -474,7 +479,9 @@ def main() -> int:
                 from glider.gui.error_notice import UnexpectedErrorNotice
 
                 error_notice = UnexpectedErrorNotice(
-                    lambda title, text: window._notify_user(title, text, level="warning"),
+                    lambda title, text: window.show_unexpected_error_notice(
+                        title, text, summary=error_notice.summary
+                    ),
                     parent=app,
                 )
                 error_notice.install(asyncio.get_running_loop())
