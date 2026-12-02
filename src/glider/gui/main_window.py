@@ -510,6 +510,19 @@ class MainWindow(QMainWindow):
         self._pi_header: QWidget | None = None
         self._gear_button: QToolButton | None = None
         self._notice_bar: NoticeBar | None = None
+        # The Pi kiosk (LL-67/68): the "last run was cut off" banner under the
+        # notice bar, the persistent state behind it, and the USB stick
+        # watcher. All stay None until start_kiosk(), which only the runner
+        # launch calls, so tests and the desktop never touch ~/.glider/kiosk.
+        self._cut_off_bar = None  # CutOffBar
+        self._kiosk = None  # glider.kiosk.KioskState
+        self._usb_roots: list[Path] = []
+        self._usb_watcher = None  # UsbWatcher
+        self._usb_picker = None  # UsbPicker, while one is open
+        # A stick came in mid-run; offer it once the run is over.
+        self._usb_offer_pending = False
+        # The live-run marker is on disk (begin_run without end_run yet).
+        self._kiosk_run_marked = False
         # Built in runner mode only: stack page 0, the graph over the Builder's
         # panels as tabs. Runner mode has no way into the desktop editor
         # (LL-71), so on the Pi this is page 0 for the life of the window.
@@ -717,6 +730,12 @@ class MainWindow(QMainWindow):
             column.addWidget(self._pi_header)
             self._notice_bar = NoticeBar(container)
             column.addWidget(self._notice_bar)
+            from glider.gui.runner.cut_off_bar import CutOffBar
+
+            self._cut_off_bar = CutOffBar(container)
+            self._cut_off_bar.dismissed.connect(self._on_cut_off_dismissed)
+            self._cut_off_bar.yield_to(self._notice_bar)
+            column.addWidget(self._cut_off_bar)
         else:
             column.addWidget(self._build_chrome_row(container))
 
@@ -2978,6 +2997,12 @@ class MainWindow(QMainWindow):
         if self._view_manager.is_runner_mode:
             # No modal dialogs on the touch dashboard, and no status bar: the
             # notice bar under the header carries it.
+            if getattr(self, "_cut_off_bar", None) is not None:
+                # Before the notice shows, not on its Show event: showing it
+                # lays the window out at once, and with both rows up the
+                # landscape kiosk grows past 480 px and never shrinks back.
+                # The banner comes back when the notice is dismissed.
+                self._cut_off_bar.hide()
             self._notice_bar.show_notice(title, message, level)
             return
 
@@ -3165,6 +3190,8 @@ class MainWindow(QMainWindow):
                     self._run_header.refresh()
         if prev_state in _RUN_FOLDER_STATES and state_name not in _RUN_FOLDER_STATES:
             self._live_run_folder = None
+        if state_name not in _PI_LOCKED_STATES and not getattr(self, "_start_in_flight", False):
+            self._kiosk_run_over()
         self._refresh_run_info()
 
         if self._pending_external_change:
@@ -3660,6 +3687,10 @@ class MainWindow(QMainWindow):
         self._file_watcher.watch(session.file_path if session is not None else None)
         self._pending_external_change = False
         self._external_change_bar.hide()
+        kiosk = getattr(self, "_kiosk", None)  # tests build windows without __init__
+        if kiosk is not None and session is not None and session.file_path:
+            # Whatever the kiosk last opened or saved is what the next boot loads.
+            kiosk.remember(session.file_path)
         # Every save comes through here; a clean session needs no recovery copy.
         if getattr(self, "_autosave", None) is not None and not (
             session is not None and session.is_dirty
@@ -3734,6 +3765,209 @@ class MainWindow(QMainWindow):
     def _on_keep_own_version(self) -> None:
         self._file_watcher.acknowledge()
         self._external_change_bar.hide()
+
+    # --- Pi kiosk: last experiment, cut-off runs, USB sticks (LL-67/68) ---
+
+    def start_kiosk(self, kiosk, usb_roots: list[Path], *, watch: bool = True) -> None:
+        """Turn on the Pi appliance behaviour. Called once, by the runner launch.
+
+        Says if the previous run was cut off, loads the last experiment (unless
+        ``--file`` already opened one) and starts watching for USB sticks. It
+        never starts a run: after a power cut the experiment loads and waits
+        for Start. *kiosk* is a :class:`glider.kiosk.KioskState`; it and
+        *usb_roots* are parameters so tests can point both at a temp folder.
+        """
+        from glider.gui.runner.usb import UsbWatcher
+
+        self._kiosk = kiosk
+        self._usb_roots = list(usb_roots)
+        run = kiosk.recover_interrupted()
+        if run is not None and self._cut_off_bar is not None:
+            self._cut_off_bar.show_run(run)
+        if self._has_open_experiment():
+            kiosk.remember(self._core.session.file_path)  # --file named one
+        else:
+            last = kiosk.last_experiment()
+            if last is not None:
+                self._load_kiosk_experiment(last)
+        self._usb_watcher = UsbWatcher(self._usb_roots, self)
+        self._usb_watcher.files_found.connect(self._on_usb_files)
+        self._usb_watcher.poll()  # a stick already in at power-on counts
+        if watch:
+            self._usb_watcher.start()
+
+    def _on_cut_off_dismissed(self) -> None:
+        if self._kiosk is not None:
+            self._kiosk.dismiss_interrupted()
+
+    def _load_kiosk_experiment(self, path: Path) -> bool:
+        """Open a file the kiosk holds, saying so on the notice bar if it cannot.
+
+        Checked before :meth:`_load_experiment_path`, whose failure path is a
+        modal box -- which at power-on would sit on the kiosk with nobody to
+        tap it, and nothing loaded behind it.
+        """
+        try:
+            self._zone_config_from_session(self._core.read_session_file(path))
+        except Exception as e:  # noqa: BLE001 - any parse failure is the file's
+            logger.warning("Could not open the kiosk's experiment %s: %s", path, e)
+            self._notify_user(
+                "Experiment not loaded",
+                f"{path.stem} could not be opened ({e}). Load one from a USB stick.",
+                level="warning",
+            )
+            return False
+        if not self._load_experiment_path(str(path)):
+            return False
+        self._kiosk_fix_recording_dir()
+        return True
+
+    def _kiosk_fix_recording_dir(self) -> None:
+        """Send runs to the Pi's data folder when the file's folder is not usable here."""
+        from glider.kiosk import recording_dir_unusable
+
+        session = self._core.session
+        if session is None:
+            return
+        rec_dir = session.metadata.recording_directory
+        if recording_dir_unusable(rec_dir, self._usb_roots):
+            logger.info("Recording folder %r is not usable on this Pi; using the default", rec_dir)
+            # In memory only, and deliberately not marking the session dirty:
+            # the file keeps the folder its author chose for their own PC.
+            session.metadata.recording_directory = ""
+            self._refresh_run_info()
+
+    def _current_experiment_name(self) -> str:
+        session = self._core.session
+        if session is None:
+            return ""
+        if session.metadata.name:
+            return session.metadata.name
+        return Path(session.file_path).stem if session.file_path else ""
+
+    def _on_usb_files(self, files: list) -> None:
+        """A stick with experiments on it went in."""
+        if not files:
+            return
+        state = getattr(self, "_last_session_state", None)
+        if self._run_is_live() or state in _PI_LOCKED_STATES:
+            # Never interrupt a run; offer the stick when it is over.
+            self._usb_offer_pending = True
+            self._notify_user(
+                "USB stick",
+                "Experiments found. You can load one when this run ends.",
+                level="info",
+            )
+            return
+        self._offer_usb(files, auto=True)
+
+    def _offer_usb(self, files: list, *, auto: bool) -> None:
+        """Load the only file straight away, or let the operator pick.
+
+        *auto* is an insertion with nothing running: one file then loads with no
+        question, unless there are unsaved changes it would throw away, or it is
+        the very file already loaded (a stick left in across a reboot).
+        """
+        from glider.gui.runner.usb import UsbPicker
+
+        session = self._core.session
+        dirty = bool(session is not None and session.is_dirty)
+        if auto and len(files) == 1 and not dirty:
+            only = Path(files[0])
+            try:
+                if self._kiosk is not None and self._kiosk.matches_last(only.read_bytes()):
+                    logger.info("USB stick holds the experiment already loaded: %s", only)
+                    return
+            except OSError:
+                pass  # _load_from_usb reports the read failure
+            self._load_from_usb(only)
+            return
+        if self._usb_picker is not None:
+            self._usb_picker.close()
+        note = "Unsaved changes to the current experiment will be lost." if dirty else ""
+        picker = self._usb_picker = UsbPicker(
+            [Path(f) for f in files], self._usb_roots, note=note, parent=self
+        )
+        picker.chosen.connect(self._load_from_usb)
+        picker.finished.connect(self._on_usb_picker_closed)
+        picker.open()
+
+    def _on_usb_picker_closed(self, _result: int = 0) -> None:
+        self._usb_picker = None
+
+    def _load_from_usb(self, path: Path) -> bool:
+        """Copy *path* onto the Pi and open the copy; it becomes the last experiment.
+
+        A file that cannot be read or opened leaves the current experiment
+        loaded and says why on the notice bar.
+        """
+        path = Path(path)
+        kept = self._current_experiment_name() or "nothing"
+        if self._run_is_live():
+            self._usb_offer_pending = True
+            self._notify_user("Experiment running", "Load it after this run.", level="info")
+            return False
+        try:
+            data = path.read_bytes()
+        except OSError as e:
+            self._notify_user(
+                "USB stick",
+                f"Could not read {path.name} ({e.strerror or e}). Still loaded: {kept}.",
+                level="warning",
+            )
+            return False
+        if self._kiosk is None:
+            return self._load_experiment_path(str(path))
+        try:
+            staged = self._kiosk.stage(data)
+        except OSError as e:
+            self._notify_user(
+                "USB stick",
+                f"Could not copy {path.name} onto the Pi ({e}). Still loaded: {kept}.",
+                level="warning",
+            )
+            return False
+        try:
+            self._zone_config_from_session(self._core.read_session_file(staged))
+        except Exception as e:  # noqa: BLE001 - any parse failure is the file's
+            staged.unlink(missing_ok=True)
+            logger.warning("USB file %s is not loadable: %s", path, e)
+            self._notify_user(
+                "Not loaded",
+                f"{path.name} is not an experiment GLIDER can open ({e}). Still loaded: {kept}.",
+                level="warning",
+            )
+            return False
+        target = self._kiosk.promote(staged, path.name, path)
+        if not self._load_experiment_path(str(target)):
+            return False
+        self._kiosk_fix_recording_dir()
+        self._notify_user(
+            "Loaded from USB",
+            f"{path.stem} is loaded and kept on the Pi. You can take the stick out.",
+            level="info",
+        )
+        return True
+
+    def _kiosk_begin_run(self, folder: Path | None) -> None:
+        if getattr(self, "_kiosk", None) is None:  # tests build windows without __init__
+            return
+        session = self._core.session
+        self._kiosk.begin_run(folder, session.file_path if session is not None else None)
+        self._kiosk_run_marked = True
+
+    def _kiosk_run_over(self) -> None:
+        """The run ended on GLIDER's own terms: clear the marker, offer a waiting stick."""
+        if getattr(self, "_kiosk", None) is None:  # tests build windows without __init__
+            return
+        if self._kiosk_run_marked:
+            self._kiosk_run_marked = False
+            self._kiosk.end_run()
+        if self._usb_offer_pending and not self._run_is_live():
+            self._usb_offer_pending = False
+            files = self._usb_watcher.files() if self._usb_watcher is not None else []
+            if files:
+                QTimer.singleShot(0, lambda: self._offer_usb(files, auto=False))
 
     def _on_new(self) -> bool:
         """Create new experiment. True when a new session was created."""
@@ -4795,6 +5029,7 @@ class MainWindow(QMainWindow):
         self._start_in_flight = True
         try:
             folder = self._apply_recording_directory()
+            self._kiosk_begin_run(folder)
             await self._core.start_experiment()
         except Exception as e:
             self._live_run_folder = None
@@ -4807,6 +5042,8 @@ class MainWindow(QMainWindow):
             self._notify_user("Start Error", str(e), level="critical")
         finally:
             self._start_in_flight = False
+            if self._core.state.name not in _PI_LOCKED_STATES:
+                self._kiosk_run_over()  # the start failed, or the run already ended
 
     async def _rehearse_async(self, path: str) -> None:
         """Start the experiment if it is not running, then play *path* through it.
@@ -4830,7 +5067,7 @@ class MainWindow(QMainWindow):
             if self._core.state.name != "RUNNING":
                 self._demo_run_pending = False
                 return
-            if self._demo_run_pending:
+            if getattr(self, "_demo_run_pending", False):
                 self._demo_run_folder = self._live_run_folder
             self._rehearsal_started_run = started_here
             # Node start()s run as tasks the flow engine just scheduled; let
@@ -4846,7 +5083,7 @@ class MainWindow(QMainWindow):
         started_here, self._rehearsal_started_run = self._rehearsal_started_run, False
         if started_here and self._core.state.name == "RUNNING":
             await self._stop_async()
-        if self._demo_run_pending:
+        if getattr(self, "_demo_run_pending", False):  # tests build windows without __init__
             self._demo_run_pending = False
             folder, self._demo_run_folder = self._demo_run_folder, None
             self._finish_demo(folder)

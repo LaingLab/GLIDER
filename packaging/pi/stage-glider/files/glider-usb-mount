@@ -1,0 +1,50 @@
+#!/bin/bash
+# glider-usb-mount add|remove <kernel-name>   (GLIDER OS, LL-68)
+#
+# Run by /etc/udev/rules.d/90-glider-usb.rules as root. Asks systemd to mount
+# /dev/<kernel-name> read-only at /media/glider-usb/<kernel-name>. --no-block
+# returns at once (udev kills slow RUN programs); --collect drops the transient
+# unit again once the stick is gone.
+#
+# GLIDER watches /media/glider-usb (glider.kiosk.DEFAULT_USB_ROOTS); keep the
+# two in step.
+set -eu
+
+ACTION="${1:-}"
+NAME="${2:-}"
+# The override exists for the tests (tests/unit/test_pi_packaging.py); udev
+# passes no such variable.
+MOUNT_ROOT="${GLIDER_USB_MOUNT_ROOT:-/media/glider-usb}"
+
+# A kernel name is letters and digits (sda1, mmcblk1p1); anything else is not
+# ours to turn into a path.
+case "$NAME" in
+    "" | *[!A-Za-z0-9]*) echo "glider-usb-mount: bad device name '$NAME'" >&2; exit 1 ;;
+esac
+DEV="/dev/$NAME"
+MNT="$MOUNT_ROOT/$NAME"
+
+case "$ACTION" in
+    add)
+        # Read-only always. Filesystems without Unix owners (FAT, exFAT, NTFS)
+        # get the glider user as owner; on ext4 the stick's own modes apply.
+        OPTS="ro,nosuid,nodev,noexec"
+        case "${ID_FS_TYPE:-}" in
+            vfat | exfat | ntfs | ntfs3)
+                OPTS="$OPTS,uid=$(id -u glider),gid=$(id -g glider),fmask=0133,dmask=0022"
+                ;;
+        esac
+        mkdir -p "$MOUNT_ROOT"
+        exec systemd-mount --no-block --collect --options="$OPTS" "$DEV" "$MNT"
+        ;;
+    remove)
+        # Normally already gone (the mount unit is bound to the device); this
+        # catches a mount left behind by a surprise removal.
+        systemd-umount "$MNT" >/dev/null 2>&1 || true
+        rmdir "$MNT" 2>/dev/null || true
+        ;;
+    *)
+        echo "usage: glider-usb-mount add|remove <kernel-name>" >&2
+        exit 2
+        ;;
+esac

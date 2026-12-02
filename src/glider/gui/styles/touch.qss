@@ -815,6 +815,44 @@ QFrame#piNoticeBar[level="critical"] QToolButton#piNoticeClose {
     color: #f87171;                                 /* ERROR */
 }
 
+/* "Last run was cut off" (LL-67): one 44 px row under the notice bar, in the
+ * warning colours, until somebody taps OK. */
+QFrame#piCutOffBar {
+    border: none;
+    border-bottom: 1px solid rgba(251, 191, 36, 0.35);
+    background-color: rgba(251, 191, 36, 0.12);     /* WARNING @ 12% */
+    min-height: 44px;
+    max-height: 44px;
+}
+
+QFrame#piCutOffBar QLabel {
+    color: #fbbf24;                                 /* WARNING */
+    font-size: 13px;
+}
+
+QFrame#piCutOffBar QLabel#piCutOffPath {
+    font-family: monospace;
+}
+
+QFrame#piCutOffBar QToolButton#piCutOffOk {
+    color: #fbbf24;
+    font-weight: 600;
+    min-height: 0;
+    padding: 0;
+}
+
+/* The USB picker (LL-68): one big button per experiment on the stick. */
+QPushButton#usbPickButton {
+    font-size: 16px;
+    text-align: left;
+    padding: 8px 14px;
+}
+
+QLabel#usbPickerTitle {
+    font-size: 18px;
+    font-weight: 600;
+}
+
 /* ============================================================================
  * Dashboard: the graph over the panel tabs.
  * ========================================================================= */
