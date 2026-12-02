@@ -111,7 +111,7 @@ def make_more_sampler(
     subjects: dict[Path, int] | None = None,
     spec: FeatureSpec | None = None,
     window: int = 30,
-    fps: float = 30.0,
+    fps: float | None = None,
     spatial_weight: float = 1.0,
     min_frame_gap: int | None = None,
     base_seed: int = 1042,
@@ -130,6 +130,9 @@ def make_more_sampler(
     animal-0 clips, unannounced -- and every zone they then created was
     stamped animal 0. A video absent from ``tracks`` is single-animal: its
     own CSV, subject 0, exactly as before.
+
+    ``fps`` None samples each session at the rate recorded beside its pose
+    CSV; a caller that resolved one rate on the GUI thread passes it.
     """
     tracks = {Path(v): [Path(p) for p in paths] for v, paths in (tracks or {}).items()}
     subjects = {Path(v): int(s) for v, s in (subjects or {}).items()}
@@ -195,7 +198,7 @@ def run(
     vocab_path: str | Path | None = None,
     n_clips: int = 50,
     window: int = 30,
-    fps: float = 30.0,
+    fps: float | None = None,
     body_axis: tuple[int, int] = (0, -1),
     random_state: int = 42,
     spatial_weight: float = 1.0,
@@ -235,6 +238,18 @@ def run(
         raise ValueError("run() requires at least one (video, pose_csv) session")
     sessions = [(Path(v), Path(p)) for v, p in sessions]
     primary_video = sessions[0][0]
+
+    # Clip lengths and the trim pad are in seconds, so the rate matters: each
+    # session's pose sidecar, else its video's header, read here on the main
+    # thread. A guess is printed now and shown in the window.
+    fps_note = None
+    if fps is None:
+        from glider.analysis.frame_rate import session_frame_rate
+
+        rate = session_frame_rate(sessions)
+        fps, fps_note = rate.fps, rate.note
+        if fps_note:
+            print(f"  warning: {fps_note}")
 
     spec = FeatureSpec(body_axis=body_axis)
 
@@ -382,6 +397,7 @@ def run(
         pose_csvs=pose_csvs,
         cohort=cohort,
         px_per_mm=scales,
+        fps_note=fps_note,
     )
     window_widget.show()
     window_widget.warn_about_load_errors()
