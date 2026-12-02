@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
 
 from glider.core import presets
 from glider.core.config import get_config
+from glider.gui import autosave
 from glider.gui.commands import UndoStack
 from glider.gui.device_status import link_status_text, link_strip_state
 from glider.gui.dialogs.camera_settings_dialog import CameraSettingsDialog
@@ -436,6 +437,8 @@ class MainWindow(QMainWindow):
         view_manager: ViewManager | None = None,
         view_mode: ViewMode = ViewMode.AUTO,
         settings: QSettings | None = None,
+        recovery_dir: Path | None = None,
+        autosave_interval_ms: int | None = None,
     ):
         super().__init__()
 
@@ -463,6 +466,22 @@ class MainWindow(QMainWindow):
 
         # Undo/Redo stack
         self._undo_stack = UndoStack()
+
+        # Crash recovery (LL-44): the open experiment is copied to a recovery
+        # file while it is dirty; see glider.gui.autosave. Built before the UI
+        # because _watch_session, reached from _connect_signals, talks to it.
+        self._autosave = autosave.Autosaver(
+            core,
+            recovery_dir=recovery_dir,
+            interval_ms=(
+                autosave_interval_ms
+                if autosave_interval_ms is not None
+                else autosave.DEFAULT_INTERVAL_MS
+            ),
+            is_live=self._run_is_live,
+            enabled=lambda: not self._view_manager.is_runner_mode,
+            parent=self,
+        )
 
         # Async task tracking
         self._pending_tasks: set = set()
@@ -624,6 +643,10 @@ class MainWindow(QMainWindow):
         # nothing would ever ask them, and they are the people who reported not
         # being able to find these fields in the first place.
         QTimer.singleShot(0, self.offer_lab_setup_once)
+
+        self._autosave.start()
+        # After the window is up, like the offer above.
+        QTimer.singleShot(0, self.offer_crash_recovery)
 
     # --- Properties ---
 
@@ -2848,6 +2871,10 @@ class MainWindow(QMainWindow):
             return
         replaced = self._watched_session is not None
         self._watched_session = session
+        if replaced and getattr(self, "_autosave", None) is not None:
+            # The old experiment was saved or its changes dropped (New, Open,
+            # Don't Save); either way its recovery copy is no longer wanted.
+            self._autosave.discard()
         session.on_change(self._session_dirtied.emit)
         self._refresh_strip_experiment()
         # The new session starts IDLE without a state transition, so the
@@ -3469,6 +3496,11 @@ class MainWindow(QMainWindow):
         self._file_watcher.watch(session.file_path if session is not None else None)
         self._pending_external_change = False
         self._external_change_bar.hide()
+        # Every save comes through here; a clean session needs no recovery copy.
+        if getattr(self, "_autosave", None) is not None and not (
+            session is not None and session.is_dirty
+        ):
+            self._autosave.discard()
 
     def _run_is_live(self) -> bool:
         from glider.core.experiment_session import SessionState
@@ -3596,7 +3628,7 @@ class MainWindow(QMainWindow):
         if file_path:
             self._load_experiment_path(file_path)
 
-    def _load_experiment_path(self, file_path: str) -> bool:
+    def _load_experiment_path(self, file_path: str | None, session=None) -> bool:
         """Load ``file_path`` into the window, and report whether it worked.
 
         Split out of :meth:`_on_open` so the landing page's recent rows can
@@ -3604,6 +3636,10 @@ class MainWindow(QMainWindow):
         knows. The boolean is what the landing page needs: it stays put on a
         failure rather than dropping the user onto an empty Builder and calling
         that "opened".
+
+        *session*, when given, is shown instead of reading *file_path*; crash
+        recovery passes the recovered session, with *file_path* its original
+        file (None for one that was never saved).
         """
         if self._refuse_while_running("open another experiment"):
             return False
@@ -3611,14 +3647,15 @@ class MainWindow(QMainWindow):
         # the open experiment: a bad zone used to raise after the core had
         # switched, leaving a half-replaced window reported as "Failed".
         try:
-            session = self._core.read_session_file(file_path)
+            if session is None:
+                session = self._core.read_session_file(file_path)
             zone_config = self._zone_config_from_session(session)
         except Exception as e:
             logger.exception(f"Failed to open file: {e}")
             QMessageBox.critical(self, "Error", f"Failed to open file: {e}")
             return False
         try:
-            self._core.adopt_session(session, file_path)
+            self._core.adopt_session(session, file_path or "recovered experiment")
             self._reset_undo_history()
             self._clear_properties_panel()
             self._populate_hardware_from_session()
@@ -3638,7 +3675,8 @@ class MainWindow(QMainWindow):
             rec_dir = self._core.session.metadata.recording_directory
             if rec_dir:
                 self._core.set_recording_directory(Path(rec_dir))
-            self._remember_current_experiment(file_path)
+            if file_path:
+                self._remember_current_experiment(file_path)
             # The Experiment tab's sections are bound to the session and zone
             # config this load just replaced. Dropping them is what stops the
             # tab editing objects nothing reads any more.
@@ -3919,6 +3957,52 @@ class MainWindow(QMainWindow):
             elif result == QMessageBox.StandardButton.Cancel:
                 return False
 
+        return True
+
+    # --- Crash recovery (LL-44; see glider.gui.autosave) ---
+
+    def offer_crash_recovery(self) -> bool:
+        """Offer the recovery copies a crashed GLIDER left behind. True if one was restored.
+
+        Newest first. Discard deletes a copy and moves to the next; Not Now
+        keeps the rest for the next launch. Not on the Pi kiosk, where nothing
+        is edited and a modal question has no place.
+        """
+        if self._view_manager.is_runner_mode:
+            return False
+        for rec in self._autosave.pending():
+            choice = self._ask_restore(rec)
+            if choice == autosave.RESTORE:
+                return self._restore_recovery(rec)
+            if choice == autosave.DISCARD:
+                rec.discard()
+                continue
+            return False
+        return False
+
+    def _ask_restore(self, rec: autosave.RecoveryFile) -> str:
+        return autosave.ask_restore(self, rec)
+
+    def _restore_recovery(self, rec: autosave.RecoveryFile) -> bool:
+        """Open *rec* as unsaved work on its original file. Never writes that file."""
+        try:
+            session = rec.load_session()
+        except Exception as e:
+            logger.exception("Could not read recovery file %s", rec.path)
+            QMessageBox.critical(self, "Error", f"Could not read the recovery copy: {e}")
+            return False
+        if not self._check_save():
+            return False
+        if not self._load_experiment_path(rec.original_path, session=session):
+            return False
+        # Unsaved, so Save is the user's call and closing asks first.
+        self._core.session.mark_dirty()
+        # The copy stays until this work is saved or dropped; a second crash
+        # before the next autosave tick must not lose it.
+        self._autosave.adopt(rec.path)
+        if self.is_on_landing():
+            self._leave_landing()
+        self._show_status_message("Restored unsaved work from a recovery copy. Save to keep it.")
         return True
 
     # --- Hardware operations ---
@@ -5160,6 +5244,10 @@ class MainWindow(QMainWindow):
         if not self._check_save():
             event.ignore()
             return
+        # Saved, or the user chose Don't Save: a clean exit leaves no recovery.
+        if getattr(self, "_autosave", None) is not None:
+            self._autosave.stop()
+            self._autosave.discard()
 
         if self._device_control_panel:
             self._device_control_panel.stop_polling()

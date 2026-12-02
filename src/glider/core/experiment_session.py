@@ -642,6 +642,10 @@ class ExperimentSession:
         """Forget the file this session came from, so the next save asks where."""
         self._file_path = None
 
+    def attach_file(self, file_path: str) -> None:
+        """Tie this session to *file_path* without writing it (crash recovery)."""
+        self._file_path = str(file_path)
+
     @property
     def name(self) -> str:
         """Experiment name."""
