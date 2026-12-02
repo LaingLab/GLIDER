@@ -77,7 +77,10 @@ def uses_ms(timeline: Timeline | None) -> bool:
 
 
 def _fps(fps: float) -> float:
-    return float(fps) if fps else 30.0
+    # Callers pass the session's rate; a view that had to assume one says so.
+    from glider.analysis.frame_rate import ASSUMED_FPS
+
+    return float(fps) if fps else ASSUMED_FPS
 
 
 def seconds_at(timeline: Timeline | None, fps: float, frame: float) -> float:

@@ -49,7 +49,9 @@ def _video_fps(video: Path | str) -> float | None:
     if not source.load(video):
         return None
     try:
-        fps = source.fps
+        # Not the source's 30 fps stand-in for a header with no rate: that is
+        # a guess, and callers fall back to something better (or say so).
+        fps = source.fps if source.fps_known else None
     finally:
         source.release()
     return fps if fps and fps > 0 else None

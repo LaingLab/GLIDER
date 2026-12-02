@@ -268,9 +268,13 @@ class CohortSpeedWorker(_BaseWorker):
         calibration_master=None,
         start_s=None,
         end_s=None,
+        rates=None,
     ):
         super().__init__()
         self._pose_csvs = list(pose_csvs)
+        # Each CSV's frame rate, read on the GUI thread (see pose_csv_rates):
+        # this worker must not open the videos to find them.
+        self._rates = dict(rates or {})
         self._output = output
         self._freeze_pct = float(freeze_pct)
         self._dart_pct = float(dart_pct)
@@ -288,6 +292,7 @@ class CohortSpeedWorker(_BaseWorker):
                 freeze_pct=self._freeze_pct,
                 dart_pct=self._dart_pct,
                 calibration_master=self._calibration_master,
+                rates=self._rates,
                 start_s=self._start_s,
                 end_s=self._end_s,
                 progress=lambda done, total, _name: self.progress.emit(done, total),

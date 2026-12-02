@@ -712,8 +712,7 @@ class CameraPanel(QWidget):
         pose_model_btn.clicked.connect(self._on_choose_pose_model)
         pose_folder_btn = QPushButton("Folder…")
         pose_folder_btn.setToolTip(
-            "Choose a DeepLabCut or SLEAP exported-model folder "
-            "(or just drag one onto this panel)."
+            "Choose a DeepLabCut or SLEAP exported-model folder (or just drag one onto this panel)."
         )
         pose_folder_btn.clicked.connect(self._on_choose_pose_model_folder)
         pose_row = _picker_row(self._pose_model_label, pose_model_btn)
@@ -1499,6 +1498,7 @@ class CameraPanel(QWidget):
         """
         from PySide6.QtWidgets import QMessageBox
 
+        self._cv_processor.set_frame_rate(self._feed_frame_rate())
         try:
             self._cv_processor.initialize()
         except Exception as exc:
@@ -1516,6 +1516,24 @@ class CameraPanel(QWidget):
         frame before the preview and left CV -- and so zones -- uninitialized.
         """
         return self._preview_active or self._rehearsal_pump is not None
+
+    def _feed_frame_rate(self) -> float | None:
+        """Frames per second of wall time that CV is fed, or None if unknown.
+
+        Identity turns the gap between two frames' timestamps into a frame
+        count at this rate. A rehearsal is the video's own rate (times the
+        playback speed; "as fast as possible" has none); a camera is its
+        measured rate, else the rate it was configured to run at.
+        """
+        pump = self._rehearsal_pump
+        if pump is not None:
+            speed = self._rehearse_speed.currentData() or 0.0
+            return float(pump.fps) * float(speed) if speed > 0 else None
+        measured = self.current_fps()
+        if measured and measured > 0:
+            return measured
+        configured = getattr(getattr(self._camera, "settings", None), "fps", None)
+        return float(configured) if configured and configured > 0 else None
 
     def current_fps(self) -> float | None:
         """Live preview frame rate of the primary camera, or None when idle."""

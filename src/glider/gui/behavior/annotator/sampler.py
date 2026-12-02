@@ -134,7 +134,7 @@ def propose_clips(
     spec: FeatureSpec | None = None,
     window: int = 30,
     n_clips: int = 50,
-    fps: float = 30.0,
+    fps: float | None = None,
     clip_lengths_seconds: Iterable[float] = DEFAULT_CLIP_SECONDS,
     random_state: int = 42,
     spatial_weight: float = 1.0,
@@ -166,12 +166,18 @@ def propose_clips(
     individual
         Which animal ``pose_csv`` belongs to. Stamped onto every
         returned :class:`ProposedClip`.
+    fps
+        The rate clip lengths (in seconds) are converted at. None (default)
+        takes the rate recorded beside ``pose_csv``. Callers that can read
+        the video's header pass it in; this may run on a worker thread, so
+        it never opens the video itself.
     """
     pose_csv = Path(pose_csv)
     video_path = str(video_path)
     spec = spec or FeatureSpec()
 
     pose = from_dlc_csv(pose_csv, fps=fps)
+    fps = float(pose.fps)
     spec = spec.with_resolved_body_axis(pose.n_keypoints)
     # Materialise once so it can feed both the exclusion margin and the
     # per-clip length draw below without exhausting a generator.
@@ -334,7 +340,7 @@ def propose_clips_for_animal(
             f"{len(paths)} animal(s), so valid subjects are 0..{len(paths) - 1}. "
             f"Clamping would silently label the wrong animal."
         )
-    fps = float(kwargs.get("fps", 30.0))
+    fps = kwargs.get("fps")
     others = [from_dlc_csv(p, fps=fps) for i, p in enumerate(paths) if i != subject]
     return propose_clips(
         paths[subject],
@@ -351,7 +357,7 @@ def propose_clips_multi(
     n_clips_total: int,
     spec: FeatureSpec | None = None,
     window: int = 30,
-    fps: float = 30.0,
+    fps: float | None = None,
     clip_lengths_seconds: Iterable[float] = DEFAULT_CLIP_SECONDS,
     random_state: int = 42,
     spatial_weight: float = 1.0,

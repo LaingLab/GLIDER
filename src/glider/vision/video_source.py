@@ -47,6 +47,8 @@ class VideoFileSource:
         self._path: Path | None = None
         self._frame_count = 0
         self._fps = _DEFAULT_FPS
+        # False while ``_fps`` is the 30 fps stand-in rather than the header's.
+        self._fps_known = False
         self._resolution = (0, 0)
         # Exact index-based access; None until a video is loaded.
         self._reader: ExactFrameReader | None = None
@@ -68,7 +70,13 @@ class VideoFileSource:
             return False
         fps = cap.get(cv2.CAP_PROP_FPS)
         # Guard against 0 / NaN fps from some containers.
-        if not fps or math.isnan(fps) or fps <= 0:
+        fps_known = bool(fps) and not math.isnan(fps) and fps > 0
+        if not fps_known:
+            logger.warning(
+                "VideoFileSource: %s has no frame rate in its header; assuming %g fps",
+                path,
+                _DEFAULT_FPS,
+            )
             fps = _DEFAULT_FPS
         width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
@@ -76,6 +84,7 @@ class VideoFileSource:
         self._path = path
         self._frame_count = frame_count
         self._fps = float(fps)
+        self._fps_known = fps_known
         self._resolution = (width, height)
         self._reader = ExactFrameReader(cap)
         return True
@@ -91,6 +100,11 @@ class VideoFileSource:
     @property
     def fps(self) -> float:
         return self._fps
+
+    @property
+    def fps_known(self) -> bool:
+        """Whether :attr:`fps` came from the header, not the 30 fps stand-in."""
+        return self._fps_known
 
     @property
     def resolution(self) -> tuple[int, int]:
@@ -141,6 +155,7 @@ class VideoFileSource:
         self._reader = None
         self._frame_count = 0
         self._fps = _DEFAULT_FPS
+        self._fps_known = False
         self._resolution = (0, 0)
 
 
