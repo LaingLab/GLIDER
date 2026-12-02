@@ -46,7 +46,7 @@ def main_window_factory(qtbot, tmp_path):
     created = []
     made = 0
 
-    def _make(desktop_mode: bool = True, settings: QSettings | None = None):
+    def _make(desktop_mode: bool = True, settings: QSettings | None = None, **kwargs):
         nonlocal made
         app = QApplication.instance()
         core = GliderCore()
@@ -61,7 +61,7 @@ def main_window_factory(qtbot, tmp_path):
             settings = QSettings(
                 str(tmp_path / f"window_settings_{made}.ini"), QSettings.Format.IniFormat
             )
-        w = MainWindow(core, view_manager=vm, settings=settings)
+        w = MainWindow(core, view_manager=vm, settings=settings, **kwargs)
         if not desktop_mode:
             w.switch_to_runner()
 
