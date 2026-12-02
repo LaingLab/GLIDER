@@ -128,14 +128,6 @@ def test_camera_on_the_run_page_is_video_only(qtbot, main_window_factory):
     assert not cam._refresh_btn.isVisibleTo(cam)
 
 
-def test_desktop_switch_unhooks_the_removed_dashboard(qtbot, main_window_factory):
-    w = _pi(qtbot, main_window_factory)
-    w._pi_dashboard.set_current("nodes")
-    w._switch_to_desktop_mode()
-    w._graph_view.node_selected.emit("n1")
-    assert w._pi_dashboard.current() == "nodes"
-
-
 def test_camera_status_does_not_grow_a_status_bar(qtbot, main_window_factory):
     w = _pi(qtbot, main_window_factory)
     w._camera_panel._show_status("Camera settings saved")

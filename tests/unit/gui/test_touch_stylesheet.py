@@ -150,51 +150,6 @@ def test_the_pi_scrolls_its_panels_by_finger_and_desktop_does_not(qtbot, main_wi
     assert not any(any(flags) for flags in desk.values())
 
 
-def _moves_reach(qtbot, widget) -> int:
-    """Mouse moves a quick drag across ``widget`` delivers to it."""
-    from PySide6.QtCore import QEvent, QObject, QPoint, Qt
-
-    class _Count(QObject):
-        moves = 0
-
-        def eventFilter(self, _obj, event):  # noqa: N802 (Qt override)
-            if event.type() == QEvent.Type.MouseMove:
-                self.moves += 1
-            return False
-
-    counter = _Count()
-    widget.installEventFilter(counter)
-    start = QPoint(10, widget.height() // 2)
-    qtbot.mousePress(widget, Qt.MouseButton.LeftButton, pos=start)
-    for step in range(1, 6):
-        qtbot.mouseMove(widget, start + QPoint(0, 6 * step), delay=20)
-    qtbot.mouseRelease(widget, Qt.MouseButton.LeftButton, pos=start + QPoint(0, 30), delay=20)
-    qtbot.wait(300)
-    widget.removeEventFilter(counter)
-    return counter.moves
-
-
-def test_the_desktop_switch_releases_the_pi_scrollers(qtbot, main_window_factory):
-    from PySide6.QtWidgets import QLabel
-
-    w = _pi(qtbot, main_window_factory)
-    w.switch_to_builder()
-    library = w._node_library_panel
-    label = next(lab for lab in library.findChildren(QLabel) if lab.isVisible())
-    tree = w._hardware_panel.findChild(QTreeView)
-    assert tree.verticalScrollMode() == QAbstractItemView.ScrollMode.ScrollPerPixel
-    assert _moves_reach(qtbot, label) == 0  # the scroller takes a quick drag
-
-    w._switch_to_desktop_mode()
-    w.switch_to_builder()
-    qtbot.waitUntil(label.isVisible)
-    # Desktop drag-and-drop needs the moves, starting from the library.
-    assert _moves_reach(qtbot, label) > 0
-    default = QTreeView()
-    qtbot.addWidget(default)
-    assert tree.verticalScrollMode() == default.verticalScrollMode()
-
-
 def test_a_tall_properties_form_scrolls_rather_than_being_crushed(qtbot, main_window_factory):
     w = _pi(qtbot, main_window_factory)
     assert w._load_experiment_path(str(_EXAMPLE))

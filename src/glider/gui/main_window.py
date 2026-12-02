@@ -92,8 +92,7 @@ _RUN_FOLDER_STATES = ("RUNNING", "PAUSED", "STOPPING")
 # On the Pi these hold the graph locked, and make the header pill a way to Run.
 _PI_LOCKED_STATES = ("RUNNING", "PAUSED", "INITIALIZING", "STOPPING")
 
-# The node graph's floor in the desktop frame. The Pi lowers the height, and
-# Switch to Desktop puts this back.
+# The node graph's floor in the desktop frame. The Pi lowers the height.
 _GRAPH_MIN_SIZE = (400, 300)
 
 # QSettings flag, namespaced alongside the existing first_run/* keys and kept
@@ -109,7 +108,7 @@ GPU_SETUP_OFFERED_KEY = "first_run/gpu_offered"
 #
 # The window's QStackedWidget, by index. The Builder and operator indices are 0
 # and 1 and must stay there: they predate the tab bar, and the switching helpers
-# (switch_to_builder, _enter_dashboard, _switch_to_desktop_mode) and their tests
+# (switch_to_builder, _enter_dashboard) and their tests
 # were written against those numbers. Landing and Experiment were therefore
 # *appended* rather than slotted in at the front, which is why the page order
 # does not match the tab order -- see PAGE_BY_TAB below, which is where the two
@@ -493,9 +492,8 @@ class MainWindow(QMainWindow):
         self._gear_button: QToolButton | None = None
         self._notice_bar: NoticeBar | None = None
         # Built in runner mode only: stack page 0, the graph over the Builder's
-        # panels as tabs. Switch to Desktop takes those widgets back into
-        # _builder_view and drops this off the stack, but the attribute stays
-        # set -- test is_runner_mode, not this, for "on the Pi".
+        # panels as tabs. Runner mode has no way into the desktop editor
+        # (LL-71), so on the Pi this is page 0 for the life of the window.
         self._pi_dashboard: PiDashboard | None = None
         self._finger_scroll: FingerScroll | None = None  # runner mode
         # The editor behind the Metadata and Animals sections, and the two pages
@@ -574,8 +572,7 @@ class MainWindow(QMainWindow):
         # Operator (non-Builder) view. Exactly ONE of these is built, chosen by
         # startup mode: the Pi Run page in runner mode (Pi touchscreen), the
         # camera-cockpit DashboardView in desktop mode. The other stays None, so
-        # every site that touches a mode-specific widget must guard on it. The
-        # Pi page stays page 1 after Switch to Desktop.
+        # every site that touches a mode-specific widget must guard on it.
         self._dashboard_view = None  # DashboardView (desktop mode)
         self._pi_run_page: PiRunPage | None = None  # runner mode
         self._run_control_panel = None  # RunControlPanel (either view)
@@ -715,8 +712,9 @@ class MainWindow(QMainWindow):
 
         if self._view_manager.is_runner_mode:
             # Built after the runner view, whose hardware, camera and manual
-            # control widgets it hosts. The desktop frame stays built but off
-            # the stack, for Switch to Desktop.
+            # control widgets it hosts. The desktop frame is still constructed
+            # (the strip and the node editor are wired through it) but never
+            # goes on the stack: the kiosk has no way into the desktop editor.
             self._pi_dashboard = self._build_pi_dashboard()
         self._stack.addWidget(self._pi_dashboard or self._builder_view)  # Index 0 -- PAGE_BUILDER
         # Index 1 is the operator view: the Pi Run page (runner) or DashboardView
@@ -844,7 +842,6 @@ class MainWindow(QMainWindow):
             ("Connect boards…", self._on_pi_connect_boards),
             None,
             ("Help", self._on_help),
-            ("Switch to Desktop", self._switch_to_desktop_mode),
             ("Exit", self.close),
         ):
             if entry is None:
@@ -859,25 +856,6 @@ class MainWindow(QMainWindow):
         self._tab_bar.set_touch_mode(True)
         rows.addWidget(self._tab_bar)
         return header
-
-    def _install_desktop_chrome(self) -> None:
-        """Put the Pi header's strip and tabs back in the desktop chrome row.
-
-        The same two widgets, out of touch mode, in the row ``_build_chrome_row``
-        builds; the row takes the header's place in the column. The header,
-        holding only the gear now, and the notice bar are hidden, not deleted.
-        """
-        self._status_strip.set_touch_mode(False)
-        self._tab_bar.set_touch_mode(False)
-        header = self._pi_header
-        container = header.parentWidget()
-        row = self._build_chrome_row(container)
-        container.layout().replaceWidget(header, row)
-        # A child added to a shown parent is otherwise shown a pass later.
-        row.show()
-        header.hide()
-        self._notice_bar.hide()
-        self._on_page_changed(self._stack.currentIndex())
 
     def _has_open_experiment(self) -> bool:
         """Whether something was already opened before the window was built.
@@ -1483,7 +1461,7 @@ class MainWindow(QMainWindow):
         self._node_editor.undo_redo_changed.connect(self._update_undo_redo_actions)
 
         # In runner mode the graph goes to the Pi dashboard, so the frame gets a
-        # placeholder centre; Switch to Desktop hands the graph back.
+        # placeholder centre.
         centre = None if self._view_manager.is_runner_mode else self._graph_view
         self._builder_view = AppShell(centre=centre, strip=self._status_strip)
         self._builder_view.strip.palette_requested.connect(self._on_palette_requested)
@@ -1664,8 +1642,7 @@ class MainWindow(QMainWindow):
         slot for the desktop camera stage, so the session, run-info and camera
         wiring the desktop uses applies unchanged. Also builds the shared
         HardwarePanel, CameraPanel and RunnerDeviceControls; the Pi dashboard
-        hosts them, and Switch to Desktop re-hosts the first two in the desktop
-        frame (no duplicates).
+        hosts them (no duplicates).
         """
         from glider.gui.runner.device_controls import RunnerDeviceControls
         from glider.gui.runner.run_page import PiRunPage
@@ -1829,7 +1806,7 @@ class MainWindow(QMainWindow):
 
         The node library, the properties host, the hardware panel (unless the
         runner view built it) and the camera tab slot. Idempotent: the Pi builds
-        these at startup, and Switch to Desktop only re-hosts them.
+        these at startup, and a second call does nothing.
         """
         if self._node_library_panel is not None:
             return
@@ -1978,8 +1955,7 @@ class MainWindow(QMainWindow):
         dashboard.tabs().currentChanged.connect(_on_tab_changed)
 
         # Finger scrolling: a drag on the content scrolls it, and the thin bars
-        # are only indicators. (Control scrolls this way already.) Kept, so the
-        # desktop switch can release it from the panels it re-hosts.
+        # are only indicators. (Control scrolls this way already.)
         self._finger_scroll = FingerScroll()
         self._finger_scroll.add(
             self._node_library_panel,
@@ -2882,7 +2858,6 @@ class MainWindow(QMainWindow):
                 state_name, recording=bool(self._core.data_recorder.is_recording)
             )
         if self._pi_run_page is not None:
-            # Still page 1 after Switch to Desktop, so not gated on the mode.
             self._pi_run_page.update_state(state_name)
             self._pi_run_page.set_camera_visible(self._core.camera_manager.is_streaming)
         if self._view_manager.is_runner_mode:
@@ -3379,61 +3354,6 @@ class MainWindow(QMainWindow):
             self._sync_panel_actions()
 
         self._show_status_message("Default layout restored", 2000)
-
-    def _switch_to_desktop_mode(self) -> None:
-        """Switch from runner to desktop mode.
-
-        The Pi dashboard's widgets move into the desktop frame, which takes
-        stack page 0 back, and the desktop chrome row replaces the Pi header.
-        Nothing is rebuilt. Refused while a run is live, before anything moves.
-        """
-        if self._refuse_while_running("switch to the desktop layout"):
-            return
-        self._view_manager.mode = ViewMode.DESKTOP
-
-        dashboard = self._pi_dashboard
-        if dashboard is not None and self._stack.widget(PAGE_BUILDER) is dashboard:
-            graph = self._graph_view
-            # Off the stack, the dashboard must not follow selections any more.
-            graph.node_selected.disconnect(dashboard._on_node_selected)
-            graph.set_locked(False)
-            graph.set_touch_mode(False)
-            graph.setMinimumSize(*_GRAPH_MIN_SIZE)
-            # A scroller swallows the mouse moves that desktop drags need.
-            self._finger_scroll.release()
-            self._experiment_page.release_finger_scrolling()
-            self._builder_view.set_centre(graph)
-            self._stack.removeWidget(dashboard)
-            self._stack.insertWidget(PAGE_BUILDER, self._builder_view)
-            self._host_builder_panels_in_shell()
-            self._install_desktop_chrome()
-
-        # A runner-mode launch never built the menus (``_setup_menu`` returns
-        # early), and the chrome row above hides the gear that held New, Open,
-        # Save and Exit -- leaving an editable Builder with no way to save,
-        # undo or quit, and no Run menu Emergency Stop. Build them now that the
-        # mode is DESKTOP; once only.
-        if not self._menus:
-            self._setup_menu()
-            self._update_undo_redo_actions()
-
-        self.setWindowFlags(Qt.WindowType.Window)
-        self.showNormal()
-
-        self._stack.setCurrentIndex(PAGE_BUILDER)
-        self._restore_analysis_dock()
-
-        # Ensure the single reparented CameraPanel lands in the Builder's Camera
-        # tab: on a repeat invocation the camera is still in the operator view
-        # from switch_to_runner, so this explicit move prevents an empty Camera
-        # tab. Mirrors switch_to_builder().
-        self._move_camera_to_builder()
-
-        screen_size = self._view_manager.screen_size
-        if screen_size.width() <= 800:
-            self.showMaximized()
-        else:
-            self.resize(1400, 900)
 
     # --- File operations ---
 

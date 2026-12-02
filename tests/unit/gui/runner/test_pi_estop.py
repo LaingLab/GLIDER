@@ -150,16 +150,12 @@ def test_tutorial_is_refused_during_a_run(qtbot, main_window_factory, monkeypatc
     assert started == []
 
 
-def test_switch_to_desktop_builds_the_menus(qtbot, main_window_factory):
-    """Runner mode skipped the menus; after the switch there was no File or Run
-    menu, no Emergency Stop and an empty command palette."""
+def test_runner_mode_builds_no_desktop_menus(qtbot, main_window_factory):
+    """LL-71: nothing on the kiosk leads to the desktop editor or its menus."""
     w = _pi(qtbot, main_window_factory)
     assert w.menus() == []
-    w._switch_to_desktop_mode()
-    titles = [m.title().replace("&", "") for m in w.menus()]
-    assert "File" in titles and "Run" in titles
-    actions = [a.text().replace("&", "") for m in w.menus() for a in m.actions()]
-    assert "Emergency Stop" in actions
+    texts = [a.text() for a in w._gear_button.menu().actions()]
+    assert not any("Desktop" in text for text in texts)
 
 
 def test_the_header_stop_is_no_taller_than_the_gear(qtbot, main_window_factory):

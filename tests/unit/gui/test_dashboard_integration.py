@@ -167,18 +167,6 @@ def test_switch_to_runner_preserves_the_chosen_panel_tabs(qtbot, main_window_fac
     assert window._builder_view.right.current_key() == "camera"
 
 
-def test_switch_to_desktop_mode_shows_the_builder_frame(qtbot, main_window_factory):
-    window = main_window_factory(desktop_mode=True)
-    window.show()
-    window._toggle_view()  # F11 into the dashboard
-    assert not window._builder_view.isVisible()
-    window._switch_to_desktop_mode()  # bypasses switch_to_builder
-    assert window._builder_view.isVisible()
-    assert window._node_library_panel.isVisible()
-    assert window._stack.currentIndex() == 0
-    assert window._view_manager.is_desktop_mode
-
-
 def test_entering_dashboard_refreshes_hardware(qtbot, main_window_factory):
     window = main_window_factory(desktop_mode=True)
     calls = []
@@ -210,18 +198,6 @@ def test_single_camera_panel_reparented_between_views(qtbot, main_window_factory
     assert window._camera_panel is cam  # still the same single instance
 
 
-def test_switch_to_desktop_mode_keeps_camera_in_the_tab_on_repeat(qtbot, main_window_factory):
-    window = main_window_factory(desktop_mode=False)  # start in runner (no panels yet)
-    cam = window._camera_panel
-    window._switch_to_desktop_mode()  # first: builds the panels, camera -> tab
-    assert _is_descendant(cam, window._builder_view.right)
-    window.switch_to_runner()  # camera -> operator view (the Pi Run page's slot)
-    assert _is_descendant(cam, window._pi_run_page.camera_slot)
-    window._switch_to_desktop_mode()  # repeat: panels exist; camera must STILL move back
-    assert _is_descendant(cam, window._builder_view.right)
-    assert window._camera_panel is cam  # still the single instance
-
-
 def test_run_page_hides_the_camera_controls(qtbot, main_window_factory):
     window = main_window_factory(desktop_mode=True)
     cam = window._camera_panel
@@ -235,7 +211,7 @@ def test_run_page_hides_the_camera_controls(qtbot, main_window_factory):
 def test_pi_run_page_shows_the_camera_video_only(qtbot, main_window_factory):
     window = main_window_factory(desktop_mode=False)
     cam = window._camera_panel
-    window._switch_to_desktop_mode()
+    window.switch_to_builder()  # the Pi dashboard's Camera tab: the full panel
     assert cam._refresh_btn.isVisibleTo(cam)
     window.switch_to_runner()
     assert not cam._refresh_btn.isVisibleTo(cam)
