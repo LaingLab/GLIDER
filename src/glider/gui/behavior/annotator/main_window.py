@@ -183,7 +183,7 @@ class AnnotatorWindow(QMainWindow):
         self,
         clips: list[ProposedClip],
         videos_meta: dict[Path, Path],  # video_path -> annotations_csv_path
-        fps: float = 30.0,
+        fps: float | None = None,
         vocab: Vocabulary | None = None,
         vocab_path: Path | None = None,
         capture_cache: VideoCaptureCache | None = None,
@@ -192,7 +192,11 @@ class AnnotatorWindow(QMainWindow):
         pose_tracks: dict[Path, list[Path]] | None = None,
         cohort: CohortSpeedThresholds | None = None,
         px_per_mm: dict[Path, float] | None = None,
+        fps_note: str | None = None,
     ):
+        """``fps`` is the rate the clips were sampled at; None reads it from
+        the sessions (pose sidecars, then video headers). ``fps_note`` says why
+        it is a guess when it is one, and stays on screen while labelling."""
         super().__init__()
         self.setWindowTitle("Behavior Annotator")
         self.resize(1280, 800)
@@ -207,7 +211,13 @@ class AnnotatorWindow(QMainWindow):
         self.videos_meta = {Path(v): Path(p) for v, p in videos_meta.items()}
         if not self.videos_meta:
             raise ValueError("AnnotatorWindow requires at least one video")
+        if fps is None:
+            from glider.analysis.frame_rate import session_frame_rate
+
+            resolved = session_frame_rate((v, (pose_csvs or {}).get(v)) for v in self.videos_meta)
+            fps, fps_note = resolved.fps, fps_note or resolved.note
         self.fps = float(fps)
+        self.fps_note = fps_note
         self.vocab: Vocabulary = vocab or Vocabulary()
         self.vocab_path: Path | None = vocab_path
         # Eagerly load one AnnotationStore per source video. Lazy loading
@@ -269,8 +279,6 @@ class AnnotatorWindow(QMainWindow):
         self._transport_shortcuts: dict[str, QShortcut] = {}
         #: Vocabulary hotkeys that shadow one of those, as last reported.
         self._warned_clashes: dict[str, str] = {}
-        # Pad (frames) for the trim window, derived from the fps.
-        self._trim_pad_frames = int(round(TRIM_PAD_SECONDS * float(fps)))
         # Pass the capture cache down to the clip player.
         self._capture_cache = capture_cache
         # First video is the deterministic default for vocab fallback and
@@ -319,6 +327,14 @@ class AnnotatorWindow(QMainWindow):
         title_row.addSpacing(12)
         title_row.addWidget(self.big_label)
         main.addLayout(title_row)
+        # A guessed frame rate makes every duration and the trim pad wrong by
+        # the same factor, so it is said where the labeller is looking, and
+        # it stays: a status-bar message would scroll away.
+        self.fps_warning = QLabel(f"⚠ {self.fps_note}" if self.fps_note else "")
+        self.fps_warning.setWordWrap(True)
+        self.fps_warning.setStyleSheet(f"color: {colors.WARNING}; font-size: 12px;")
+        self.fps_warning.setVisible(bool(self.fps_note))
+        main.addWidget(self.fps_warning)
 
         self.clip = ClipPlayer(capture_cache=self._capture_cache)
         self.clip.frame_overlay = self._draw_pose
@@ -421,7 +437,7 @@ class AnnotatorWindow(QMainWindow):
         self.goto_spin.setKeyboardTracking(False)
         self.goto_spin.setFixedWidth(84)
         self.goto_spin.setToolTip(
-            "Jump to a clip by number (Ctrl+G).\n" "Counts from 1, matching the sidebar."
+            "Jump to a clip by number (Ctrl+G).\nCounts from 1, matching the sidebar."
         )
         self.goto_spin.editingFinished.connect(lambda: self._go_to(self.goto_spin.value()))
         nav.addWidget(self.goto_spin)
@@ -1126,6 +1142,15 @@ class AnnotatorWindow(QMainWindow):
             self._video_rates[video] = rate
         return self._video_rates[video]
 
+    def _clip_rate(self, video: Path) -> float:
+        """The rate to play and time ``video``'s clips at: its own header's.
+
+        A folder can mix rigs, and one session-wide rate would play a 60 fps
+        video at half speed. The session rate only stands in for a video whose
+        header carries none.
+        """
+        return self._video_rate(video) or self.fps
+
     def _ensure_speed_loaded(self, video: Path) -> None:
         """Start a background load for ``video`` if nothing has yet.
 
@@ -1558,7 +1583,7 @@ class AnnotatorWindow(QMainWindow):
         if not self.clips or self.current >= len(self.clips):
             return
         in_f, out_f = self.trim_bar.bounds()
-        span_ms = int((out_f - in_f) / self.fps * 1000)
+        span_ms = int((out_f - in_f) / self._clip_rate(self._current_video_path()) * 1000)
         current_label = self._label_for_index(self.current) or "(unlabeled)"
         self.caption_label.setText(
             f"clip {self.current + 1} of {len(self.clips)}  ·  "
@@ -1581,7 +1606,8 @@ class AnnotatorWindow(QMainWindow):
         # Configure the trim editor for this clip: a padded seekable window,
         # the proposed region shaded, and IN/OUT defaulting to the saved
         # zone (if already labeled) or the whole proposed clip.
-        win_start, win_end = compute_window(clip.start_frame, clip.end_frame, self._trim_pad_frames)
+        pad = int(round(TRIM_PAD_SECONDS * self._clip_rate(Path(clip.video_path))))
+        win_start, win_end = compute_window(clip.start_frame, clip.end_frame, pad)
         prior = self._clip_zone.get(self.current)
         if prior is not None:
             # A saved zone can outrun the padded window (a long bout that the
@@ -1616,7 +1642,7 @@ class AnnotatorWindow(QMainWindow):
             video_path=clip.video_path,
             start_frame=in_f,
             end_frame=out_f,
-            fps=self.fps,
+            fps=self._clip_rate(Path(clip.video_path)),
         )
         if not ok:
             self.statusBar().showMessage(

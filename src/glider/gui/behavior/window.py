@@ -24,6 +24,7 @@ from typing import NamedTuple
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -787,8 +788,12 @@ class AnnotateTab(QWidget):
         *,
         origin: str,
         pose_tracks: dict[Path, list[Path]] | None = None,
+        fps_note: str | None = None,
     ) -> None:
         """Open the annotator on ``clips``. Shared by Launch and Resume.
+
+        ``fps_note`` says why ``fps`` is a guess, when it is; the annotator
+        keeps it on screen.
 
         Extracted so the two entry points cannot drift on the speed
         trace, the vocabulary, or whether 'render more' is available —
@@ -885,6 +890,7 @@ class AnnotateTab(QWidget):
             pose_tracks=pose_tracks,
             cohort=cohort,
             px_per_mm=scales,
+            fps_note=fps_note,
         )
         self._annotator_window.show()
         self._annotator_window.warn_about_load_errors()
@@ -947,14 +953,15 @@ class AnnotateTab(QWidget):
             return
         sessions, _poses_dir, pose_tracks = resolved
 
+        from glider.analysis.frame_rate import session_frame_rate
         from glider.gui.behavior.annotator.app import merge_queue_with_labelled
         from glider.gui.behavior.annotator.resume_cache import ResumeCache
         from glider.gui.behavior.annotator.sampler import ProposedClip
-        from glider.vision.pose.dlc import DEFAULT_FPS, fps_for_csv
 
-        rates = {fps_for_csv(csv) for _v, csv in sessions}
-        rates.discard(None)
-        fps = float(next(iter(rates))) if len(rates) == 1 else DEFAULT_FPS
+        # Each session's pose sidecar, else its video's header -- read here,
+        # on the GUI thread. A guess comes back with a note the window shows.
+        rate = session_frame_rate(sessions)
+        fps = rate.fps
         # _annotations_beside, not annotation_path_for: a per-animal CSV's
         # annotations live one directory up, beside the video (see
         # _annotations_beside's docstring) -- annotation_path_for does not
@@ -975,7 +982,13 @@ class AnnotateTab(QWidget):
             return
 
         self._open_annotator(
-            sessions, videos_meta, fps, clips, origin="resumed", pose_tracks=pose_tracks
+            sessions,
+            videos_meta,
+            fps,
+            clips,
+            origin="resumed",
+            pose_tracks=pose_tracks,
+            fps_note=rate.note,
         )
 
     def _on_launch(self, review: bool = False) -> None:
@@ -1046,6 +1059,7 @@ class AnnotateTab(QWidget):
         # Deferred: propose_clips_multi pulls in sklearn; AnnotatorWindow
         # pulls in cv2 via the clip player.
         from glider.analysis.behavior.annotations import AnnotationStore
+        from glider.analysis.frame_rate import session_frame_rate
         from glider.gui.behavior.annotator.app import build_review_clips
         from glider.gui.behavior.annotator.resume_cache import ResumeCache
         from glider.gui.behavior.annotator.sampler import (
@@ -1053,15 +1067,13 @@ class AnnotateTab(QWidget):
             propose_clips_for_animal,
             propose_clips_multi,
         )
-        from glider.vision.pose.dlc import DEFAULT_FPS, fps_for_csv
 
         # Clip lengths and the trim window are specified in seconds, so the
         # annotator needs the rate the video was actually recorded at. Take it
-        # from what pose inference measured; fall back only for CSVs written
-        # before that was recorded.
-        rates = {fps_for_csv(csv) for _v, csv in sessions}
-        rates.discard(None)
-        fps = float(next(iter(rates))) if len(rates) == 1 else DEFAULT_FPS
+        # from what pose inference measured, else the video's own header (read
+        # here, on the GUI thread); a guess carries a note the window shows.
+        rate = session_frame_rate(sessions)
+        fps = rate.fps
 
         # Annotations live next to the POSE CSV — same place training reads
         # them from (mirrors annotator/app.py's run()). _annotations_beside,
@@ -1199,7 +1211,13 @@ class AnnotateTab(QWidget):
         # 250-clip job spread over several sittings that is the one thing
         # worth knowing at launch.
         self._open_annotator(
-            sessions, videos_meta, fps, clips, origin=origin, pose_tracks=pose_tracks
+            sessions,
+            videos_meta,
+            fps,
+            clips,
+            origin=origin,
+            pose_tracks=pose_tracks,
+            fps_note=rate.note,
         )
 
 
@@ -1548,6 +1566,7 @@ class TrainTab(QWidget):
             self._fps_spin.valueChanged,
         ):
             signal.connect(self._update_summary)
+        self._fps_spin.valueChanged.connect(self._refresh_window_hint)
         self._update_summary()
         self._refresh_counts()
 
@@ -1561,6 +1580,10 @@ class TrainTab(QWidget):
         if self._holdout and not self._holdout_toggle.isChecked():
             self._holdout_toggle.setChecked(True)
         self._refresh_message()
+        # The sessions are where the rate comes from, so a new list can
+        # change what the window means in seconds.
+        self._refresh_window_hint()
+        self._update_summary()
 
     def _refresh_message(self) -> None:
         """Name what blocks Fit, or say it is ready."""
@@ -1580,9 +1603,12 @@ class TrainTab(QWidget):
     def _update_summary(self, *_args) -> None:
         """Name the kind, window and every non-default option in force."""
         frames = self._window_spin.value()
-        fps = self._fps_spin.value()
-        secs = f"{frames / (fps or 30):g} s window"
-        parts = [self._classifier_combo.currentText(), secs if fps else f"{secs} at 30 fps"]
+        fps, problem = self._training_fps()
+        secs = f"{frames / fps:g} s window"
+        parts = [
+            self._classifier_combo.currentText(),
+            f"{secs} at {fps:g} fps" if problem else secs,
+        ]
         if self._class_weight_combo.currentData() is not None:
             parts.append(f"{self._class_weight_combo.currentText()} class weight")
         if self._background_check.isChecked():
@@ -1654,10 +1680,42 @@ class TrainTab(QWidget):
             note = "Motion features and the image lane cannot be used with mirror augment."
         self._motion_mirror_hint.setText(note)
 
+    def _training_fps(self) -> tuple[float, str | None]:
+        """The rate training will read the sessions at, and why it is a guess.
+
+        The Frame rate box when it is set; otherwise the rate recorded beside
+        the training pose CSVs, which is what the pipeline itself uses. The
+        second value is None when that rate is known, else a short reason the
+        hint shows in place of a confident number.
+        """
+        from glider.analysis.frame_rate import ASSUMED_FPS
+        from glider.vision.pose.dlc import fps_for_csv
+
+        spin = getattr(self, "_fps_spin", None)  # built after the window row
+        forced = spin.value() if spin is not None else 0.0
+        if forced:
+            return float(forced), None
+        if not self._sessions:
+            return ASSUMED_FPS, "until sessions are added"
+        rates = [fps_for_csv(pose) for pose, _ann in self._sessions]
+        known = {round(float(r), 3) for r in rates if r}
+        missing = sum(1 for r in rates if not r)
+        if len(known) > 1:
+            listed = ", ".join(f"{r:g}" for r in sorted(known))
+            return min(known), f"sessions differ ({listed} fps); set Frame rate"
+        if missing:
+            fps = next(iter(known)) if known else ASSUMED_FPS
+            return fps, f"assumed: {missing} pose CSV(s) record no frame rate"
+        return next(iter(known)), None
+
     def _refresh_window_hint(self) -> None:
         """Say what the window is in seconds; frames alone mean nothing."""
         frames = self._window_spin.value()
-        self._window_hint.setText(f"{frames / 30.0:g} s at 30 fps")
+        fps, problem = self._training_fps()
+        text = f"{frames / fps:g} s at {fps:g} fps"
+        if problem:
+            text = f"⚠ {text} ({problem})"
+        self._window_hint.setText(text)
 
     def _on_classifier_changed(self, *_args) -> None:
         """The advanced knobs are LightGBM-only; RandomForest silently ignores them."""
@@ -1965,6 +2023,8 @@ class ApplyTab(QWidget):
         self._model_path: Path | None = None
         self._yolo_path: Path | None = None
         self._videos: list[Path] = []
+        #: Each video's header frame rate, read once on this (the GUI) thread.
+        self._video_rates: dict[Path, float | None] = {}
         self._output_dir: Path | None = None
         self._scored_dir: Path | None = None  # output folder of the last run
         self._scored_single = 0  # last run's single-animal results
@@ -2243,6 +2303,8 @@ class ApplyTab(QWidget):
         names settings that live in Options, so none blocks silently.
         """
         n = len(self._videos)
+        if hasattr(self, "_cadence_hint"):
+            self._on_cadence_changed()  # the rate comes from the videos listed
         self._videos_card.set_badge(f"{n} video{'' if n == 1 else 's'}" if n else "none yet")
         self._run_btn.setText(f"Score {n} Video{'' if n == 1 else 's'}" if n else "Score Videos")
         if not self._run_btn.isEnabled():
@@ -2986,9 +3048,35 @@ class ApplyTab(QWidget):
     def _on_cadence_changed(self, *_args) -> None:
         """Restate the cadence as a rate, which is what people actually reason in."""
         n = self._predict_every.value()
-        hz = 30.0 / n
         every_frame = " — every frame" if n == 1 else ""
-        self._cadence_hint.setText(f"≈ {hz:.1f} predictions/s on 30 fps video{every_frame}")
+        rates = sorted({r for r in (self._video_rate(v) for v in self._videos) if r})
+        unknown = sum(1 for v in self._videos if not self._video_rate(v))
+        if not self._videos:
+            text = f"1 prediction every {n} frame{'s' if n != 1 else ''}{every_frame}"
+        elif len(rates) == 1 and not unknown:
+            text = f"≈ {rates[0] / n:.1f} predictions/s at {rates[0]:g} fps{every_frame}"
+        elif rates:
+            # Mixed rigs: one cadence in frames is a different rate per video.
+            spread = "–".join(f"{r / n:.1f}" for r in (rates[0], rates[-1]))
+            text = (
+                f"≈ {spread} predictions/s ({', '.join(f'{r:g}' for r in rates)} fps){every_frame}"
+            )
+            if unknown:
+                text += f"; {unknown} video(s) record no frame rate"
+        else:
+            text = (
+                f"⚠ no frame rate in these videos' headers; ≈ {30.0 / n:.1f} "
+                f"predictions/s only if they are 30 fps{every_frame}"
+            )
+        self._cadence_hint.setText(text)
+
+    def _video_rate(self, video: Path) -> float | None:
+        """``video``'s header frame rate, read once here on the GUI thread."""
+        if video not in self._video_rates:
+            from glider.analysis.frame_rate import video_header_fps
+
+            self._video_rates[video] = video_header_fps(video)
+        return self._video_rates[video]
 
     def _build_speed_group(self) -> QGroupBox:
         """Optional freeze/dart axis, set in real units.
@@ -3177,9 +3265,11 @@ class ApplyTab(QWidget):
         note = ""
         if not thresholds.is_calibrated:
             missing = thresholds.n_uncalibrated
-            note = "  ⚠ pooled in pixels" + (
-                f" — {missing} session(s) had no pixel scale" if missing else ""
-            )
+            no_rate = thresholds.n_unknown_fps
+            reasons = [f"{missing} session(s) had no pixel scale"] if missing else []
+            if no_rate:
+                reasons.append(f"{no_rate} recorded no frame rate")
+            note = "  ⚠ pooled in pixels" + (f" — {'; '.join(reasons)}" if reasons else "")
         set_path_text(
             self._cohort_label,
             f"{self._cohort_path.name} — {thresholds.describe()}{note}",
@@ -3246,6 +3336,18 @@ class ApplyTab(QWidget):
         # the stillest frames are.
         start_s, end_s = self._time_range()
 
+        # Each session's frame rate converts its speed to cm/s and places its
+        # time window. Read here, on the GUI thread: a sidecar where there is
+        # one, else the video's header -- the worker must not open videos
+        # (#284), and without this it fell back to an assumed 30 fps.
+        from glider.analysis.behavior.cohort_speed import pose_csv_rates
+
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            rates = pose_csv_rates(csvs)
+        finally:
+            QApplication.restoreOverrideCursor()
+
         self._cohort_thread = QThread()
         self._cohort_worker = CohortSpeedWorker(
             csvs,
@@ -3253,6 +3355,7 @@ class ApplyTab(QWidget):
             freeze_pct=self._freeze_pct.value(),
             dart_pct=self._dart_pct.value(),
             calibration_master=self._calibration_master,
+            rates=rates,
             start_s=start_s,
             end_s=end_s,
         )
@@ -3288,14 +3391,22 @@ class ApplyTab(QWidget):
         self._cohort_path = Path(path)
         self._show_cohort_file()
         missing = getattr(thresholds, "n_uncalibrated", 0)
-        note = (
-            ""
-            if thresholds.is_calibrated
-            else f"\n\n{missing or 'Some'} of the sessions had no pixel scale, so the "
-            "WHOLE pool fell back to px/frame — mixing units would be meaningless. "
-            "That is only valid if every video shares one rig geometry. To get "
-            "cm/s, choose a calibration file that covers every session."
-        )
+        no_rate = getattr(thresholds, "n_unknown_fps", 0)
+        note = ""
+        if not thresholds.is_calibrated and (missing or not no_rate):
+            note = (
+                f"\n\n{missing or 'Some'} of the sessions had no pixel scale, so the "
+                "WHOLE pool fell back to px/frame — mixing units would be meaningless. "
+                "That is only valid if every video shares one rig geometry. To get "
+                "cm/s, choose a calibration file that covers every session."
+            )
+        if no_rate:
+            note += (
+                f"\n\n{no_rate} of the sessions recorded no frame rate (no pose "
+                "sidecar, no rate in the video header), so the pool is in px/frame "
+                "rather than converted at a guessed 30 fps. Re-run Batch Pose "
+                "Tracking on them to record one."
+            )
         summary = (
             f"Pooled {thresholds.n_samples:,} samples from "
             f"{thresholds.n_sessions} session(s).\n\n"

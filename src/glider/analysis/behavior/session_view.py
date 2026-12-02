@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 
 from glider.analysis.ethogram import UNSCORED
+from glider.analysis.frame_rate import ASSUMED_FPS, assumed_fps_note
 
 if TYPE_CHECKING:
     from glider.vision.pose.pups import PupTracks
@@ -367,6 +368,10 @@ class SessionView:
     frames: np.ndarray  # the frame index each row describes
     fps: float
     xy: np.ndarray | None = None  # (n_frames, k, 2) poses, if a CSV was found
+    # True while ``fps`` is ASSUMED_FPS because nothing the session carries
+    # (run.json, the pose sidecar, the tracking times, the video header)
+    # recorded a rate. The viewer must say so; see ``fps_note``.
+    fps_assumed: bool = False
     keypoint_names: list[str] = field(default_factory=list)
     resolution: tuple[int, int] | None = None
     px_per_mm: float | None = None
@@ -482,10 +487,12 @@ class SessionView:
         from glider.analysis.behavior.classify import read_run_manifest
 
         manifest_fps = _finite((read_run_manifest(ethogram_csv.parent) or {}).get("fps"))
+        known = bool(manifest_fps and manifest_fps > 0)
         view = cls(
             labels=labels,
             frames=frames,
-            fps=manifest_fps if manifest_fps and manifest_fps > 0 else 30.0,
+            fps=manifest_fps if known else ASSUMED_FPS,
+            fps_assumed=not known,
             source=ethogram_csv,
             speed_px=speed_px,
             speed_cm_s=speed_cm_s,
@@ -528,10 +535,12 @@ class SessionView:
         else:
             labels = [""] * len(frames)
 
+        rate = _tracking_fps(tracking) or session.frame_rate
         view = cls(
             labels=labels,
             frames=frames,
-            fps=float(_tracking_fps(tracking) or session.frame_rate or 30.0),
+            fps=float(rate or ASSUMED_FPS),
+            fps_assumed=not rate,
             source=Path(session.directory),
             first_video_frame=_first_video_frame(session.metadata, every_frame),
             frame_times=_tracking_times(tracking),
@@ -579,9 +588,16 @@ class SessionView:
             if not source.load(video):
                 raise SessionViewError(f"{video.name} could not be opened as a video")
             n, fps = int(source.frame_count), float(source.fps)
+            fps_known = source.fps_known
         finally:
             source.release()
-        view = cls(labels=[UNSCORED] * n, frames=np.arange(n), fps=fps, source=video)
+        view = cls(
+            labels=[UNSCORED] * n,
+            frames=np.arange(n),
+            fps=fps,
+            fps_assumed=not fps_known,
+            source=video,
+        )
         poses = pose_csv if pose_csv is not None else find_pose_csv(video)
         if poses is not None:
             view._load_poses(video, poses)
@@ -698,12 +714,25 @@ class SessionView:
         try:
             self.video_path = path
             self.video_frames = int(source.frame_count)
+            # Nothing else recorded a rate, but the video's header does: that
+            # is a measurement, where the stand-in is not.
+            if self.fps_assumed and source.fps_known:
+                self.fps = float(source.fps)
+                self.fps_assumed = False
             # The video is the authority on its own size; a pose sidecar that
             # never recorded one no longer costs the arena.
             if self.resolution is None and all(source.resolution):
                 self.resolution = source.resolution
         finally:
             source.release()
+
+    @property
+    def fps_note(self) -> str | None:
+        """What to tell the user about the rate, or None when it was recorded."""
+        if not self.fps_assumed:
+            return None
+        name = self.source.name if self.source is not None else "this session"
+        return assumed_fps_note(name)
 
     @property
     def video_is_aligned(self) -> bool:
@@ -744,6 +773,7 @@ class SessionView:
         recorded_fps = fps_for_csv(Path(pose_csv))
         if recorded_fps:
             self.fps = float(recorded_fps)
+            self.fps_assumed = False
         self.pose_path = Path(pose_csv)
         self.resolution = resolution_for_csv(self.pose_path)
         if self.keypoint_names:

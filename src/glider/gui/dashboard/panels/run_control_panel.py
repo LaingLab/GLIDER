@@ -106,6 +106,9 @@ class RunControlPanel(QWidget):
         if self._touch:
             # A long board description wraps rather than widening the 480 px page.
             self._sub.setWordWrap(True)
+            # The Pi's device tiles and header dots already say which boards
+            # are up; this line's height went to the tiles instead (LL-69).
+            self._sub.hide()
         layout.addWidget(self._sub)
 
         self._start_btn = QPushButton("▶  Start run")

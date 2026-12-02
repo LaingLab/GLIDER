@@ -1,4 +1,4 @@
-"""The Pi's Dashboard tab as MainWindow builds it, and Switch to Desktop.
+"""The Pi's Dashboard tab as MainWindow builds it.
 
 In runner mode stack page 0 is the graph over panel tabs, holding the real
 Builder widgets. Switching to the desktop layout re-hosts those same objects in
@@ -111,44 +111,16 @@ def test_graph_starts_locked_and_the_lock_covers_properties_and_hardware(
     assert w._hardware_panel._add_row.isHidden()
 
 
-def test_switch_to_desktop_rehosts_without_duplicates(qtbot, main_window_factory):
+def test_the_pi_dashboard_is_page_0_for_good(qtbot, main_window_factory):
+    """LL-71: runner mode has no way into the desktop editor."""
     w = _pi(qtbot, main_window_factory)
-    hw, cam, graph, lib = w._hardware_panel, w._camera_panel, w._graph_view, w._node_library_panel
-    w._switch_to_desktop_mode()
-    assert w._stack.widget(PAGE_BUILDER) is w._builder_view
-    assert w._builder_view.centre is graph
-    assert (w._hardware_panel, w._camera_panel, w._node_library_panel) == (hw, cam, lib)
-    assert w._builder_view.left.widget_for("hardware") is hw
-    assert cam.parent() is w._camera_tab_slot
-    assert _is_descendant(cam, w._builder_view.right)
-    assert w._tab_bar.buttons()["tools"].isVisibleTo(w)
-    assert not w._gear_button.isVisibleTo(w)
-    assert graph.dragMode().name == "RubberBandDrag" and not graph.is_locked()
-    # The Pi lowered the graph's floor for landscape; the desktop gets its own back.
-    assert (graph.minimumWidth(), graph.minimumHeight()) == (400, 300)
-
-
-def test_switch_to_desktop_restores_the_desktop_chrome(qtbot, main_window_factory):
-    w = _pi(qtbot, main_window_factory)
-    w._switch_to_desktop_mode()
-    strip = w._status_strip
-    assert strip.maximumHeight() == 40
-    assert w._tab_bar.parentWidget() is strip.parentWidget()
-    assert strip.parentWidget().objectName() == "shellChromeRow"
-    assert not w._pi_header.isVisibleTo(w) and not w._notice_bar.isVisibleTo(w)
-    # On the Dashboard the desktop shows its panel toggles again.
-    assert strip.left_toggle().isVisibleTo(w)
-    assert strip.palette_hint().isVisibleTo(w)
-
-
-def test_switch_to_desktop_is_refused_mid_run(qtbot, main_window_factory, monkeypatch):
-    w = _pi(qtbot, main_window_factory)
-    monkeypatch.setattr(w, "_run_is_live", lambda: True)
-    w._switch_to_desktop_mode()
-    assert isinstance(w._stack.widget(PAGE_BUILDER), PiDashboard)
-    assert w.is_runner_mode
-    assert _is_descendant(w._graph_view, w._pi_dashboard)
-    assert w._notice_bar.text().startswith("Experiment running")
+    assert not hasattr(w, "_switch_to_desktop_mode")
+    assert not hasattr(w, "_install_desktop_chrome")
+    for go in (w.switch_to_builder, w._enter_dashboard, w._show_experiment_tab):
+        go()
+        assert isinstance(w._stack.widget(PAGE_BUILDER), PiDashboard)
+        assert w.is_runner_mode
+    assert w._stack.indexOf(w._builder_view) == -1
 
 
 def test_startup_with_a_file_draws_its_graph_on_the_pi(qtbot, tmp_path):

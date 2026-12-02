@@ -85,24 +85,6 @@ async def test_a_second_start_while_the_first_is_starting_makes_no_folder(tmp_pa
     core.start_experiment.assert_awaited_once()
 
 
-# --- the Pi's Switch to Desktop ----------------------------------------------
-
-
-def test_switch_to_desktop_builds_the_menus(qtbot, main_window_factory):
-    # LL-107: the gear (New/Open/Save/Exit) is hidden by the switch and a
-    # runner launch never built the menus, so nothing could save or undo.
-    w = main_window_factory(desktop_mode=False)
-    assert w._menus == []
-    w._switch_to_desktop_mode()
-
-    titles = [m.title().replace("&", "") for m in w._menus]
-    assert {"File", "Edit"} <= set(titles)
-    file_menu = w._menus[titles.index("File")]
-    texts = {a.text().replace("&", "") for a in file_menu.actions()}
-    assert {"New", "Open...", "Save", "Save As...", "Exit"} <= texts
-    assert hasattr(w, "_undo_action")
-
-
 # --- opening a file ----------------------------------------------------------
 
 

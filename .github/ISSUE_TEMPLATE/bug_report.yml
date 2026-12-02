@@ -1,0 +1,53 @@
+name: Bug report
+description: GLIDER did something wrong, showed an error, or crashed.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Quickest route: in GLIDER, **Help > Report a Problem…** fills in the version,
+        OS, `glider doctor` output and the end of the log for you, and lets you
+        review it before anything is sent.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What were you doing, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+  - type: input
+    id: version
+    attributes:
+      label: GLIDER version
+      description: Help > About GLIDER shows it.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11 / macOS 15 / Raspberry Pi OS
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: "`glider doctor` output"
+      description: Run `glider doctor` in a terminal and paste what it prints.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: |
+        The end of the log file. Help > Show Logs opens the folder
+        (`~/.glider/logs`, one file per launch). Check it for anything you would rather not share.
+      render: text

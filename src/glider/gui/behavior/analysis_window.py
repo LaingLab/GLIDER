@@ -85,6 +85,7 @@ from glider.analysis.epochs import (
     time_bins,
     wide_frame,
 )
+from glider.analysis.frame_rate import ASSUMED_FPS
 from glider.analysis.timeline import (
     build_timeline,
     describe_summary,
@@ -717,7 +718,11 @@ class AnalysisWindow(QMainWindow):
         self._scale_pill.setVisible(False)
         # Looked up when clicked, not bound now: the handler stays replaceable.
         self._scale_pill.clicked.connect(lambda: self._set_scale())
-        for pill in (self._session_state, self._hw_pill, self._scale_pill):
+        # Shown only when the session records no frame rate and every time on
+        # screen is computed at the 30 fps stand-in.
+        self._fps_pill = StatusPill("")
+        self._fps_pill.setVisible(False)
+        for pill in (self._session_state, self._hw_pill, self._scale_pill, self._fps_pill):
             info.addWidget(pill)
         row.addWidget(self._session_info)
         row.addStretch(1)
@@ -1673,6 +1678,7 @@ class AnalysisWindow(QMainWindow):
             self._hw_pill.setToolTip("")
         self._sync_retrieval()
         self._show_scale()
+        self._show_fps(view)
 
         self._show_session_text(path, view)
         self._publish_markers()
@@ -1832,6 +1838,14 @@ class AnalysisWindow(QMainWindow):
             if bar.currentMessage() == text:
                 bar.clearMessage()
 
+    def _show_fps(self, view: SessionView) -> None:
+        """Say when the session's times rest on an assumed frame rate."""
+        note = view.fps_note
+        self._fps_pill.setVisible(note is not None)
+        if note is not None:
+            self._fps_pill.set_state("warn", f"Assumed {view.fps:g} fps")
+            self._fps_pill.setToolTip(note)
+
     def _score(self, index: int) -> SessionRetrieval | str:
         view = self._cohort[index][1]
         if view.pups is None:
@@ -1860,7 +1874,8 @@ class AnalysisWindow(QMainWindow):
             )
         # NotScorable is one; the rest are a setup that read fine but cannot
         # be measured (a nest outline that covers no pixel of the frame), and
-        # an exception escaping a Qt slot would end GLIDER.
+        # an exception escaping a Qt slot would reach only the generic
+        # unexpected-error notice instead of a message the panel can show.
         except ValueError as e:
             return str(e)
 
@@ -2575,7 +2590,7 @@ class AnalysisWindow(QMainWindow):
         selection = self._bar.selection()
         if selection is None or self._view is None:
             return
-        fps = self._view.fps or 30.0
+        fps = self._view.fps or ASSUMED_FPS
         t_in = self._bar.seconds_of_axis(self._bar.axis_of_frame(selection[0]))
         t_out = self._bar.seconds_of_axis(self._bar.axis_of_frame(selection[1] + 1))
         QApplication.clipboard().setText(
@@ -2648,7 +2663,7 @@ class AnalysisWindow(QMainWindow):
         if bout is None or not bout[2]:
             return None
         start, _end, label = bout
-        seconds_in = (self._frame - start) / (self._view.fps or 30.0)
+        seconds_in = (self._frame - start) / (self._view.fps or ASSUMED_FPS)
         return f"{label}  {seconds_in:.2f} s in", behavior_qcolor(label, self._bar.behavior_order())
 
     def _hud_chips(self) -> list:
@@ -3166,7 +3181,7 @@ class AnalysisWindow(QMainWindow):
         self._apply_heatmap()
 
     def _fill_movement(self, stats) -> None:
-        fps = self._view.fps or 30.0
+        fps = self._view.fps or ASSUMED_FPS
         t_in = self._bar.seconds_of_axis(self._bar.axis_of_frame(stats.start_frame))
         t_out = self._bar.seconds_of_axis(self._bar.axis_of_frame(stats.end_frame + 1))
         frames = stats.end_frame - stats.start_frame + 1

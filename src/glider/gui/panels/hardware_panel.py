@@ -1332,7 +1332,7 @@ class HardwarePanel(QWidget):
                         # (once moved, no device addresses it, and an output
                         # left ON would stay ON), then the pin manager and the
                         # live device follow the new pin.
-                        self._run_async(self._move_device_pins(device_id, new_pins))
+                        self._run_async(self.move_device_pins(device_id, new_pins))
 
                     # apply_settings, not a bare config.settings update: the
                     # HX711 caches gain/scale/offset at construction and those
@@ -1398,7 +1398,7 @@ class HardwarePanel(QWidget):
                 return f"Pin {pin} is already used by {allocation.device_name}."
         return None
 
-    async def _move_device_pins(self, device_id: str, new_pins: dict[str, int]) -> None:
+    async def move_device_pins(self, device_id: str, new_pins: dict[str, int]) -> None:
         """Move a device to ``new_pins``: old pin safe, re-allocate, re-initialise."""
         manager = self._hardware_manager
         device = manager.get_device(device_id)

@@ -93,6 +93,7 @@ class FieldTags(QWidget):
             # tooltip has the whole text) rather than widen the 480 px page.
             self._trailing.setWordWrap(True)
             self._trailing.setMinimumWidth(1)
+            self._trailing.hide()  # until there is a run folder to name
 
     # --- public API ---
 
@@ -118,6 +119,10 @@ class FieldTags(QWidget):
     def set_trailing_text(self, text: str) -> None:
         self._trailing.setText(text)
         self._trailing.setToolTip(text)
+        if self._columns:
+            # Empty, it still took a row of the grid, which the Pi's home
+            # screen needs for its device tiles.
+            self._trailing.setVisible(bool(text))
 
     def chip(self, key: str) -> QPushButton:
         return self._chips[key]

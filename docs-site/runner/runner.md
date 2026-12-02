@@ -1,13 +1,20 @@
 # The Runner Screen
 
-The Runner screen is GLIDER's touchscreen layout. A header runs across the top
-of every page, and under it sit three tabs: **Experiment**, **Dashboard**, and
-**Run**. This page walks through the header and each tab, and how to run an
-experiment start to finish without a keyboard.
+The Runner screen is GLIDER's touchscreen layout, and on a Raspberry Pi it is
+the whole of **GLIDER OS** (see [GLIDER OS](pi-kiosk.md)). A header runs across
+the top of every page, and under it sit three tabs: **Run**, **Experiment**,
+and **Dashboard**. **Run is the home screen**: the kiosk opens on it, and it
+shows every device, the run state and **Start** on one screen. This page walks
+through the header and each tab, and how to run an experiment start to finish
+without a keyboard.
+
+Runner mode has no way into the desktop editor. Experiments are designed in
+GLIDER on a computer; maintenance on a Pi is done over SSH as the `pi` user
+(see [Maintenance over SSH](pi-kiosk.md#maintenance-over-ssh)).
 
 <figure markdown="span">
-  ![The Runner Run tab: header with experiment name, board dots and the gear menu, the Experiment / Dashboard / Run tabs, run details, the clock, device cards and the Start run bar](../assets/screenshots/runner.png)
-  <figcaption>The Run tab before a run — the header and tabs on top, the run details, the clock and a card per device, and the Start run bar at the bottom with a hint about what's still missing.</figcaption>
+  ![The Runner home screen: header with experiment name, board dots, STOP and the gear menu, the Run / Experiment / Dashboard tabs, the clock and READY pill, the run details, a tile per device, and the Start run bar](../assets/screenshots/runner.png)
+  <figcaption>The home screen before a run — the clock and state pill, the run details, a tile per device (one disconnected, in red), and the Start run bar.</figcaption>
 </figure>
 
 ## The header
@@ -32,9 +39,8 @@ and on the right:
   is connected.
 - The **⚙ menu** (below).
 
-**Row two** is the tabs: **Experiment**, **Dashboard**, **Run**. There is no
-**Tools** tab on the Pi — the analysis tools are a desktop feature (see
-[Switch to Desktop](#switch-to-desktop)).
+**Row two** is the tabs: **Run**, **Experiment**, **Dashboard**. There is no
+**Tools** tab on the Pi — the analysis tools are a desktop feature.
 
 ### The ⚙ menu
 
@@ -48,8 +54,7 @@ The gear opens a menu with everything that used to be a button on a file page:
 | **Save As…** | Save the current experiment under a new name. |
 | **Connect boards…** | Open the board/port settings; when you close them, GLIDER connects every board (not while a run is live). |
 | **Help** | Opens the in-app help. |
-| **Switch to Desktop** | Opens the desktop editor (see [below](#switch-to-desktop)). |
-| **Exit** | Closes GLIDER. |
+| **Exit** | Closes GLIDER. On GLIDER OS the service leaves it closed; reboot the Pi, or restart the service over SSH, to bring the kiosk back. |
 
 **New** and **Open…** are refused while an experiment is running or paused —
 they would clear the flow and hardware out from under the run. GLIDER says so on
@@ -58,8 +63,8 @@ the notice bar instead.
 ### The notice bar
 
 Warnings and errors appear in a bar just under the header — a board that lost
-its connection mid-run, a connection or start error, a New, Open, or Switch to
-Desktop that was refused because a run is live. The bar is deliberately sticky:
+its connection mid-run, a connection or start error, a New or Open that was
+refused because a run is live, or a pin that was saved or could not be. The bar is deliberately sticky:
 a touchscreen operator never sees a small status-bar message that vanishes, so
 **a notice stays until you tap it** — anywhere on the bar, or the **✕** at its
 right end.
@@ -76,9 +81,8 @@ be active — is never replaced by a lesser one. A "Saved" or an informational
 message won't bury it; tap it once you've read it.
 
 !!! note "Where is the emergency stop?"
-    There is deliberately no separate emergency-stop button in Runner mode. Use
-    **Stop** on the Run tab (tap the run pill to get there from another tab). A
-    full emergency-stop is a Desktop-mode menu action.
+    The red **STOP** in the header is the emergency stop. It is on every tab
+    and in every state, and one tap stops the run and drives the hardware safe.
 
 ## The Experiment tab
 
@@ -208,36 +212,70 @@ them** — for example, if a command fails, if a value had to be clamped, or if 
 function couldn't run. If you tap an ON/OFF switch and the command fails, the
 switch flips back to its real state and the reason appears here.
 
-## The Run tab
+## The Run tab (home screen)
 
-The Run tab is where you start, watch, and stop a recorded experiment. Top to
+The Run tab is GLIDER OS's home screen: where you check the rig, start, watch,
+and stop a recorded experiment. At 800×480 everything below fits on one screen
+without scrolling; with more than six devices, only the tiles scroll. Top to
 bottom:
 
+- **The clock and the state pill.** The clock counts up while a run is live
+  (in green) and freezes while paused. The pill at the right says **NOT READY**
+  (no board connected, or no runnable flow), **NEEDS DETAILS** (a required
+  field is empty), or **READY**. An experiment with no boards configured (video
+  only, say) needs no board, so it can be **READY** with nothing connected.
+  While a run is under way the pill shows the state instead — **INITIALIZING**,
+  **RUNNING**, **PAUSED**, or **STOPPING** — and **ERROR** if the session
+  errors. After a run ends it says **DONE** until the next run starts or
+  another experiment is opened.
+- **Animal.** Beside the pill, pick which animal from the experiment's
+  **Animals** list this run is of. Its details are written into the run's CSV
+  headers. The choice locks while a run is live.
 - **Run details.** The per-run fields your experiment asks for — **Dam ID** or
   **Animal ID** and **Group**, say, plus **Experimenter** and **Notes**. Tap a
   field to type its value. Fields marked required **block Start** until they're
   filled in. (The fields come from the experiment file you opened; there is no
   preset picker on the Pi, so choose or edit presets on the desktop.) The
   details lock while a run is live.
-- **Animal.** Beside the pill, pick which animal from the experiment's
-  **Animals** list this run is of. Its details are written into the run's CSV
-  headers. The choice locks while a run is live.
-- **A status pill** at the top right, above the details: **NOT READY** (no
-  board connected, or no runnable flow), **NEEDS DETAILS** (a required field is
-  empty), or **READY**. An experiment with no boards configured (video only,
-  say) needs no board, so it can be **READY** with nothing connected. While a
-  run is under way the pill shows the state instead — **INITIALIZING**,
-  **RUNNING**, **PAUSED**, or **STOPPING** — and **ERROR** if the session
-  errors.
-- **The clock.** A large clock counts up while a run is live and freezes while
-  paused.
-- **Device cards.** A card per device, in two columns, showing the device's name,
-  its type, a live value badge (an output's level, an input's reading), and a
-  link word under it — **Ready** once the device is initialized, **Disconnected**
-  while its board isn't connected.
+- **Device tiles.** One large tile per device in the loaded experiment, three
+  across (two on a 480 px-wide portrait screen). Each shows the device's
+  **name**, its **link** — **● Connected** in green, **● Connecting…** or
+  **● Reconnecting…** in amber, **● Disconnected** in red, with the tile's rim
+  in the same colour — its current **value** (an output's HIGH/LOW, a PWM
+  percentage, a servo angle, an input's reading), and its **pin**. A device
+  that drops or comes back updates on its own; you don't need to tap anything.
 - **The camera video.** When the camera is streaming, its live view appears
-  between the cards and the run bar.
-- **The run bar.** At the bottom, a line about the board and the buttons.
+  between the tiles and the run bar.
+- **The run bar.** At the bottom, the buttons, and a hint about anything that
+  still stops a start.
+
+### Changing a device's pin
+
+Wired a device to a different pin than the experiment says? While no run is
+going, **tap its tile**. A full-screen pin picker opens with a large button for
+every pin on that device's board that the device can use — digital pins for a
+digital output, PWM pins for a PWM output, and so on. The current pin is
+highlighted. Pins another device already uses are greyed out and show that
+device's name. A device with more than one pin (a stepper driver, say) shows a
+button per pin role along the top.
+
+Tap the new pin, then **Save pin**. GLIDER checks the choice again, moves the
+device (its old pin is driven safe first), and **saves it to the experiment
+file the kiosk loaded**, so it survives a reboot. The tile then reads, for
+example, **Pin 12 · changed here, was 13**, so it is clear this copy differs
+from the original design. The file also records where it was loaded from, its
+hash before the first change, and each moved pin's original, under
+`metadata.kiosk_edits`. Moving a pin back to its original clears the mark.
+
+- **Pins are locked during a run.** From Start until the run has fully stopped,
+  every tile says **locked while running**, and a tap explains why instead of
+  opening the picker. Manual value control on the **Dashboard › Control** tab
+  is unaffected.
+- If the experiment has never been saved to a file, or the file cannot be
+  written (a read-only USB stick, say), the new pin is used until GLIDER closes
+  and the notice bar says it was not saved.
+- Devices without pins of their own (I2C or Bluetooth devices) say **No pin to
+  change**.
 
 ### Start, Pause, and Stop
 
@@ -264,29 +302,18 @@ Run tab — and tap **Stop**.
     duration rather than the last timer tick, so repeated runs of the same flow
     report a consistent elapsed time.
 
-## Switch to Desktop
-
-**⚙ › Switch to Desktop** opens the desktop editor in place: the normal header
-with the **Tools** tab, and the node graph with its side panels. Nothing is
-reloaded — your experiment, hardware, and camera carry over. The **Run** tab
-stays the Pi's run page.
-
-- It is **refused while a run is live** — GLIDER tells you to stop the
-  experiment first.
-- It is **one-way**. You cannot return to the Runner layout without restarting
-  GLIDER. On a dedicated bench kiosk you normally leave this alone. See
-  [Runner Mode](index.md#how-glider-chooses-runner-mode) for why.
-
 ## Running an experiment from the touchscreen
 
 Here's the whole loop:
 
 1. **Load your experiment.** Tap **⚙ › Open…** and choose your experiment file
    (or **New** to start fresh). Check the details on the **Experiment** tab if
-   you like. The experiment says which boards it uses, so load it first.
+   you like. The experiment says which boards it uses, so load it first. Its
+   devices appear as tiles on the **Run** tab.
 2. **Connect your hardware.** Tap **⚙ › Connect boards…**, check each board's
-   port, and tap **Save**. GLIDER connects the boards, and each board's dot in
-   the header turns green.
+   port, and tap **Save**. GLIDER connects the boards, each board's dot in the
+   header turns green, and the device tiles read **Connected**. If a device is
+   wired to a different pin, tap its tile and change it.
 3. **(Optional) Look over the flow.** On the **Dashboard** tab the graph is
    locked, so you can pan, zoom, and fit it without changing anything.
 4. **(Optional) Check your rig by hand.** On the Dashboard, open **Control** and
@@ -311,5 +338,5 @@ Here's the whole loop:
     you where your experiments and recordings will be saved. On a touchscreen the
     dialog simply offers **Start** and **Open User Guide** — tap **Start** to go
     straight to the Runner screen. (The interactive spotlight walkthrough,
-    **Take the Tour**, is offered in Desktop mode, where it can point at the
+    **Take the Tour**, is offered in the desktop app, where it can point at the
     editor's panels.)

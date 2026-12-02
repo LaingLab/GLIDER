@@ -713,8 +713,7 @@ class CameraPanel(QWidget):
         pose_model_btn.clicked.connect(self._on_choose_pose_model)
         pose_folder_btn = QPushButton("Folder…")
         pose_folder_btn.setToolTip(
-            "Choose a DeepLabCut or SLEAP exported-model folder "
-            "(or just drag one onto this panel)."
+            "Choose a DeepLabCut or SLEAP exported-model folder (or just drag one onto this panel)."
         )
         pose_folder_btn.clicked.connect(self._on_choose_pose_model_folder)
         pose_row = _picker_row(self._pose_model_label, pose_model_btn)
@@ -837,25 +836,43 @@ class CameraPanel(QWidget):
         path = self._rehearsal_video()
         if not path:
             return
+        self.rehearse(path)
+
+    def rehearse(self, path: str, *, show_tracking: bool = False) -> bool:
+        """Ready CV for ``path`` and ask the host to start a rehearsal of it.
+
+        The Rehearse button's path, open to callers that already know the
+        video -- the no-hardware demo. ``show_tracking`` turns Computer Vision
+        and its overlays on and picks real time, so someone who has never
+        seen the panel watches the tracking happen. False when nothing was
+        asked of the host (CV would not start, or naming the animals comes
+        first and will ask once it is done).
+        """
+        if show_tracking:
+            self._cv_enabled_cb.setChecked(True)
+            self._overlay_cb.setChecked(True)
+            index = self._rehearse_speed.findData(1.0)
+            if index >= 0:
+                self._rehearse_speed.setCurrentIndex(index)
 
         # Zone enter/exit comes out of the CV processor; _start_preview readies
         # it for a camera, and nothing else would for a rehearsal. Before the
         # experiment starts, so a model that fails to load drives no hardware.
         if self._cv_enabled_cb.isChecked() and not self._init_cv():
-            return
+            return False
 
         if self._naming_needed():
             # Name the animals on the first frame; the run and the video wait.
             frame = self._video_source.read_frame(0)
             if frame is None:
                 self._show_rehearse_status(f"Could not read {Path(path).name}.")
-                return
+                return False
             try:
                 dets, tracked, motion = self._cv_processor.process_frame(frame, time.time())
-            except Exception as exc:  # noqa: BLE001 - escaping a slot ends GLIDER
+            except Exception as exc:  # noqa: BLE001 - named here, not the generic notice
                 logger.exception("Could not track the first rehearsal frame")
                 self._show_rehearse_status(str(exc))
-                return
+                return False
             if self._overlay_cb.isChecked():
                 frame = self._cv_processor.draw_overlays(frame, dets, tracked, motion)
             self._naming_dets = dets
@@ -863,9 +880,10 @@ class CameraPanel(QWidget):
             self._preview.update_frame(frame)
             self._pending_rehearsal = path
             self.begin_naming()
-            return
+            return False
 
         self.rehearsal_requested.emit(path)
+        return True
 
     # --- naming the animals (identity "Name at start") ----------------------
 
@@ -1514,6 +1532,7 @@ class CameraPanel(QWidget):
         """
         from PySide6.QtWidgets import QMessageBox
 
+        self._cv_processor.set_frame_rate(self._feed_frame_rate())
         try:
             self._cv_processor.initialize()
         except Exception as exc:
@@ -1539,6 +1558,24 @@ class CameraPanel(QWidget):
         frame before the preview and left CV -- and so zones -- uninitialized.
         """
         return self._preview_active or self._rehearsal_pump is not None
+
+    def _feed_frame_rate(self) -> float | None:
+        """Frames per second of wall time that CV is fed, or None if unknown.
+
+        Identity turns the gap between two frames' timestamps into a frame
+        count at this rate. A rehearsal is the video's own rate (times the
+        playback speed; "as fast as possible" has none); a camera is its
+        measured rate, else the rate it was configured to run at.
+        """
+        pump = self._rehearsal_pump
+        if pump is not None:
+            speed = self._rehearse_speed.currentData() or 0.0
+            return float(pump.fps) * float(speed) if speed > 0 else None
+        measured = self.current_fps()
+        if measured and measured > 0:
+            return measured
+        configured = getattr(getattr(self._camera, "settings", None), "fps", None)
+        return float(configured) if configured and configured > 0 else None
 
     def current_fps(self) -> float | None:
         """Live preview frame rate of the primary camera, or None when idle."""
@@ -2231,7 +2268,9 @@ class CameraPanel(QWidget):
             except Exception as exc:  # noqa: BLE001 - surfaced, never fatal
                 # A pose backend refuses to load rather than degrading to a
                 # different algorithm, which is right -- but that refusal
-                # reaching a Qt slot uncaught takes the application down.
+                # escaping the slot would reach only the generic
+                # unexpected-error notice (gui/error_notice.py), which cannot
+                # say which model failed.
                 logger.exception("Could not use %s for tracking", path)
                 QMessageBox.warning(
                     self,

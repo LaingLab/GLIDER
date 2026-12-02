@@ -224,3 +224,15 @@ def test_row_mode_chips_are_not_elided(qtbot):
     w.show()
     qtbot.waitExposed(w)
     assert w.chip("a").text() == _FULL["a"]
+
+
+def test_the_pi_grid_has_no_empty_folder_row(qtbot):
+    """LL-69: an empty trailing label still took a grid row on the home screen."""
+    w = FieldTags(columns=2)
+    qtbot.addWidget(w)
+    w.set_fields([TagField("a", "Experimenter", ""), TagField("b", "Notes", "")])
+    assert not w._trailing.isVisibleTo(w)
+    w.set_trailing_text("→ run3")
+    assert w._trailing.isVisibleTo(w)
+    w.set_trailing_text("")
+    assert not w._trailing.isVisibleTo(w)

@@ -8,6 +8,11 @@ Everything you need to go from nothing to a running experiment.
 
     Install GLIDER on macOS, Windows, Linux, or a Raspberry Pi with one command.
 
+-   :material-play-circle: **[Try Without Hardware](try-without-hardware.md)**
+
+    Run the built-in demo: a tracked arena video, a zone and a simulated LED,
+    no board or camera needed.
+
 -   :material-flask: **[Your First Experiment](first-experiment.md)**
 
     Build a simple blink-and-record experiment end to end, then run it.
@@ -31,6 +36,7 @@ Everything you need to go from nothing to a running experiment.
    touchscreen [Runner](../runner/index.md).
 
 !!! note "How much hardware do I need?"
-    None, to start. You can build and even run a graph with no hardware
-    connected — nodes that would drive a device simply report that nothing is
+    None, to start. The [demo](try-without-hardware.md) runs a whole
+    experiment on simulated devices, and you can build and even run a graph
+    with no hardware connected — nodes that would drive a device simply report that nothing is
     attached. Add real hardware when you're ready.

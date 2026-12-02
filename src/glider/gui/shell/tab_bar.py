@@ -43,7 +43,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-__all__ = ["TAB_BAR_HEIGHT", "TAB_KEYS", "TAB_LABELS", "ShellTabBar"]
+__all__ = ["TAB_BAR_HEIGHT", "TAB_KEYS", "TAB_LABELS", "TOUCH_TAB_KEYS", "ShellTabBar"]
 
 #: Row height in pixels -- a *minimum*, not a fixed size. Deliberately a little
 #: under :data:`~glider.gui.shell.status_strip.STRIP_HEIGHT` so that on the
@@ -63,6 +63,11 @@ TAB_BAR_HEIGHT = 36
 #: is also the tab the window opens on once an experiment exists, and a first
 #: tab that is not the landing tab reads as a bug.
 TAB_KEYS: tuple[str, ...] = ("experiment", "dashboard", "run", "tools")
+
+#: The kiosk's order. GLIDER OS's home screen is Run -- the devices and the
+#: Start button -- because a Pi is switched on to run a protocol that is
+#: already written, so its first tab is that and not the one you write it on.
+TOUCH_TAB_KEYS: tuple[str, ...] = ("run", "experiment", "dashboard", "tools")
 
 #: What each key is called on screen.
 TAB_LABELS: dict[str, str] = {
@@ -130,13 +135,18 @@ class ShellTabBar(QFrame):
     # ------------------------------------------------------------ touch mode
 
     def set_touch_mode(self, enabled: bool) -> None:
-        """Drop Tools and stretch the other tabs across the row, or undo it.
+        """Drop Tools, put Run first and stretch the tabs across the row, or undo it.
 
         The two end stretches go to zero and the tabs take stretch one, so the
         tabs are the only thing that can take the width (a zero-stretch spacer
         still expands, and would otherwise claim a share of it); an Ignored
         width and equal stretch make the shares equal.
         """
+        order = TOUCH_TAB_KEYS if enabled else TAB_KEYS
+        for key in order:
+            self._row.removeWidget(self._buttons[key])
+        for offset, key in enumerate(order):
+            self._row.insertWidget(1 + offset, self._buttons[key])
         for key, button in self._buttons.items():
             if key == "tools":
                 button.setVisible(not enabled)
@@ -185,3 +195,9 @@ class ShellTabBar(QFrame):
     def buttons(self) -> dict[str, QToolButton]:
         """The tab buttons by key, for tests and for the command palette."""
         return dict(self._buttons)
+
+    def order(self) -> list[str]:
+        """The keys in the order the row shows them, hidden ones included."""
+        found = (self._row.itemAt(i).widget() for i in range(self._row.count()))
+        by_button = {button: key for key, button in self._buttons.items()}
+        return [by_button[w] for w in found if w in by_button]

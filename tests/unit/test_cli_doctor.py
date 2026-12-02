@@ -221,3 +221,11 @@ def test_a_broken_extra_still_lets_glider_start(capsys, monkeypatch):
     monkeypatch.setattr("importlib.import_module", _imports_except({"sounddevice": broken}))
     assert run_doctor() == 1
     assert "[FAIL] Audio" in capsys.readouterr().out
+
+
+def test_the_report_names_the_log_folder(capsys, monkeypatch, tmp_path):
+    """LL-43: where to find the log, for anyone reading a pasted report."""
+    monkeypatch.setattr("importlib.import_module", lambda name: object())
+    monkeypatch.setattr("glider.log_files.log_dir", lambda: tmp_path / "logs")
+    run_doctor()
+    assert f"Logs: {tmp_path / 'logs'}" in capsys.readouterr().out

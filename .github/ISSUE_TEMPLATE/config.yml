@@ -1,0 +1,8 @@
+# Blank issues stay enabled: GLIDER's Help > Report a Problem opens
+# issues/new?title=...&body=... with the version, OS, `glider doctor` output and
+# the end of the log already filled in, and that link needs the blank form.
+blank_issues_enabled: true
+contact_links:
+  - name: GLIDER user guide
+    url: https://github.com/LaingLab/GLIDER#readme
+    about: Setup, running experiments and the analysis tools.

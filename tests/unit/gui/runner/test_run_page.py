@@ -62,8 +62,42 @@ def test_parts_are_in_the_documented_order(qtbot, mock_core):
     assert page.objectName() == "piRunPage"
     layout = page.layout()
     parts = [layout.itemAt(i).widget() for i in range(layout.count())]
-    assert parts == [page.header, page.clock, page.devices, page.camera_slot, page.control]
-    assert layout.stretch(2) == 1
+    assert parts == [page.header, page.devices, page.camera_slot, page.control]
+    assert layout.stretch(1) == 1
+
+
+def test_the_clock_rides_on_the_header_row(qtbot, mock_core):
+    """LL-69: a line of its own cost the device tiles a row at 800x480."""
+    page = _page(qtbot, mock_core)
+    row = page.header._title_row
+    assert row.itemAt(0).widget() is page.clock
+    assert row.stretch(0) == 1
+
+
+def test_a_tile_tap_is_forwarded(qtbot, mock_core):
+    page = _page(qtbot, mock_core)
+    with qtbot.waitSignal(page.device_tapped) as signal:
+        page.devices.tile_tapped.emit("pump")
+    assert signal.args == ["pump"]
+
+
+@pytest.mark.parametrize(
+    ("state", "locked"),
+    [
+        ("RUNNING", True),
+        ("PAUSED", True),
+        ("INITIALIZING", True),
+        ("STOPPING", True),
+        ("READY", False),
+        ("IDLE", False),
+        ("ERROR", False),
+    ],
+)
+def test_pins_lock_for_the_whole_run(qtbot, mock_core, state, locked):
+    _real_session(mock_core)
+    page = _page(qtbot, mock_core)
+    page.update_state(state)
+    assert page.devices.pins_locked() is locked
 
 
 def test_the_header_and_control_are_touch_variants(qtbot, mock_core):
@@ -83,7 +117,7 @@ def test_update_state_reaches_header_control_devices_and_clock(qtbot, mock_core)
     assert page.clock.property("live") is True
 
     page.update_state("STOPPED")
-    assert page.header._pill.text() == "READY"
+    assert page.header._pill.text() == "DONE"  # the kiosk says the run ended
     assert not page.control.is_live
     assert not page.devices._poll.isActive()
     assert page.clock.property("live") is False

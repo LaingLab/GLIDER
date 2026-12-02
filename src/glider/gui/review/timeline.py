@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 
 from glider.analysis import markers as mk
 from glider.analysis.behavior.retrieval_session import STATES
+from glider.analysis.frame_rate import ASSUMED_FPS
 from glider.analysis.timeline import (
     BehaviorLane,
     Lane,
@@ -144,7 +145,7 @@ def _behavior_title(source: str) -> tuple[str, str]:
     if source == "ethogram":
         return "Classifier", "ethogram"
     if source.startswith("tracking"):
-        return f"Live state {source[len('tracking'):]}".strip(), "tracking · behavioral_state"
+        return f"Live state {source[len('tracking') :]}".strip(), "tracking · behavioral_state"
     return source, ""
 
 
@@ -404,7 +405,9 @@ class TimelineView(QWidget):
         return t is not None and t.frame_map is not None and t.end_ms > t.start_ms
 
     def fps(self) -> float:
-        return float(getattr(self._view, "fps", 0) or 30.0)
+        # The view's own rate (it flags, and the window shows, an assumed
+        # one); the stand-in only covers a bar with no session loaded yet.
+        return float(getattr(self._view, "fps", 0) or ASSUMED_FPS)
 
     def frame_bounds(self) -> tuple[int, int]:
         """``(first, last)`` frame the timeline covers.

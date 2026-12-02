@@ -181,6 +181,13 @@ def run_doctor() -> int:
         except Exception as e:  # noqa: BLE001 - a diagnostic must not fail on this
             report("warn", f"Inference device unknown: {e.__class__.__name__}: {e}")
 
+    try:
+        from glider.log_files import log_dir
+
+        print(f"  Logs: {log_dir()}")
+    except Exception as e:  # noqa: BLE001 - a diagnostic must not fail on this
+        print(f"  Logs: unknown ({e.__class__.__name__}: {e})")
+
     print("-" * 60)
     print(f"{failures} problem(s) found." if failures else "GLIDER is ready to run.")
     if fatal:

@@ -656,6 +656,9 @@ class CVProcessor:
         self._tracker: ObjectTracker | None = None
         self._identity: Any = None  # IdentityAssigner, built lazily when identity is on
         self._identity_key: tuple | None = None  # settings the assigner was built from
+        #: The source's frame rate, set by whoever feeds frames (camera, video
+        #: runner). Identity turns timestamp gaps into frame counts with it.
+        self._frame_rate: float | None = None
         #: Per-animal live behaviour classifier (AnimalBehaviorClassifiers).
         self._animal_classifier: Any = None
         self._animal_behavior_callbacks: list[Callable[[Any], None]] = []
@@ -794,8 +797,13 @@ class CVProcessor:
             s = self._settings
             # A snapshot: the dialog may edit the live settings' animals in place.
             self._identity_key = _identity_key(s)
-            # ponytail: fps isn't plumbed into CVProcessor; assume 30.
-            fps = 30.0
+            fps = self.frame_rate
+            if self._frame_rate is None:
+                logger.warning(
+                    "identity: no frame rate set for this source; assuming %g fps "
+                    "(relabel delays and gap counts are wrong at any other rate)",
+                    fps,
+                )
             self._identity = IdentityAssigner(
                 [a["name"] for a in s.animals],
                 mode=s.identity_mode,
@@ -806,6 +814,35 @@ class CVProcessor:
                 fps=fps,
             )
         return self._identity
+
+    @property
+    def frame_rate(self) -> float:
+        """The source's frame rate, or the 30 fps stand-in when none was set."""
+        from glider.analysis.frame_rate import ASSUMED_FPS
+
+        return self._frame_rate or ASSUMED_FPS
+
+    @property
+    def frame_rate_assumed(self) -> bool:
+        """True while :attr:`frame_rate` is the stand-in, not the source's own."""
+        return self._frame_rate is None
+
+    def set_frame_rate(self, fps: float | None) -> None:
+        """Tell the processor the rate of the frames it is fed.
+
+        Identity counts frames between timestamps at this rate and turns its
+        relabel delay (in seconds) into frames with it, so a 60 fps camera
+        under a 30 fps assumption relabels in half the time it was set to. An
+        assigner already built is updated in place: who is who is kept.
+        """
+        rate = float(fps) if fps and fps > 0 else None
+        with self._lock:
+            self._frame_rate = rate
+            if self._identity is not None:
+                self._identity.fps = self.frame_rate
+                self._identity.relabel_frames = round(
+                    self._settings.identity_relabel_s * self.frame_rate
+                )
 
     def clear_identity(self) -> None:
         """Forget who is who (the next trial names its animals afresh).

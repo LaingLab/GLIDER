@@ -117,6 +117,10 @@ class GliderCore:
         self._video_recording_enabled = True  # Auto-record video when camera connected
         self._annotated_video_enabled = True  # Also save annotated video with tracking overlays
         self._cv_processing_enabled = True  # Enable CV processing by default
+        # A rehearsal plays a video through the live path in place of the
+        # camera. Set while one is starting the run, so the tracking logger
+        # records it even on a machine with no camera connected.
+        self._rehearsal_feed = False
 
         # Flow timing anchors (monotonic, immune to wall-clock drift / NTP).
         # ``_flow_start_monotonic`` is captured the moment the flow engine
@@ -304,6 +308,20 @@ class GliderCore:
     def cv_processing_enabled(self, value: bool) -> None:
         """Enable or disable CV processing."""
         self._cv_processing_enabled = value
+
+    @property
+    def rehearsal_feed(self) -> bool:
+        """Whether the run about to start is fed by a rehearsal, not a camera.
+
+        Without it the tracking CSV was written only with a camera connected,
+        so a rehearsal on a machine with none -- the no-hardware demo, or a
+        lab laptop -- drove the hardware and recorded no tracking at all.
+        """
+        return self._rehearsal_feed
+
+    @rehearsal_feed.setter
+    def rehearsal_feed(self, value: bool) -> None:
+        self._rehearsal_feed = bool(value)
 
     @property
     def recording_enabled(self) -> bool:
@@ -1191,9 +1209,11 @@ class GliderCore:
                     logger.error(f"Failed to start audio recording: {e}")
                     failures.append(f"audio: {short_reason(e)}")
 
-        # Start tracking logger if CV processing enabled and camera is connected
+        # Start tracking logger if CV processing enabled and frames will arrive (a
+        # connected camera, or a rehearsal playing a video in its place)
         # (separate from video recording so tracking works even if video recording is disabled)
-        if self._cv_processing_enabled and self._camera_manager.is_connected:
+        frames_coming = self._camera_manager.is_connected or self._rehearsal_feed
+        if self._cv_processing_enabled and frames_coming:
             try:
                 # Hand the operator-supplied bodypart names over before start()
                 # so the keypoints CSV can label rows. Sourced from CVSettings

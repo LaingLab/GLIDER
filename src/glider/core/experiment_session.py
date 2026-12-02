@@ -167,6 +167,11 @@ class SessionMetadata:
     run_fields: list[RunField] = field(default_factory=list)
     run_values: dict[str, str] = field(default_factory=dict)
 
+    # Pins changed at the kiosk (LL-70): where the file came from, its hash
+    # before the first change, and each moved role's original pin. Empty -- and
+    # left out of the file -- until a pin is changed on the Pi.
+    kiosk_edits: dict[str, Any] = field(default_factory=dict)
+
     def reset_run_values(self) -> None:
         self.run_values = {f.key: f.default for f in self.run_fields}
 
@@ -175,7 +180,7 @@ class SessionMetadata:
         self.run_values = {f.key: self.run_values.get(f.key, f.default) for f in self.run_fields}
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        result = {
             "id": self.id,
             "name": self.name,
             "description": self.description,
@@ -195,6 +200,9 @@ class SessionMetadata:
             "active_subject_id": self.active_subject_id,
             "run_fields": [f.to_dict() for f in self.run_fields],
         }
+        if self.kiosk_edits:
+            result["kiosk_edits"] = self.kiosk_edits
+        return result
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "SessionMetadata":
@@ -220,6 +228,7 @@ class SessionMetadata:
             subjects=subjects,
             active_subject_id=data.get("active_subject_id"),
             run_fields=[RunField.from_dict(f) for f in data.get("run_fields", [])],
+            kiosk_edits=dict(data.get("kiosk_edits") or {}),
         )
         md.reset_run_values()
         return md
@@ -641,6 +650,10 @@ class ExperimentSession:
     def detach_file(self) -> None:
         """Forget the file this session came from, so the next save asks where."""
         self._file_path = None
+
+    def attach_file(self, file_path: str) -> None:
+        """Tie this session to *file_path* without writing it (crash recovery)."""
+        self._file_path = str(file_path)
 
     @property
     def name(self) -> str:
