@@ -7,6 +7,7 @@ QGraphicsProxyWidget.
 
 import sys
 
+import shiboken6
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
@@ -354,6 +355,11 @@ class NodeItem(QGraphicsRectItem):
         QTimer.singleShot(self.ACTIVE_LINGER_MS, lambda: self._clear_active(gen))
 
     def _clear_active(self, gen: int) -> None:
+        # The linger timer can't be tied to this item (a QGraphicsItem is not
+        # a QObject), so it can fire after the node was deleted or its file
+        # closed; touching the gone C++ item then raises from a timer slot.
+        if not shiboken6.isValid(self):
+            return
         if gen == self._active_gen and self._active:
             self._active = False
             self.update()

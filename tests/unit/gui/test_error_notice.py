@@ -46,7 +46,14 @@ def test_a_slot_exception_is_logged_and_shown_once(qtbot, notices, caplog):
         qtbot.waitUntil(lambda: len(caplog.records) >= 2, timeout=2000)
         qtbot.wait(50)
 
-    assert [r.exc_info[1].args[0] for r in caplog.records] == ["first", "second"]
+    # Only this test's own errors: a timer left over from an earlier test can
+    # fire inside this window and is logged here too.
+    ours = [
+        r.exc_info[1].args[0]
+        for r in caplog.records
+        if r.exc_info and r.exc_info[1].args and r.exc_info[1].args[0] in ("first", "second")
+    ]
+    assert ours == ["first", "second"]
     assert len(shown) == 1  # one notice a session
     title, text, _thread = shown[0]
     assert title == NOTICE_TITLE
