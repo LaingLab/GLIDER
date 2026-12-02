@@ -149,3 +149,44 @@ def test_an_unretrieved_task_error_is_shown_and_a_cancel_is_not(qtbot, caplog):
     finally:
         guard.uninstall()
         loop.close()
+
+
+def test_an_exception_ending_a_plain_thread_is_logged_and_shown(qtbot, notices, caplog):
+    """threading.excepthook, not sys.excepthook, sees these (LL-42)."""
+    guard, shown = notices
+
+    def worker() -> None:
+        _raise("thread died")
+
+    with caplog.at_level(logging.ERROR, logger="glider.gui.error_notice"):
+        thread = threading.Thread(target=worker, name="ll42-worker")
+        thread.start()
+        thread.join()
+        qtbot.waitUntil(lambda: bool(shown), timeout=2000)
+
+    assert "RuntimeError: thread died" in shown[0][1]
+    assert guard.summary == "RuntimeError: thread died"
+    record = next(r for r in caplog.records if "ll42-worker" in r.getMessage())
+    assert record.exc_info[1].args == ("thread died",)
+
+
+def test_uninstall_restores_the_thread_hook(qtbot):
+    previous = threading.excepthook
+    guard = UnexpectedErrorNotice(lambda title, text: None)
+    guard.install()
+    assert threading.excepthook != previous
+    guard.uninstall()
+    assert threading.excepthook == previous
+
+
+def test_the_notice_names_the_log_file(qtbot, tmp_path):
+    from glider import log_files
+    from glider.gui.error_notice import notice_text
+
+    log_files.stop_session_log()
+    try:
+        path = log_files.start_session_log(tmp_path)
+        assert str(path) in notice_text("RuntimeError: x")
+    finally:
+        log_files.stop_session_log()
+    assert "no log file" in notice_text("RuntimeError: x")

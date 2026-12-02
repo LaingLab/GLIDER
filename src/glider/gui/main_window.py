@@ -1447,9 +1447,58 @@ class MainWindow(QMainWindow):
         menu = QMenu(button)
         menu.addAction("User Guide", self._on_landing_guide)
         menu.addAction("Set up your lab…", self._on_lab_setup)
+        menu.addAction("Report a problem…", lambda: self._on_report_problem())
         button.setMenu(menu)
         self._help_button = button
         return button
+
+    def _on_report_problem(self, summary: str | None = None) -> None:
+        """Help -> Report a Problem: build the report and show it for review."""
+        from glider.gui.dialogs.report_problem_dialog import show_report_problem
+
+        title = f"Unexpected error: {summary}" if summary else ""
+        self._report_dialog = show_report_problem(self, summary=summary, title=title[:120])
+
+    def _on_show_logs(self) -> None:
+        """Help -> Show Logs: open the log folder in the file manager."""
+        from glider.gui.dialogs.report_problem_dialog import open_log_folder
+
+        if not open_log_folder():
+            from glider.log_files import log_dir
+
+            self._notify_user("Show logs", f"Could not open {log_dir()}", level="info")
+
+    def show_unexpected_error_notice(
+        self, title: str, message: str, summary: str | None = None
+    ) -> None:
+        """The session's one unexpected-error notice (gui/error_notice.py).
+
+        Non-modal and never stops anything (LL-42). On the desktop it carries
+        "Report a problem…" and "Show logs" (LL-43/48); the touch runner has
+        no room for dialogs and gets the notice bar, like any other warning.
+        """
+        if self._view_manager.is_runner_mode:
+            self._notify_user(title, message, level="warning")
+            return
+        logger.warning("%s: %s", title, message)
+
+        def _show() -> None:
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Icon.Warning)
+            box.setWindowTitle(title)
+            box.setText(message)
+            report = box.addButton("Report a problem…", QMessageBox.ButtonRole.ActionRole)
+            logs = box.addButton("Show logs", QMessageBox.ButtonRole.ActionRole)
+            box.addButton(QMessageBox.StandardButton.Close)
+            # ActionRole buttons close the box too; act on the one pressed.
+            report.clicked.connect(lambda: self._on_report_problem(summary))
+            logs.clicked.connect(self._on_show_logs)
+            box.setWindowModality(Qt.WindowModality.NonModal)
+            box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            self._error_notice_box = box
+            box.show()
+
+        QTimer.singleShot(0, _show)
 
     def _on_landing_guide(self) -> None:
         from PySide6.QtGui import QDesktopServices
@@ -2494,6 +2543,20 @@ class MainWindow(QMainWindow):
         check_updates_action = QAction("Check for &Updates…", self)
         check_updates_action.triggered.connect(lambda: self.check_for_updates(silent=False))
         help_menu.addAction(check_updates_action)
+
+        help_menu.addSeparator()
+
+        # Review-then-open: nothing leaves the machine until the user confirms
+        # in the dialog, and GitHub shows it once more before filing (LL-48).
+        report_action = QAction("&Report a Problem…", self)
+        report_action.setStatusTip("Open a pre-filled GitHub issue, after you review it")
+        report_action.triggered.connect(lambda: self._on_report_problem())
+        help_menu.addAction(report_action)
+
+        show_logs_action = QAction("Show &Logs", self)
+        show_logs_action.setStatusTip("Open the folder holding GLIDER's log files")
+        show_logs_action.triggered.connect(self._on_show_logs)
+        help_menu.addAction(show_logs_action)
 
         help_menu.addSeparator()
 

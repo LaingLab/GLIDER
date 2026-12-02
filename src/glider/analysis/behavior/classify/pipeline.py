@@ -22,6 +22,7 @@ Press ``q`` or ``ESC`` in the display window to stop early.
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 from dataclasses import dataclass, field
@@ -39,6 +40,8 @@ from glider.analysis.behavior.classify.threads import (
     VideoProducer,
 )
 from glider.analysis.behavior.model import BehaviorModel
+
+logger = logging.getLogger(__name__)
 
 
 def _is_hybrid_bundle(path) -> bool:
@@ -579,7 +582,9 @@ class LiveInferencePipeline:
             for t in threads:
                 t.join(timeout=2.0)
             # Surface any per-thread errors so the user knows what
-            # broke instead of staring at a silent exit.
+            # broke instead of staring at a silent exit. Logged, not
+            # printed: in the GUI stdout is a console nobody reads, and
+            # the log file is where a bug report looks (LL-43).
             for t in (
                 self.producer,
                 self.tracker,
@@ -588,7 +593,7 @@ class LiveInferencePipeline:
             ):
                 err = getattr(t, "error", None)
                 if err:
-                    print(f"[{t.name}] error: {err}")
+                    logger.error("Live inference thread %s failed: %s", t.name, err)
 
     def stop(self) -> None:
         """Signal all threads to exit cleanly. Safe to call from any thread."""
