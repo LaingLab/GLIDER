@@ -132,17 +132,25 @@ class _SpeedWorker(QObject):
     failed = Signal(object, str)  # video, reason
     finished = Signal()
 
-    def __init__(self, video: Path, pose_csv: Path, px_per_mm: float | None):
+    def __init__(
+        self,
+        video: Path,
+        pose_csv: Path,
+        px_per_mm: float | None,
+        fps: float | None = None,
+    ):
         super().__init__()
         self._video = Path(video)
         self._pose_csv = Path(pose_csv)
         self._px_per_mm = px_per_mm
+        # Read on the GUI thread by the window (see AnnotatorWindow._video_rate):
+        # opening the video with OpenCV here, on this thread, aborted the
+        # process intermittently. None falls back to the pose CSV's sidecar.
+        self._fps = fps
 
     def run(self) -> None:
         try:
-            session = load_session_speed(
-                self._pose_csv, px_per_mm=self._px_per_mm, video=self._video
-            )
+            session = load_session_speed(self._pose_csv, px_per_mm=self._px_per_mm, fps=self._fps)
         except Exception as e:  # noqa: BLE001 - reported, never fatal
             self.failed.emit(self._video, f"{type(e).__name__}: {e}")
         else:
@@ -242,6 +250,8 @@ class AnnotatorWindow(QMainWindow):
         self.speed_cache = SpeedCache()
         self._speed_threads: list[QThread] = []
         self._speed_workers: list[_SpeedWorker] = []
+        #: Each video's header frame rate, read once on this thread.
+        self._video_rates: dict[Path, float | None] = {}
 
         # Map proposed-clip index → the BehaviorZone it produced. This is
         # how a clip is recognised as "labeled" now that a saved zone's
@@ -1070,11 +1080,33 @@ class AnnotatorWindow(QMainWindow):
             self.speed_cache.fail(video, "no pose CSV for this video")
             return
         try:
-            session = load_session_speed(pose_csv, px_per_mm=self.px_per_mm.get(video), video=video)
+            session = load_session_speed(
+                pose_csv, px_per_mm=self.px_per_mm.get(video), fps=self._video_rate(video)
+            )
         except Exception as e:  # noqa: BLE001 - shown in the trace, never fatal
             self.speed_cache.fail(video, f"{type(e).__name__}: {e}")
             return
         self.speed_cache.store(video, session)
+
+    def _video_rate(self, video: Path) -> float | None:
+        """``video``'s own frame rate (its header), read here on the GUI thread.
+
+        The speed trace converts to cm/s with the rate scoring uses, the
+        video's, so the dart line falls where scoring's does. It is read here
+        and handed to the worker because opening a video with OpenCV from the
+        worker thread aborted the process intermittently. Only the header is
+        read, and once per video. None when the video can't be read; the
+        worker then falls back to the pose CSV's sidecar.
+        """
+        video = Path(video)
+        if video not in self._video_rates:
+            rate = None
+            if video.is_file():
+                from glider.analysis.behavior.classify import _video_fps
+
+                rate = _video_fps(video)
+            self._video_rates[video] = rate
+        return self._video_rates[video]
 
     def _ensure_speed_loaded(self, video: Path) -> None:
         """Start a background load for ``video`` if nothing has yet.
@@ -1093,7 +1125,9 @@ class AnnotatorWindow(QMainWindow):
             return
 
         thread = QThread(self)
-        worker = _SpeedWorker(video, pose_csv, self.px_per_mm.get(video))
+        worker = _SpeedWorker(
+            video, pose_csv, self.px_per_mm.get(video), fps=self._video_rate(video)
+        )
         worker.moveToThread(thread)
         thread.started.connect(worker.run)
         # Bound methods, so Qt drops the connections when this window is
