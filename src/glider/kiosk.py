@@ -135,7 +135,7 @@ def _fsync_dir(folder: Path) -> None:
     try:
         os.fsync(fd)
     except OSError:
-        pass
+        pass  # directory fsync is unsupported on some filesystems; best effort
     finally:
         os.close(fd)
 
