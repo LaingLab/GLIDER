@@ -167,6 +167,10 @@ def test_landing_new_stays_put_when_new_is_cancelled(main_window_factory, monkey
     w._landing_page.new_requested.emit()
 
     assert w._stack.currentIndex() == PAGE_LANDING
+    # pytest-qt closes the window before monkeypatch is undone, and closeEvent
+    # asks _check_save too: left patched, the close is refused, the shown
+    # window outlives its event loop, and the process dies at exit (127).
+    monkeypatch.undo()
 
 
 def test_landing_new_still_enters_the_experiment_tab(main_window_factory):
