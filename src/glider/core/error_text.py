@@ -123,9 +123,11 @@ def explain_error(exc: BaseException) -> tuple[str, str] | None:
         )
     if isinstance(exc, PermissionError):
         return (
-            f"GLIDER is not allowed to use {filename}."
-            if filename
-            else f"GLIDER was refused access: {text.rstrip('.')}.",
+            (
+                f"GLIDER is not allowed to use {filename}."
+                if filename
+                else f"GLIDER was refused access: {text.rstrip('.')}."
+            ),
             "Close any program that has it open, or choose a folder you can write to.",
         )
     if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
