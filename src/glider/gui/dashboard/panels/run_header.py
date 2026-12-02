@@ -59,6 +59,9 @@ class RunHeader(QWidget):
         self._core = core
         self._touch = touch
         self._state_name = "IDLE"
+        # Touch only: a run ended and nothing has started or loaded since, so
+        # the pill says DONE rather than going straight back to READY.
+        self._done = False
         self._missing: str | None = None
         self._ready = True  # board + flow, fed by RunControlPanel.readiness_changed
 
@@ -153,8 +156,26 @@ class RunHeader(QWidget):
         self._tags.set_trailing_text(f"→ {folder}" if folder else "")
 
     def update_state(self, state_name: str) -> None:
+        was_live = self._state_name in _LIVE or self._state_name == "STOPPING"
+        if state_name in _LIVE or state_name in _SHOWN_AS_IS:
+            self._done = False
+        elif was_live and self._touch:
+            self._done = True
         self._state_name = state_name
         self._apply_state()
+
+    def clear_done(self) -> None:
+        """Forget that a run just ended (another experiment was opened)."""
+        if self._done:
+            self._done = False
+            self._apply_state()
+
+    def add_leading(self, widget: QWidget) -> None:
+        """Put ``widget`` at the left of the pill's row (the Pi's run clock).
+
+        It takes the row's slack, so it should be one that tolerates any width.
+        """
+        self._title_row.insertWidget(0, widget, 1)
 
     def set_ready(self, ready: bool) -> None:
         """Whether a board and a runnable flow are in place (not the run fields)."""
@@ -224,6 +245,8 @@ class RunHeader(QWidget):
         )
         if live or self._state_name in _SHOWN_AS_IS:
             text = self._state_name
+        elif self._done:
+            text = "DONE"
         elif missing:
             text = "NEEDS DETAILS"
         elif not self._ready:

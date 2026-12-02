@@ -45,11 +45,11 @@ glider --builder    # Force Desktop (Builder / editor) mode
 ```
 
 !!! note "One mode per launch"
-    GLIDER runs in a single mode for the life of the process. You can switch
-    from Runner to Desktop while it is running (**⚙ › Switch to Desktop**; it is
-    refused while a run is live), but you cannot switch back to Runner without
-    restarting the app. On a dedicated Pi kiosk you normally never leave Runner
-    mode.
+    GLIDER runs in a single mode for the life of the process, and Runner mode
+    has no way into the desktop editor. To edit an experiment, open it in
+    GLIDER on a computer (or relaunch without `--runner`). On a Pi running
+    GLIDER OS, maintenance is done over SSH as the `pi` user; see
+    [Maintenance over SSH](pi-kiosk.md#maintenance-over-ssh).
 
 ## Where to start
 

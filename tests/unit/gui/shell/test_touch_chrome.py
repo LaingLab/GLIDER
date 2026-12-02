@@ -188,3 +188,20 @@ def test_touch_strip_is_a_tap_target_tall_and_desktop_stays_40(qtbot):
     assert strip.minimumHeight() == strip.maximumHeight() == 44
     strip.set_touch_mode(False)
     assert strip.minimumHeight() == strip.maximumHeight() == STRIP_HEIGHT
+
+
+def test_touch_tab_bar_puts_run_first_and_back(qtbot):
+    """LL-69: GLIDER OS's home screen is Run, so it is the kiosk's first tab."""
+    from glider.gui.shell.tab_bar import TAB_KEYS
+
+    bar = ShellTabBar()
+    qtbot.addWidget(bar)
+    bar.resize(800, 46)
+    bar.show()
+    bar.set_touch_mode(True)
+    assert bar.order() == ["run", "experiment", "dashboard", "tools"]
+    run, experiment = bar.buttons()["run"], bar.buttons()["experiment"]
+    bar.layout().activate()
+    assert run.x() < experiment.x()
+    bar.set_touch_mode(False)
+    assert bar.order() == list(TAB_KEYS)
