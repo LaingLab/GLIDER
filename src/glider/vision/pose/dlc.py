@@ -138,6 +138,11 @@ def write_pose_meta(pose: PoseData, csv_path: str | Path) -> Path:
     decode = pose.metadata.get("decode_warning") if pose.metadata else None
     if decode:
         payload["decode_warning"] = decode
+    # A segmentation or detection model's one "centroid" column: which point
+    # it is, since a mask centroid and a box centre differ on a curled animal.
+    point = pose.metadata.get("tracked_point") if pose.metadata else None
+    if point:
+        payload["tracked_point"] = point
     return _write_meta_payload(payload, csv_path)
 
 

@@ -68,6 +68,23 @@ class PoseModelSpec:
         return len(self.keypoint_names)
 
 
+#: YOLO tasks tracked as one point per animal rather than a skeleton. A
+#: segmentation or detection model is often what a lab already has -- the
+#: models/ shipped with GLIDER are detection models -- and the centre of the
+#: animal is all that zone time, distance and speed need.
+POINT_TASKS = frozenset({"segment", "detect"})
+
+#: The one bodypart a segmentation or detection model writes.
+CENTROID = "centroid"
+
+#: What a YOLO task other than pose / segment / detect is, for the refusal.
+_UNSUPPORTED_TASKS = {
+    "classify": "an image classification model: it labels whole frames and never "
+    "locates the animal",
+    "obb": "an oriented-box (OBB) model, which GLIDER does not track with",
+}
+
+
 @dataclass(frozen=True)
 class PoseModelMeta:
     """What a GUI needs to show about a model before running it.
@@ -75,11 +92,57 @@ class PoseModelMeta:
     ``keypoint_names`` is ``None`` for YOLO ``.pt`` weights: Ultralytics
     checkpoints record *class* names and a ``kpt_shape``, never body-part names.
     Callers must keep asking the operator to type those.
+
+    ``task`` is the Ultralytics task the checkpoint was trained for. Without it
+    a segmentation model read exactly like a pose checkpoint whose keypoint
+    count could not be read (``n_keypoints`` 0), and a batch run with made-up
+    names finished "successfully" with a CSV of nothing but NaN. DeepLabCut and
+    SLEAP models are always ``"pose"``; ``None`` means the checkpoint did not
+    say, which is treated as pose, as it always was.
     """
 
     kind: Literal["yolo", "dlc", "sleap"]
     n_keypoints: int
     keypoint_names: list[str] | None = None
+    task: str | None = "pose"
+
+    @property
+    def tracks_centroid(self) -> bool:
+        """True for a segmentation or detection model: one point, no bodyparts."""
+        return self.task in POINT_TASKS
+
+
+def unsupported_task_reason(model_name: str, task: str | None) -> str | None:
+    """Why a model of *task* cannot be tracked with, or ``None`` if it can.
+
+    Asked when the model is chosen and again before a batch starts, so a
+    classification checkpoint is refused up front instead of failing (or,
+    worse, writing empty CSVs) partway through an overnight run.
+    """
+    if task is None or task == "pose" or task in POINT_TASKS:
+        return None
+    what = _UNSUPPORTED_TASKS.get(task, f"a YOLO {task!r} model, which GLIDER does not track with")
+    return f"{model_name} is {what}. Choose a pose, segmentation or detection model."
+
+
+def point_keypoint_names(names, model_name: str, task: str | None) -> list[str]:
+    """The single bodypart name for a segmentation or detection run.
+
+    No names gives :data:`CENTROID`. One name is kept, so a caller that wants
+    the point under another label can have it. More than one is a mistake --
+    the model places one point per animal -- and is refused rather than
+    padded with columns that would always be empty.
+    """
+    names = [str(n) for n in (names or [])]
+    if not names:
+        return [CENTROID]
+    if len(names) == 1:
+        return names
+    raise PoseModelError(
+        f"{model_name} is a YOLO {task} model, which tracks one point per animal "
+        f"(its {CENTROID}), but {len(names)} bodypart names were given. Pass no "
+        "names, or one."
+    )
 
 
 def is_onnx_model(path: str | Path) -> bool:
@@ -336,12 +399,18 @@ def identify_pose_model(path: str | Path) -> PoseModelSpec:
     raise PoseModelError(f"{path} does not exist.")
 
 
-def _read_yolo_kpt_count(path: Path) -> int:
-    """Keypoint count off a YOLO checkpoint. Imports torch — never on the UI thread."""
+def _read_yolo_header(path: Path) -> tuple[int, str | None]:
+    """Keypoint count and task off a YOLO checkpoint.
+
+    Imports torch — never on the UI thread. One load serves both, since the
+    load is the part that takes seconds.
+    """
     from ultralytics import YOLO
 
-    shape = getattr(getattr(YOLO(str(path)), "model", None), "kpt_shape", None)
-    return int(shape[0]) if shape else 0
+    model = YOLO(str(path))
+    shape = getattr(getattr(model, "model", None), "kpt_shape", None)
+    task = getattr(model, "task", None)
+    return (int(shape[0]) if shape else 0), (str(task) if task else None)
 
 
 def read_pose_model_meta(path: str | Path) -> PoseModelMeta | None:
@@ -358,9 +427,14 @@ def read_pose_model_meta(path: str | Path) -> PoseModelMeta | None:
 
     if spec.kind == "yolo":
         try:
-            return PoseModelMeta(kind="yolo", n_keypoints=_read_yolo_kpt_count(spec.model_path))
+            n_keypoints, task = _read_yolo_header(spec.model_path)
         except Exception:
             return None
+        # A checkpoint with a keypoint head is a pose model whatever its task
+        # field says (or does not say).
+        if n_keypoints and task is None:
+            task = "pose"
+        return PoseModelMeta(kind="yolo", n_keypoints=n_keypoints, task=task)
 
     return PoseModelMeta(
         kind=spec.kind,
