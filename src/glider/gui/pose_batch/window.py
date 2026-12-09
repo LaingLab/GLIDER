@@ -1,8 +1,9 @@
 """Batch Pose Tracking window.
 
-Point it at directories of videos, pick a trained YOLO-pose ``.pt``, and it
-writes a DeepLabCut CSV beside each video by driving
-:func:`glider.vision.pose.batch.run_batch` on a QThread.
+Point it at directories of videos, pick a trained YOLO ``.pt`` -- pose,
+segmentation or detection -- and it writes a DeepLabCut CSV beside each video
+by driving :func:`glider.vision.pose.batch.run_batch` on a QThread. A
+segmentation or detection model writes one bodypart, its ``centroid``.
 
 Import cost: this module pulls in the pose stack, so ``MainWindow`` imports it
 lazily inside its menu handler rather than at startup.
@@ -16,8 +17,8 @@ import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QObject, QSettings, Qt, QThread, Signal
-from PySide6.QtGui import QAction
+from PySide6.QtCore import QObject, QSettings, Qt, QThread, QUrl, Signal
+from PySide6.QtGui import QAction, QDesktopServices
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -42,8 +43,10 @@ from PySide6.QtWidgets import (
 
 from glider.core.error_text import describe_failure
 from glider.core.experiment_types import ANALYSIS_PUP_RETRIEVAL, has_analysis
+from glider.gui.pose_batch._eta import EtaTracker, format_eta
 from glider.gui.pose_batch.calibration_table import CalibrationTable
 from glider.gui.qthreads import retire_thread
+from glider.gui.shell.app_shell import fit_window_to_screen
 from glider.gui.styles import colors
 from glider.gui.widgets.glider_progress import GliderProgress
 from glider.gui.widgets.tool_ui import (
@@ -62,7 +65,12 @@ from glider.gui.widgets.tool_ui import (
 from glider.vision.arena import ArenaCalibration, DegenerateArenaError
 from glider.vision.calibration_set import CalibrationSet, CalibrationSetError
 from glider.vision.pose import batch as batch_core
-from glider.vision.pose.spec import read_pose_model_meta
+from glider.vision.pose.spec import (
+    CENTROID,
+    POINT_TASKS,
+    read_pose_model_meta,
+    unsupported_task_reason,
+)
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from glider.vision.zones import ZoneConfiguration
@@ -70,7 +78,26 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 logger = logging.getLogger(__name__)
 
 _SETTINGS_PREFIX = "pose_batch/keypoints"
+#: Where the model picker last found a model, so the next pick starts there.
+_MODEL_DIR_KEY = "pose_batch/last_model_dir"
+
+#: Device choices: what the operator reads, and the value run_batch takes.
+_DEVICES = (
+    ("Automatic (GPU if there is one)", "auto"),
+    ("CPU (slow)", "cpu"),
+    ("NVIDIA GPU (CUDA)", "cuda"),
+    ("Apple GPU (MPS)", "mps"),
+)
+
+#: What a model that tracks one point per animal is told, by task.
+_POINT_HINTS = {
+    "segment": "Segmentation model: tracks each animal's centroid from its outline. "
+    "No bodyparts needed.",
+    "detect": "Detection model: tracks the centre of each animal's box. No bodyparts needed.",
+}
 _INVALID_STYLE = f"border: 1px solid {colors.ERROR};"
+_VIDEO_FORMAT = "%v / %m frames"
+_BATCH_FORMAT = "%v / %m videos"
 
 #: Every signal a batch, re-gate or export worker sends the window.
 _WORKER_SIGNALS = ("progress", "video_progress", "log", "finished", "failed")
@@ -91,6 +118,22 @@ def _disconnect_worker(worker) -> None:
                 signal.disconnect()
             except (RuntimeError, TypeError):
                 pass  # nothing was connected
+
+
+def _common_folder(videos) -> Path | None:
+    """The one folder holding every video's CSV, or None if there is no such.
+
+    The CSVs sit beside their videos, so for one folder that is the answer;
+    for a cohort in subfolders it is their shared parent. Videos on different
+    drives share nothing, and the first video's folder is shown instead.
+    """
+    folders = [Path(v).parent for v in videos]
+    if not folders:
+        return None
+    try:
+        return Path(os.path.commonpath([str(f) for f in folders]))
+    except ValueError:
+        return folders[0]
 
 
 class _Sources:
@@ -243,11 +286,13 @@ class PoseBatchWindow(QMainWindow):
         # stacked column; against the config/run split it left the config side
         # ~370px and clipped the weights field, the confidence spin box and
         # half the calibration table. The minimum stops a drag doing the same.
-        self.resize(1180, 900)
-        self.setMinimumWidth(940)
+        # Fitted to the screen rather than applied raw: 900 px is taller than
+        # a 1280x800 laptop, whose taskbar then hid the Track button.
+        fit_window_to_screen(self, size=(1180, 900), minimum=(940, 560))
 
         self._model_path: Path | None = None
         self._meta = None
+        self._eta = EtaTracker()
         self._videos: list[Path] = []
         self._run_videos: list[Path] = []
         self._calibrations = CalibrationSet()
@@ -416,12 +461,24 @@ class PoseBatchWindow(QMainWindow):
         self._cancel_button.setVisible(False)
         self._cancel_button.clicked.connect(self._cancel)
         top.addWidget(self._cancel_button)
+        # Where the finished batch put its CSVs: "Done" alone left people
+        # searching for files that had been beside their videos all along.
+        self._result_label = QLabel("")
+        set_text_role(self._result_label, "muted")
+        self._result_label.setVisible(False)
+        top.addWidget(self._result_label, 1)
+        self._open_folder_button = QPushButton("Open folder")
+        set_button_role(self._open_folder_button, "ghost")
+        self._open_folder_button.setVisible(False)
+        self._open_folder_button.clicked.connect(self._open_output_folder)
+        top.addWidget(self._open_folder_button)
+        self._output_folder: Path | None = None
         panel.addLayout(top)
         self._video_bar = QProgressBar()
-        self._video_bar.setFormat("%v / %m frames")
+        self._video_bar.setFormat(_VIDEO_FORMAT)
         panel.addWidget(self._video_bar)
         self._overall_bar = GliderProgress()
-        self._overall_bar.setFormat("%v / %m videos")
+        self._overall_bar.setFormat(_BATCH_FORMAT)
         panel.addWidget(self._overall_bar)
         self._progress_panel.setVisible(False)
         column.addWidget(self._progress_panel)
@@ -459,14 +516,20 @@ class PoseBatchWindow(QMainWindow):
         return footer
 
     def _update_settings_summary(self, *_args) -> None:
+        device = self._device_combo.currentData()
         active = [
             text
             for on, text in (
-                (self._filter_group.isChecked(), "Smoothing on"),
+                # Keypoint smoothing does not run for a one-point model, so
+                # the summary must not claim it does.
+                (
+                    self._filter_group.isChecked() and not self._tracks_centroid(),
+                    "Smoothing on",
+                ),
                 (self._overwrite.isChecked(), "Overwrite on"),
                 (self._require_gpu.isChecked(), "GPU required"),
                 (not self._recursive.isChecked(), "Subfolders off"),
-                (self._device_combo.currentText() != "auto", self._device_combo.currentText()),
+                (device != "auto", self._device_combo.currentText()),
                 (abs(self._conf_spin.value() - 0.25) > 1e-9, f"Conf {self._conf_spin.value():.2f}"),
             )
             if on
@@ -492,6 +555,9 @@ class PoseBatchWindow(QMainWindow):
         self._blocker_label.setVisible(not busy and bool(self._blocker_label.text()))
         if busy:
             self._progress_panel.setVisible(True)
+            # The last batch's outcome, not this pass's.
+            self._result_label.setVisible(False)
+            self._open_folder_button.setVisible(False)
         running = self._thread is not None
         self._cancel_button.setVisible(running)
         self._video_bar.setVisible(running)
@@ -510,7 +576,9 @@ class PoseBatchWindow(QMainWindow):
         # Shows the file name only; the full path is in the tooltip.
         self._model_field = QLineEdit()
         self._model_field.setReadOnly(True)
-        self._model_field.setPlaceholderText("Select a trained YOLO-pose .pt")
+        self._model_field.setPlaceholderText(
+            "Select a trained YOLO .pt (pose, segmentation or detection)"
+        )
         self._model_button = QPushButton("Choose model…")
         self._model_button.clicked.connect(self._choose_model)
 
@@ -542,7 +610,8 @@ class PoseBatchWindow(QMainWindow):
             "this batch writes, so a wrong order propagates downstream."
         )
         edit_schema.clicked.connect(self._edit_keypoint_schema)
-        card.add_row("Bodyparts", self._names_field, edit_schema)
+        self._edit_schema_button = edit_schema
+        self._names_row = card.add_row("Bodyparts", self._names_field, edit_schema)
 
         self._names_status = hint("Select a model to load its keypoints.")
         card.add(self._names_status)
@@ -565,8 +634,8 @@ class PoseBatchWindow(QMainWindow):
         column.setSpacing(10)
 
         self._device_combo = QComboBox()
-        self._device_combo.addItems(["auto", "cpu", "cuda", "mps"])
-        self._device_combo.setMaximumWidth(150)
+        for label, value in _DEVICES:
+            self._device_combo.addItem(label, value)
         column.addLayout(labelled_row("Device", self._device_combo))
 
         self._conf_spin = QDoubleSpinBox()
@@ -808,12 +877,31 @@ class PoseBatchWindow(QMainWindow):
             self._filter_window.setValue(value + 1)
 
     def _choose_model(self) -> None:
+        settings = QSettings()
+        start = settings.value(_MODEL_DIR_KEY, "")
+        start = start if isinstance(start, str) and Path(start).is_dir() else ""
         path, _ = QFileDialog.getOpenFileName(
-            self, "Select YOLO-pose weights", "", "PyTorch weights (*.pt)"
+            self,
+            "Select a YOLO model (pose, segmentation or detection)",
+            start,
+            "PyTorch weights (*.pt)",
         )
         if not path:
             return
+        settings.setValue(_MODEL_DIR_KEY, str(Path(path).parent))
+        self.set_model(Path(path))
+
+    def set_model(self, path: Path) -> None:
+        """Use *path* as the model, exactly as choosing it in the picker does.
+
+        Public so another tool can hand over a model it has just trained:
+        reading its metadata, the bodyparts and the Run gate all follow.
+        """
         self._model_path = Path(path)
+        # The previous model's metadata must not decide anything about this
+        # one -- a segmentation model's would hide the bodyparts of a pose one.
+        self._meta = None
+        self._sync_model_mode()
         self._model_field.setText(self._model_path.name)
         self._model_field.setToolTip(str(self._model_path))
         self._model_button.setText("Change model…")
@@ -1308,16 +1396,62 @@ class PoseBatchWindow(QMainWindow):
             self._meta_thread = None
             self._meta_worker = None
 
+    def _model_task(self) -> str | None:
+        """The model's YOLO task, once its metadata has been read."""
+        task = getattr(self._meta, "task", None)
+        return task if isinstance(task, str) else None
+
+    def _tracks_centroid(self) -> bool:
+        """True for a segmentation or detection model: one point, no bodyparts."""
+        return self._model_task() in POINT_TASKS
+
+    def _model_refusal(self) -> str | None:
+        """Why the chosen model cannot be tracked with, or None."""
+        if self._model_path is None:
+            return None
+        return unsupported_task_reason(self._model_path.name, self._model_task())
+
+    def _sync_model_mode(self) -> None:
+        """Show the bodyparts row and keypoint options only where they apply."""
+        point = self._tracks_centroid()
+        for i in range(self._names_row.count()):
+            widget = self._names_row.itemAt(i).widget()
+            if widget is not None:
+                widget.setVisible(not point)
+        self._filter_group.setEnabled(not point)
+        self._filter_group.setToolTip(
+            "A segmentation or detection model tracks one point, so there are no "
+            "keypoints to smooth."
+            if point
+            else "Writes the smoothed result as the main CSV and keeps the raw "
+            "inference alongside it as *_raw.csv."
+        )
+
     def _apply_meta(self, meta) -> None:
         """Resolve bodypart names: remembered -> model's own -> generated."""
         self._meta = meta
         self._stop_meta_thread()
+        self._sync_model_mode()
+
+        refusal = self._model_refusal()
+        if refusal:
+            self._names_field.setText("")
+            self._names_status.setText(refusal)
+            self._validate()
+            return
+        if self._tracks_centroid():
+            # Never the remembered names: those belong to a pose model, and
+            # applying them is what let a segmentation run write all-NaN CSVs.
+            self._names_field.setText("")
+            self._names_status.setText(_POINT_HINTS[self._model_task()])
+            self._validate()
+            return
 
         remembered = self._remembered_names()
         if remembered:
             names, source = remembered, "remembered from your last run"
         elif meta is not None and meta.keypoint_names:
-            names, source = list(meta.keypoint_names), f"read from the model ({meta.source})"
+            names, source = list(meta.keypoint_names), f"read from the model ({meta.kind})"
         elif meta is not None and meta.n_keypoints:
             names = [f"kp{i}" for i in range(meta.n_keypoints)]
             source = (
@@ -1415,11 +1549,16 @@ class PoseBatchWindow(QMainWindow):
 
         names = self._current_names()
         expected = getattr(self._meta, "n_keypoints", None)
+        point = self._tracks_centroid()
 
         problem = None
         names_bad = False
         if self._model_path is None:
             problem = "Select a model."
+        elif self._model_refusal():
+            problem = self._model_refusal()
+        elif point:
+            pass  # one point per animal, named by the batch: nothing to enter
         elif not names:
             problem = "Enter the bodypart names, in the model's keypoint order."
             names_bad = True
@@ -1438,11 +1577,17 @@ class PoseBatchWindow(QMainWindow):
             # this replaces the old line check rather than adding to it.
             no_arena = self._calibrations.missing_arenas(self._videos)
             if no_arena:
-                problem = f"{len(no_arena)} video(s) still need an arena drawn."
+                problem = (
+                    f"{len(no_arena)} video(s) still need an arena drawn: the arena "
+                    "sets the scale (px per cm) and filters out detections outside it."
+                )
 
         self._names_field.setStyleSheet(_INVALID_STYLE if names_bad else "")
         self._steps.set_progress(
-            model_ok=self._model_path is not None and bool(names) and not names_bad,
+            model_ok=self._model_path is not None
+            and not self._model_refusal()
+            and (point or bool(names))
+            and not names_bad,
             videos=len(self._videos),
             arenas=len(self._videos) - len(self._calibrations.missing_arenas(self._videos)),
         )
@@ -1516,7 +1661,7 @@ class PoseBatchWindow(QMainWindow):
     # ------------------------------------------------------------------
 
     def _filter_settings(self):
-        if not self._filter_group.isChecked():
+        if not self._filter_group.isChecked() or self._tracks_centroid():
             return None
         window = self._filter_window.value()
         return batch_core.FilterSettings(
@@ -1543,8 +1688,11 @@ class PoseBatchWindow(QMainWindow):
         self._start_worker()
 
     def _start_worker(self) -> None:
-        names = self._current_names()
-        device = self._device_combo.currentText()
+        point = self._tracks_centroid()
+        # A one-point model's bodypart is named by the batch; whatever the
+        # field holds (it is hidden) must not reach it.
+        names = [] if point else self._current_names()
+        device = self._device_combo.currentData()
 
         from glider.gui.pose_batch.worker import PoseBatchWorker
         from glider.vision.arena_gate import ArenaGateSettings
@@ -1555,7 +1703,13 @@ class PoseBatchWindow(QMainWindow):
         self._add_log(f"Starting {len(self._videos)} video(s)…")
         self._overall_bar.setRange(0, len(self._videos))
         self._overall_bar.setValue(0)
+        self._overall_bar.setFormat(_BATCH_FORMAT)
         self._video_bar.setRange(0, 0)
+        self._video_bar.setFormat(_VIDEO_FORMAT)
+        self._eta.start_batch(len(self._videos))
+        self._result_label.setVisible(False)
+        self._open_folder_button.setVisible(False)
+        self._output_folder = None
 
         self._worker = PoseBatchWorker(
             self._videos,
@@ -1583,6 +1737,10 @@ class PoseBatchWindow(QMainWindow):
                 else None
             ),
             litter_size=self._litter_spin.value(),
+            model_task=self._model_task(),
+            # Zones are scored from one bodypart. A pose model's default is
+            # body_center; a one-point model has only its centroid.
+            zone_keypoint=CENTROID if point else None,
         )
         self._thread = QThread(self)
         self._worker.moveToThread(self._thread)
@@ -1628,6 +1786,8 @@ class PoseBatchWindow(QMainWindow):
             self._steps.set_tracking((index + 1, total))
             if 0 <= index < len(self._run_videos):
                 self._video_label.setText(self._run_videos[index].name)
+            self._eta.start_video(index)
+            self._show_eta()
         self._overall_bar.setRange(0, total)
         # The batch counts the video in flight ("2 of 5", as the step strip does).
         self._overall_bar.setValue(index + 1 if self._thread is not None else index)
@@ -1638,14 +1798,28 @@ class PoseBatchWindow(QMainWindow):
         # total == 0 means OpenCV couldn't report a frame count: show a busy bar.
         self._video_bar.setRange(0, total)
         self._video_bar.setValue(done)
+        if self._thread is not None:
+            self._eta.frames(done, total)
+            self._show_eta()
+
+    def _show_eta(self) -> None:
+        """Put the time left on both bars, once there is enough to estimate it."""
+        for bar, base, seconds in (
+            (self._video_bar, _VIDEO_FORMAT, self._eta.video_seconds_left()),
+            (self._overall_bar, _BATCH_FORMAT, self._eta.batch_seconds_left()),
+        ):
+            eta = format_eta(seconds)
+            bar.setFormat(f"{base} · {eta}" if eta else base)
 
     def _on_finished(self, result) -> None:
         if self._from_retired_worker():
             return
         self._overall_bar.setValue(self._overall_bar.maximum())
+        self._overall_bar.setFormat(_BATCH_FORMAT)
         self._video_bar.setRange(0, 1)
         self._video_bar.setValue(1)
-        if result.completed:
+        self._video_bar.setFormat(_VIDEO_FORMAT)
+        if result.completed and not self._tracks_centroid():
             self._remember_names(self._current_names())
         if result.failed:
             self._status.set_state("warn", f"{len(result.failed)} failed")
@@ -1655,7 +1829,20 @@ class PoseBatchWindow(QMainWindow):
             self._status.set_state("idle", "Cancelled")
         for video, message in result.failed:
             self._add_log(f"FAILED {video.name}: {message}")
+        if result.completed:
+            n = len(result.completed)
+            self._output_folder = _common_folder(result.completed)
+            done = f"Done: {n} CSV{'s' if n != 1 else ''} written beside their videos"
+            self._result_label.setText(done)
+            self._result_label.setToolTip(str(self._output_folder or ""))
+            self._result_label.setVisible(True)
+            self._open_folder_button.setVisible(self._output_folder is not None)
+            self._add_log(f"{done}, in {self._output_folder}." if self._output_folder else done)
         self._teardown_thread()
+
+    def _open_output_folder(self) -> None:
+        if self._output_folder is not None:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(self._output_folder)))
 
     def _on_failed(self, message: str) -> None:
         if self._from_retired_worker():
