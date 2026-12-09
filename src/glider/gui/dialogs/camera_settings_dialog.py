@@ -1033,7 +1033,7 @@ class CameraSettingsDialog(QDialog):
             ok = self._camera_manager.set_led_power(value)
         except ValueError as e:
             self._led_power_label.setText(f"{value}% (rejected)")
-            QMessageBox.warning(self, "LED Power Out of Range", str(e))
+            QMessageBox.warning(self, "LED Power Out of Range", f"LED power was not changed: {e}")
             return
         if not ok:
             self._led_power_label.setText(f"{value}% (failed)")
@@ -1057,7 +1057,7 @@ class CameraSettingsDialog(QDialog):
             ok = self._camera_manager.set_ewl_focus(value)
         except ValueError as e:
             self._ewl_focus_label.setText(f"{value} (rejected)")
-            QMessageBox.warning(self, "EWL Focus Out of Range", str(e))
+            QMessageBox.warning(self, "EWL Focus Out of Range", f"EWL focus was not changed: {e}")
             return
         if not ok:
             self._ewl_focus_label.setText(f"{value} (failed)")
@@ -1130,6 +1130,9 @@ class CameraSettingsDialog(QDialog):
         self._camera_settings.resolution = self._resolution_combo.currentData()
         self._camera_settings.fps = self._fps_spin.value()
 
+        # auto_exposure is the flag the camera reads; left at its default True,
+        # unticking Auto never reached the camera.
+        self._camera_settings.auto_exposure = self._auto_exposure_cb.isChecked()
         if self._auto_exposure_cb.isChecked():
             self._camera_settings.exposure = -1
         else:

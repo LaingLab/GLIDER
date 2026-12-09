@@ -25,6 +25,7 @@ import numpy as np
 import pandas as pd
 
 from glider.analysis.ethogram import UNSCORED
+from glider.analysis.frame_rate import ASSUMED_FPS, assumed_fps_note
 
 if TYPE_CHECKING:
     from glider.vision.pose.pups import PupTracks
@@ -154,6 +155,18 @@ def _subject_rows(tracking: pd.DataFrame) -> pd.DataFrame:
     return rows.drop_duplicates(subset="frame").sort_values("frame")
 
 
+def _first_video_frame(metadata: dict, frames: pd.Series) -> int:
+    """The tracking ``frame`` value of video frame 0.
+
+    A logger that numbered rows by the video's own frame index says so in a
+    ``# Frame Index: video`` header, and its frames are the video's. Older
+    files counted frames from 1 (or 0) from whenever the logger started.
+    """
+    if str(metadata.get("Frame Index", "")).strip().lower() == "video":
+        return 0
+    return 1 if len(frames) and frames.min() >= 1 else 0
+
+
 def _tracking_fps(tracking: pd.DataFrame) -> float | None:
     """Frames per second from the tracking CSV's own frame and elapsed_ms columns.
 
@@ -170,6 +183,24 @@ def _tracking_fps(tracking: pd.DataFrame) -> float | None:
     frames = float(pairs["frame"].iloc[-1] - pairs["frame"].iloc[0])
     elapsed = float(pairs["elapsed_ms"].iloc[-1] - pairs["elapsed_ms"].iloc[0])
     return frames / elapsed * 1000.0 if frames > 0 and elapsed > 0 else None
+
+
+def _tracking_times(tracking: pd.DataFrame) -> tuple[np.ndarray, np.ndarray] | None:
+    """``(frames, elapsed_ms)`` from every tracking row, rising, or None.
+
+    Every row, not only the subject's: a frame the animal was not tracked in
+    still happened at its time. A clock step back sets aside only the rows
+    that stepped back, as :func:`glider.analysis.timeline.build_frame_map` does.
+    """
+    if not {"frame", "elapsed_ms"}.issubset(tracking.columns):
+        return None
+    pairs = tracking[["frame", "elapsed_ms"]].apply(pd.to_numeric, errors="coerce").dropna()
+    pairs = pairs.drop_duplicates(subset="frame").sort_values("frame")
+    frames = pairs["frame"].to_numpy(dtype=float)
+    ms = pairs["elapsed_ms"].to_numpy(dtype=float)
+    rising = ms > np.maximum.accumulate(np.concatenate([[-np.inf], ms[:-1]]))
+    frames, ms = frames[rising], ms[rising]
+    return (frames, ms) if len(frames) >= 2 else None
 
 
 def _find_upward(start: Path, name: str) -> Path | None:
@@ -193,6 +224,33 @@ def _find_upward(start: Path, name: str) -> Path | None:
     return None
 
 
+def _recorded_or_moved(recorded: str, folder: Path, what: str) -> Path | None:
+    """The file ``run.json`` recorded, or the same file where it moved to.
+
+    The manifest holds absolute paths, and a project adoption
+    (``core/adopt.py``) moves the video and pose CSV into ``sessions/<id>/``
+    without rewriting it -- the outputs themselves are never edited. The file
+    keeps its name, and it lands in the session folder above the run's own,
+    so it is looked for by name a few folders up. A name, not a stem: the
+    search can only ever find this file, never another animal's.
+    """
+    path = Path(recorded)
+    try:
+        if path.is_file():
+            return path
+    except OSError:
+        pass  # unreachable path counts as missing
+    # The manifest may have been written on another OS; take the last
+    # component either way.
+    name = recorded.replace("\\", "/").rsplit("/", 1)[-1]
+    found = _find_upward(folder, name) if name else None
+    if found is not None:
+        logger.info("the %s recorded in run.json has moved; using %s", what, found)
+    else:
+        logger.info("the %s recorded in run.json is unreachable: %s", what, recorded)
+    return found
+
+
 def find_session_video(ethogram_csv: Path | str, pose_path: Path | None = None) -> Path | None:
     """A video whose frame *n* is this session's frame *n*, if one exists.
 
@@ -211,11 +269,9 @@ def find_session_video(ethogram_csv: Path | str, pose_path: Path | None = None) 
 
     recorded = (read_run_manifest(folder) or {}).get("video")
     if recorded:
-        try:
-            if Path(recorded).is_file():
-                return Path(recorded)
-        except OSError:
-            logger.info("the video recorded in run.json is unreachable: %s", recorded)
+        found = _recorded_or_moved(str(recorded), folder, "video")
+        if found is not None:
+            return found
 
     stem = folder.name
     roots = [pose_path.parent] if pose_path is not None else []
@@ -260,12 +316,9 @@ def find_session_poses(ethogram_csv: Path | str) -> Path | None:
     manifest = read_run_manifest(folder) or {}
     recorded = manifest.get("pose_csv")
     if recorded:
-        path = Path(recorded)
-        try:
-            if path.is_file():
-                return path
-        except OSError:
-            logger.info("the pose CSV recorded in run.json is unreachable: %s", recorded)
+        found = _recorded_or_moved(str(recorded), folder, "pose CSV")
+        if found is not None:
+            return found
 
     beside = sorted(folder.glob("*DLC_*.csv"))
     if beside:
@@ -315,6 +368,10 @@ class SessionView:
     frames: np.ndarray  # the frame index each row describes
     fps: float
     xy: np.ndarray | None = None  # (n_frames, k, 2) poses, if a CSV was found
+    # True while ``fps`` is ASSUMED_FPS because nothing the session carries
+    # (run.json, the pose sidecar, the tracking times, the video header)
+    # recorded a rate. The viewer must say so; see ``fps_note``.
+    fps_assumed: bool = False
     keypoint_names: list[str] = field(default_factory=list)
     resolution: tuple[int, int] | None = None
     px_per_mm: float | None = None
@@ -348,6 +405,36 @@ class SessionView:
     # purpose: ``centroid()`` averages every keypoint, so a pup there would
     # drag the adult's centre toward the litter.
     pups: PupTracks | None = None
+    # When each frame really happened, ``(frames, ms)`` rising, where the
+    # session knows: a live recording's tracking, or the frame map of the
+    # recording an ethogram was paired with. Without it a frame is 1 / fps
+    # long. With one session-wide fps instead, an epoch in a stretch where the
+    # camera ran at half rate reported twice its seconds and half its speed.
+    frame_times: tuple[np.ndarray, np.ndarray] | None = None
+    # The last frame the tracking logged at all, tracked or not; None for an
+    # ethogram (every frame has a row).
+    last_logged_frame: int | None = None
+
+    def ms_of_frames(self, frames) -> np.ndarray:
+        """Milliseconds at each frame, on the session's own clock.
+
+        Only differences mean anything: without :attr:`frame_times` this is
+        ``frames / fps``. Outside the known frames it carries on at ``fps``
+        rather than clamping, so a span past the ends is not squashed to 0.
+        """
+        frames = np.asarray(frames, dtype=float)
+        period = 1000.0 / self.fps if self.fps else 0.0
+        if self.frame_times is None:
+            return frames * period
+        known_f, known_ms = self.frame_times
+        out = np.interp(frames, known_f, known_ms)
+        out = np.where(frames < known_f[0], known_ms[0] - (known_f[0] - frames) * period, out)
+        return np.where(frames > known_f[-1], known_ms[-1] + (frames - known_f[-1]) * period, out)
+
+    def span_s(self, start_frame: int, stop_frame: int) -> float:
+        """Seconds from the start of ``start_frame`` to the start of ``stop_frame``."""
+        a, b = self.ms_of_frames([start_frame, stop_frame])
+        return float(b - a) / 1000.0
 
     @property
     def has_labels(self) -> bool:
@@ -400,10 +487,12 @@ class SessionView:
         from glider.analysis.behavior.classify import read_run_manifest
 
         manifest_fps = _finite((read_run_manifest(ethogram_csv.parent) or {}).get("fps"))
+        known = bool(manifest_fps and manifest_fps > 0)
         view = cls(
             labels=labels,
             frames=frames,
-            fps=manifest_fps if manifest_fps and manifest_fps > 0 else 30.0,
+            fps=manifest_fps if known else ASSUMED_FPS,
+            fps_assumed=not known,
             source=ethogram_csv,
             speed_px=speed_px,
             speed_cm_s=speed_cm_s,
@@ -446,12 +535,16 @@ class SessionView:
         else:
             labels = [""] * len(frames)
 
+        rate = _tracking_fps(tracking) or session.frame_rate
         view = cls(
             labels=labels,
             frames=frames,
-            fps=float(_tracking_fps(tracking) or session.frame_rate or 30.0),
+            fps=float(rate or ASSUMED_FPS),
+            fps_assumed=not rate,
             source=Path(session.directory),
-            first_video_frame=1 if len(every_frame) and every_frame.min() >= 1 else 0,
+            first_video_frame=_first_video_frame(session.metadata, every_frame),
+            frame_times=_tracking_times(tracking),
+            last_logged_frame=int(every_frame.max()) if len(every_frame) else None,
         )
         from glider.analysis._io import keypoints_beside
 
@@ -468,7 +561,13 @@ class SessionView:
         view.px_per_mm = _recording_scale(session.metadata, view.resolution)
         if view.px_per_mm and "distance_mm" in rows.columns:
             distance = pd.to_numeric(rows["distance_mm"], errors="coerce").to_numpy(dtype=float)
-            view.speed_cm_s = distance * view.fps / _MM_PER_CM
+            # Each row's distance is since that animal's previous row, which
+            # is N frames back with "process every N frames" or after a
+            # detection gap, and those frames may have come at a changing
+            # camera rate: speed is the distance over the real time since the
+            # row before (_row_seconds). Taking it as one nominal frame's step
+            # gave N times the true speed and distance.
+            view.speed_cm_s = distance / view._row_seconds() / _MM_PER_CM
         return view
 
     @classmethod
@@ -489,9 +588,16 @@ class SessionView:
             if not source.load(video):
                 raise SessionViewError(f"{video.name} could not be opened as a video")
             n, fps = int(source.frame_count), float(source.fps)
+            fps_known = source.fps_known
         finally:
             source.release()
-        view = cls(labels=[UNSCORED] * n, frames=np.arange(n), fps=fps, source=video)
+        view = cls(
+            labels=[UNSCORED] * n,
+            frames=np.arange(n),
+            fps=fps,
+            fps_assumed=not fps_known,
+            source=video,
+        )
         poses = pose_csv if pose_csv is not None else find_pose_csv(video)
         if poses is not None:
             view._load_poses(video, poses)
@@ -608,12 +714,25 @@ class SessionView:
         try:
             self.video_path = path
             self.video_frames = int(source.frame_count)
+            # Nothing else recorded a rate, but the video's header does: that
+            # is a measurement, where the stand-in is not.
+            if self.fps_assumed and source.fps_known:
+                self.fps = float(source.fps)
+                self.fps_assumed = False
             # The video is the authority on its own size; a pose sidecar that
             # never recorded one no longer costs the arena.
             if self.resolution is None and all(source.resolution):
                 self.resolution = source.resolution
         finally:
             source.release()
+
+    @property
+    def fps_note(self) -> str | None:
+        """What to tell the user about the rate, or None when it was recorded."""
+        if not self.fps_assumed:
+            return None
+        name = self.source.name if self.source is not None else "this session"
+        return assumed_fps_note(name)
 
     @property
     def video_is_aligned(self) -> bool:
@@ -628,7 +747,10 @@ class SessionView:
         """
         if not self.video_frames or self.n_rows == 0:
             return False
-        expected = int(self.frames[-1]) - self.first_video_frame + 1
+        # The last frame logged, not the last one the animal was tracked in:
+        # a recording stopped after the animal was lost is still aligned.
+        last = self.last_logged_frame if self.last_logged_frame is not None else self.frames[-1]
+        expected = int(last) - self.first_video_frame + 1
         return abs(self.video_frames - expected) <= _ALIGNMENT_SLACK
 
     def _load_poses(self, ethogram_csv: Path, pose_csv: Path | str | None) -> None:
@@ -651,6 +773,7 @@ class SessionView:
         recorded_fps = fps_for_csv(Path(pose_csv))
         if recorded_fps:
             self.fps = float(recorded_fps)
+            self.fps_assumed = False
         self.pose_path = Path(pose_csv)
         self.resolution = resolution_for_csv(self.pose_path)
         if self.keypoint_names:
@@ -703,8 +826,8 @@ class SessionView:
         # frame indices, not the row count (which is 1/stride of the frames).
         if not self.fps or self.n_rows == 0:
             return 0.0
-        span = int(self.frames[-1]) - int(self.frames[0]) + self._row_stride()
-        return span / self.fps
+        first = int(self.frames[0])
+        return self.span_s(first, int(self.frames[-1]) + self._row_stride())
 
     def centroid(self) -> np.ndarray | None:
         """Per-frame body centre, or None without poses.
@@ -812,7 +935,7 @@ class SessionView:
         start_frame, end_frame = sorted((int(start_frame), int(end_frame)))
         rows = np.where((self.frames >= start_frame) & (self.frames <= end_frame))[0]
         labels = [self.labels[i] for i in rows]
-        duration = (end_frame - start_frame + 1) / self.fps if self.fps else 0.0
+        duration = self.span_s(start_frame, end_frame + 1) if self.fps else 0.0
 
         bouts = self._bout_table(labels, compute_intervals, compute_bouts, frames=self.frames[rows])
         distance, mean_speed, peak_speed = self._locomotion(start_frame, end_frame)
@@ -863,8 +986,9 @@ class SessionView:
                 columns=["state", "n_bouts", "total_s", "fraction", "mean_s", "median_s"]
             )
         # The rows are emitted at the classifier's cadence, not per frame, so
-        # timestamps come from the frame indices rather than the row count.
-        elapsed_ms = np.asarray(frames, dtype=float) / self.fps * 1000.0
+        # timestamps come from the frame indices rather than the row count --
+        # at the time each frame really happened, where the session knows it.
+        elapsed_ms = self.ms_of_frames(frames)
         tracking = pd.DataFrame(
             {"object_id": 0, "behavioral_state": labels, "flow_elapsed_ms": elapsed_ms}
         )
@@ -930,15 +1054,29 @@ class SessionView:
         if rows.size == 0:
             return None
         speeds = self.speed_cm_s[rows]
-        speeds = speeds[np.isfinite(speeds)]
-        if speeds.size == 0:
+        seconds = self._row_seconds()[rows]
+        keep = np.isfinite(speeds) & np.isfinite(seconds)
+        speeds, seconds = speeds[keep], seconds[keep]
+        if speeds.size == 0 or not seconds.sum() > 0:
             return None
-        # cm/s sampled per row; each row covers one row-period of the session.
-        rows_per_second = self.fps / max(1, self._row_stride())
-        if rows_per_second <= 0:
-            return None
-        distance = float(speeds.sum() / rows_per_second)
-        return distance, float(speeds.mean()), float(speeds.max())
+        # cm/s sampled per row; each row covers its own stretch of the session
+        # (one row-period at a steady rate), so the distance and the mean are
+        # weighted by it.
+        distance = float((speeds * seconds).sum())
+        return distance, distance / float(seconds.sum()), float(speeds.max())
+
+    def _row_seconds(self) -> np.ndarray:
+        """How long each row covers: the time since the row before it.
+
+        The first row, with nothing before it, gets one row-period.
+        """
+        nominal = self._row_stride() / self.fps if self.fps else 0.0
+        if self.n_rows == 0:
+            return np.zeros(0)
+        # ms_of_frames is frames / fps without frame times, so a row after a
+        # gap of N frames covers N frames either way.
+        ms = self.ms_of_frames(self.frames)
+        return np.concatenate([[nominal], np.maximum(np.diff(ms), 0.0) / 1000.0])
 
     def _row_stride(self) -> int:
         """Frames between consecutive ethogram rows (the classifier cadence)."""

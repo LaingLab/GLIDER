@@ -5,8 +5,11 @@ Provides timestamped logging of all device states during experiment execution.
 """
 
 import asyncio
+import contextlib
 import csv
 import logging
+import os
+import threading
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
@@ -20,6 +23,12 @@ if TYPE_CHECKING:
     from glider.vision.zones import ZoneConfiguration
 
 logger = logging.getLogger(__name__)
+
+# Rows between fsyncs of the device-state CSV. Every row is flushed to the OS
+# already; this bounds what a power cut (the Pi kiosk's usual way of stopping)
+# can take with it to ~10 s at the 100 ms default, without an SD-card fsync
+# per row. Same trade-off as the tracking and event logs.
+_FSYNC_INTERVAL_ROWS = 100
 
 
 class DataRecorder:
@@ -70,6 +79,18 @@ class DataRecorder:
         # the flow_elapsed_ms column, rows after carry the offset.
         self._flow_anchor: float | None = None
         self._sample_task: asyncio.Task | None = None
+        # Rows come from the flow loop (sampling task, stop) and from the GUI
+        # loop (record_at_frame); with the flow loop thread on
+        # (core/flow_loop.py) those are two threads sharing one csv writer.
+        # Held around every write and the close, never across an await.
+        self._write_lock = threading.Lock()
+        # The periodic fsync runs on a helper thread (record_at_frame writes
+        # from the GUI thread, and an SD-card fsync takes tens of ms). Held
+        # around that fsync and the close, so the descriptor cannot be closed
+        # and its number reused underneath it.
+        self._sync_lock = threading.Lock()
+        self._sync_pending = False
+        self._rows_since_fsync = 0
         self._device_columns: list[str] = []
         # Devices whose state_columns() raised or returned something
         # malformed. They fall back to a single column, and
@@ -481,6 +502,9 @@ class DataRecorder:
             # Write metadata and headers
             self._write_metadata(experiment_name, session)
             self._file.flush()
+            self._rows_since_fsync = 0
+            # The header says what the run was; have it on disk from the start.
+            self._fsync_now()
 
             # Start sampling task only when the recorder is timer-driven.
             # In camera-driven mode the per-frame record_at_frame() calls
@@ -603,11 +627,12 @@ class DataRecorder:
             elapsed_ms=elapsed_ms,
             flow_elapsed_cell=flow_elapsed_cell,
         )
-        if self._writer is None:
-            return  # stop() closed the file while the row was being built
-
-        self._writer.writerow(row)
-        self._file.flush()
+        with self._write_lock:
+            if self._writer is None:
+                return  # stop() closed the file while the row was being built
+            self._writer.writerow(row)
+            self._file.flush()
+            self._fsync_if_due()
 
     async def record_at_frame(self, frame_no: int, frame_ts: float) -> None:
         """
@@ -641,11 +666,12 @@ class DataRecorder:
             elapsed_ms=elapsed_ms,
             flow_elapsed_cell=flow_elapsed_cell,
         )
-        if self._writer is None:
-            return  # stop() closed the file while the row was being built
-
-        self._writer.writerow(row)
-        self._file.flush()
+        with self._write_lock:
+            if self._writer is None:
+                return  # stop() closed the file while the row was being built
+            self._writer.writerow(row)
+            self._file.flush()
+            self._fsync_if_due()
 
     async def stop(self) -> Path | None:
         """
@@ -657,23 +683,105 @@ class DataRecorder:
         if not self._recording:
             return None
 
-        # Cancel sampling task
-        if self._sample_task:
-            self._sample_task.cancel()
-            try:
-                await self._sample_task
-            except asyncio.CancelledError:
-                pass
-            self._sample_task = None
-
-        # Write final sample while _recording is still True
         try:
-            await self._record_sample()
-        except Exception:
-            pass
+            on_own_loop = await self._stop_sampling()
+            # Write final sample while _recording is still True. Not when
+            # stopping from another loop (the e-stop fallback for a wedged
+            # flow loop): the device reads would wait on that loop.
+            if on_own_loop:
+                try:
+                    await self._record_sample()
+                except Exception:
+                    logger.warning(
+                        "Could not write the final sample before stopping", exc_info=True
+                    )
+        finally:
+            # Whatever happened above, the run is over: a recorder left
+            # "recording" refuses the next start, and that run silently has no
+            # device-state CSV.
+            self._recording = False
+            with self._write_lock:
+                file_path = self._finish_file()
+        return file_path
 
-        self._recording = False
+    async def _stop_sampling(self) -> bool:
+        """Stop the sampling task; True if it ran on the calling loop.
 
+        From another loop -- an e-stop run on the GUI loop because the flow
+        loop stopped answering -- the task can be neither awaited (it belongs
+        to that loop) nor cancelled directly (Task.cancel is not thread-safe),
+        so its cancellation is posted to its own loop.
+        """
+        task, self._sample_task = self._sample_task, None
+        if task is None:
+            return True
+        task_loop = task.get_loop()
+        if task_loop is not asyncio.get_running_loop():
+            with contextlib.suppress(RuntimeError):  # that loop has closed
+                task_loop.call_soon_threadsafe(task.cancel)
+            return False
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        return True
+
+    def _fsync_now(self) -> None:
+        if self._file is None:
+            return
+        try:
+            os.fsync(self._file.fileno())
+        except (OSError, ValueError):
+            logger.debug("DataRecorder: os.fsync failed", exc_info=True)
+
+    def _fsync_if_due(self) -> None:
+        """Count a written row; every ``_FSYNC_INTERVAL_ROWS``, fsync off-thread."""
+        self._rows_since_fsync += 1
+        if self._rows_since_fsync < _FSYNC_INTERVAL_ROWS or self._sync_pending:
+            return
+        self._rows_since_fsync = 0
+        self._sync_pending = True
+        threading.Thread(
+            target=self._background_fsync,
+            args=(self._file,),
+            name="data-recorder-fsync",
+            daemon=True,
+        ).start()
+
+    def _background_fsync(self, file: Any) -> None:
+        """fsync *file* off the write path, unless it has been closed since."""
+        try:
+            with self._sync_lock:
+                if file is self._file and not file.closed:
+                    os.fsync(file.fileno())
+        except (OSError, ValueError):
+            logger.debug("DataRecorder: background os.fsync failed", exc_info=True)
+        finally:
+            self._sync_pending = False
+
+    def _finish_file(self) -> Path | None:
+        """Write the footer and close the file. Called under the write lock."""
+        try:
+            self._write_footer()
+        finally:
+            # Close file, even if a footer row failed: an open handle keeps
+            # the CSV locked on Windows.
+            if self._file:
+                with self._sync_lock:
+                    try:
+                        self._file.flush()
+                        self._fsync_now()  # the footer marks a clean end; keep it
+                    except (OSError, ValueError):
+                        logger.debug("DataRecorder: final flush failed", exc_info=True)
+                    self._file.close()
+                    self._file = None
+                    self._writer = None
+
+        file_path = self._file_path
+        logger.info(f"Stopped recording. Data saved to {file_path}")
+
+        return file_path
+
+    def _write_footer(self) -> None:
         # Write footer
         if self._writer:
             # Warnings a device only learned during the run — a serial link
@@ -698,17 +806,6 @@ class DataRecorder:
             self._writer.writerow(["# End Time", end_time.isoformat()])
             self._writer.writerow(["# Duration (s)", f"{duration:.2f}"])
 
-        # Close file
-        if self._file:
-            self._file.close()
-            self._file = None
-            self._writer = None
-
-        file_path = self._file_path
-        logger.info(f"Stopped recording. Data saved to {file_path}")
-
-        return file_path
-
     async def record_event(self, event_name: str, details: str = "") -> None:
         """
         Record a custom event in the data file.
@@ -724,5 +821,8 @@ class DataRecorder:
         elapsed_ms = (now - self._start_time).total_seconds() * 1000 if self._start_time else 0
 
         # Write event as a comment row
-        self._writer.writerow([f"# EVENT: {event_name}", f"{elapsed_ms:.1f}ms", details])
-        self._file.flush()
+        with self._write_lock:
+            if self._writer is None:
+                return
+            self._writer.writerow([f"# EVENT: {event_name}", f"{elapsed_ms:.1f}ms", details])
+            self._file.flush()

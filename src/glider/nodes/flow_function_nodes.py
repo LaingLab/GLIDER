@@ -309,15 +309,23 @@ class FunctionCallNode(GliderNode):
         function_name = self.setting("function_name")
         logger.info(f"FunctionCall: invoking '{function_name}'")
 
-        if self._function_runner is not None:
-            try:
-                await self._function_runner.execute()
-                logger.info(f"FunctionCall: '{function_name}' complete")
-            except Exception as e:
-                logger.error(f"FunctionCall error: {e}")
-                self._error = str(e)
-        else:
-            logger.warning(f"FunctionCall: no runner for function '{function_name}'")
+        # A function that failed or never reached its EndFunction raises rather
+        # than carrying on to "next": the steps after a call assume the call
+        # did its work, and the exception is how the engine learns to stop the
+        # run (GliderCore._on_flow_error).
+        if self._function_runner is None:
+            self.set_error(f"No function bound for '{function_name}'")
+            raise RuntimeError(f"FunctionCall: no runner for function '{function_name}'")
+        try:
+            completed = await self._function_runner.execute()
+        except Exception as e:
+            self.set_error(str(e))
+            raise
+        if not completed:
+            self.set_error(f"Function '{function_name}' did not complete")
+            raise RuntimeError(f"FunctionCall: '{function_name}' did not complete")
+        self.clear_error()
+        logger.info(f"FunctionCall: '{function_name}' complete")
 
         await self._fire_exec_output("next")
 

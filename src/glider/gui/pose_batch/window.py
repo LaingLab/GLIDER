@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from glider.core.error_text import describe_failure
 from glider.core.experiment_types import ANALYSIS_PUP_RETRIEVAL, has_analysis
 from glider.gui.pose_batch.calibration_table import CalibrationTable
 from glider.gui.qthreads import retire_thread
@@ -70,6 +71,26 @@ logger = logging.getLogger(__name__)
 
 _SETTINGS_PREFIX = "pose_batch/keypoints"
 _INVALID_STYLE = f"border: 1px solid {colors.ERROR};"
+
+#: Every signal a batch, re-gate or export worker sends the window.
+_WORKER_SIGNALS = ("progress", "video_progress", "log", "finished", "failed")
+
+
+def _disconnect_worker(worker) -> None:
+    """Cut every connection from ``worker``'s signals (to this window)."""
+    import warnings
+
+    for name in _WORKER_SIGNALS:
+        signal = getattr(worker, name, None)
+        if signal is None:
+            continue
+        with warnings.catch_warnings():
+            # PySide6 warns, rather than raising, when nothing is connected.
+            warnings.simplefilter("ignore", RuntimeWarning)
+            try:
+                signal.disconnect()
+            except (RuntimeError, TypeError):
+                pass  # nothing was connected
 
 
 class _Sources:
@@ -230,6 +251,11 @@ class PoseBatchWindow(QMainWindow):
         self._videos: list[Path] = []
         self._run_videos: list[Path] = []
         self._calibrations = CalibrationSet()
+        # Videos whose calibration the operator removed along with the video
+        # (Remove / Remove All). They have left the batch, so without this the
+        # master write could not tell them from videos that are merely not
+        # listed this time -- whose entries it must keep.
+        self._removed_from_master: set[Path] = set()
         # Side of the centre zone written for any video with a drawn arena.
         # Follows whatever the operator last chose in the arena dialog.
         self._zone_cm = 10.0
@@ -859,6 +885,7 @@ class PoseBatchWindow(QMainWindow):
         selected = self._cal_table.selected_videos()
         for video in selected:
             self._excluded.add(video)
+            self._removed_from_master.add(video)
             self._calibrations.discard(video)
             self._calibrations.discard_arena(video)
         if selected:
@@ -877,6 +904,7 @@ class PoseBatchWindow(QMainWindow):
             if answer != QMessageBox.StandardButton.Yes:
                 return
         for video in {*self._videos, *self._calibrations.videos()}:
+            self._removed_from_master.add(video)
             self._calibrations.discard(video)
             self._calibrations.discard_arena(video)
         self._excluded.clear()
@@ -913,7 +941,8 @@ class PoseBatchWindow(QMainWindow):
             QMessageBox.warning(
                 self,
                 "Cannot Open Video",
-                f"{video.name} could not be opened to draw its arena.",
+                f"{video.name} could not be opened to draw its arena. Check the video "
+                "plays in a video player, or pick another one.",
             )
             return
 
@@ -923,6 +952,10 @@ class PoseBatchWindow(QMainWindow):
             existing = self._calibrations.get_arena(video)
             if existing is not None:
                 dialog.set_arena(existing)
+            # The centre zone is one size for the whole batch. Opening at the
+            # dialog's own default reset it on every accept, so a 15 cm zone set
+            # on the first video became 10 cm after confirming any other.
+            dialog.zone_spin.setValue(self._zone_cm)
             if dialog.exec() == QDialog.DialogCode.Accepted:
                 arena = dialog.calibration()
                 if arena is not None:
@@ -1150,7 +1183,15 @@ class PoseBatchWindow(QMainWindow):
         except CalibrationSetError as e:
             # Never half-apply: leave the current state alone and say why.
             self._add_log(f"Could not read {path.name}: {e}")
-            QMessageBox.warning(self, "Calibration File", str(e))
+            QMessageBox.warning(
+                self,
+                "Calibration File",
+                describe_failure(
+                    f"Could not load {path.name}; nothing was changed",
+                    str(e),
+                    next_step="Fix or replace the calibration file, then load it again.",
+                ),
+            )
             return
 
         # Not a hand-rolled two-map update: the confirmed state is a third map
@@ -1203,13 +1244,39 @@ class PoseBatchWindow(QMainWindow):
 
     def _write_master(self, path: Path) -> bool:
         """Write the master file. Reports and returns False on failure."""
+        # The file is shared by a whole cohort, but this batch may list only
+        # part of it (Add Files on a few, subfolders unticked), and Session
+        # Review reads every video's arena from it. So start from what is on
+        # disk and replace only what this window has authority over: the
+        # listed videos and the ones the operator removed. Videos from folders
+        # visited earlier this session stay out unless the file already
+        # names them.
+        merged = CalibrationSet()
+        if self._exists(path):
+            try:
+                merged = CalibrationSet.load(path, known_videos=self._videos)
+            except CalibrationSetError as e:
+                # Already unreadable to every consumer, so there is nothing
+                # left in it to keep; write the batch as before.
+                self._add_log(f"Replacing unreadable {path.name}: {e}")
+        described = [*self._videos, *merged.videos()]
+        for video in {*self._videos, *self._removed_from_master}:
+            merged.discard(video)
+            merged.discard_arena(video)
+        merged.merge(self._calibrations.subset(described))
         try:
-            # Only the listed batch: the set can also hold videos from folders
-            # visited earlier this session, which this file does not describe.
-            self._calibrations.subset(self._videos).save(path, model=self._model_path)
+            merged.save(path, model=self._model_path)
         except (OSError, ValueError) as e:
             self._add_log(f"Could not write {path}: {e}")
-            QMessageBox.critical(self, "Master File", f"Could not write the calibration file:\n{e}")
+            QMessageBox.critical(
+                self,
+                "Master File",
+                describe_failure(
+                    f"Could not write the calibration file {path}",
+                    e,
+                    next_step="Choose a folder you can write to, then save again.",
+                ),
+            )
             return False
         self._loaded_master = path
         return True
@@ -1541,7 +1608,22 @@ class PoseBatchWindow(QMainWindow):
             self._status.set_state("warn", "Cancelling")
             self._add_log("Cancelling after the current frame…")
 
+    def _from_retired_worker(self) -> bool:
+        """Whether the signal being handled came from a worker no longer ours.
+
+        Closing disconnects a retired worker, but a signal it queued just
+        before that is still delivered. A direct call (no sender) is ours.
+        """
+        sender = self.sender()
+        if sender is None:
+            return False
+        return not any(
+            sender is w for w in (self._worker, self._regate_worker, self._export_worker)
+        )
+
     def _on_progress(self, index: int, total: int) -> None:
+        if self._from_retired_worker():
+            return
         if self._thread is not None:  # the batch, not a re-gate or export
             self._steps.set_tracking((index + 1, total))
             if 0 <= index < len(self._run_videos):
@@ -1551,11 +1633,15 @@ class PoseBatchWindow(QMainWindow):
         self._overall_bar.setValue(index + 1 if self._thread is not None else index)
 
     def _on_video_progress(self, done: int, total: int) -> None:
+        if self._from_retired_worker():
+            return
         # total == 0 means OpenCV couldn't report a frame count: show a busy bar.
         self._video_bar.setRange(0, total)
         self._video_bar.setValue(done)
 
     def _on_finished(self, result) -> None:
+        if self._from_retired_worker():
+            return
         self._overall_bar.setValue(self._overall_bar.maximum())
         self._video_bar.setRange(0, 1)
         self._video_bar.setValue(1)
@@ -1572,9 +1658,19 @@ class PoseBatchWindow(QMainWindow):
         self._teardown_thread()
 
     def _on_failed(self, message: str) -> None:
+        if self._from_retired_worker():
+            return
         self._status.set_state("error", "Failed")
         self._add_log(f"Batch could not start: {message}")
-        QMessageBox.critical(self, "Batch Pose Tracking", message)
+        QMessageBox.critical(
+            self,
+            "Batch Pose Tracking",
+            describe_failure(
+                "The batch could not run",
+                message,
+                next_step="Check the model file and the video folder, then start again.",
+            ),
+        )
         self._teardown_thread()
 
     def _teardown_thread(self) -> None:
@@ -1617,7 +1713,10 @@ class PoseBatchWindow(QMainWindow):
         self._overall_bar.setRange(0, len(videos))
         self._overall_bar.setValue(0)
 
-        self._regate_worker = RegateWorker(videos, self._calibrations)
+        # A snapshot of this batch's entries, not the live set: an arena redrawn
+        # or copied mid-run would otherwise gate the videos still queued with
+        # an outline the run was not started with.
+        self._regate_worker = RegateWorker(videos, self._calibrations.subset(videos))
         self._regate_thread = QThread(self)
         self._regate_worker.moveToThread(self._regate_thread)
         self._regate_thread.started.connect(self._regate_worker.run)
@@ -1634,15 +1733,27 @@ class PoseBatchWindow(QMainWindow):
         self._regate_thread.start()
 
     def _on_regate_finished(self, gated: int, skipped: int) -> None:
+        if self._from_retired_worker():
+            return
         self._overall_bar.setValue(self._overall_bar.maximum())
         self._add_log(f"Re-gated {gated}, skipped {skipped}.")
         self._status.set_state("warn" if skipped else "ok", "Done")
         self._teardown_regate()
 
     def _on_regate_failed(self, message: str) -> None:
+        if self._from_retired_worker():
+            return
         self._status.set_state("error", "Failed")
         self._add_log(f"Re-gate could not run: {message}")
-        QMessageBox.critical(self, "Re-gate tracked CSVs", message)
+        QMessageBox.critical(
+            self,
+            "Re-gate tracked CSVs",
+            describe_failure(
+                "Re-gating could not run",
+                message,
+                next_step="Check the tracked CSV folder, then run it again.",
+            ),
+        )
         self._teardown_regate()
 
     def _teardown_regate(self) -> None:
@@ -1690,15 +1801,27 @@ class PoseBatchWindow(QMainWindow):
         self._export_thread.start()
 
     def _on_export_finished(self, exported: int, skipped: int) -> None:
+        if self._from_retired_worker():
+            return
         self._overall_bar.setValue(self._overall_bar.maximum())
         self._add_log(f"Exported {exported}, skipped {skipped}.")
         self._status.set_state("warn" if skipped else "ok", "Done")
         self._teardown_export()
 
     def _on_export_failed(self, message: str) -> None:
+        if self._from_retired_worker():
+            return
         self._status.set_state("error", "Failed")
         self._add_log(f"Export could not run: {message}")
-        QMessageBox.critical(self, "Export multi-animal DLC CSV", message)
+        QMessageBox.critical(
+            self,
+            "Export multi-animal DLC CSV",
+            describe_failure(
+                "The export could not run",
+                message,
+                next_step="Check the tracked CSVs and the output folder, then export again.",
+            ),
+        )
         self._teardown_export()
 
     def _teardown_export(self) -> None:
@@ -1710,19 +1833,42 @@ class PoseBatchWindow(QMainWindow):
 
     def closeEvent(self, event):
         """Never let a running batch outlive its window."""
+        # Closing cancels the batch, so ask: an overnight run stopped by a
+        # stray close is a morning lost (finished videos are kept either way).
+        # Only a window on screen is closed by a person; a hidden one is being
+        # torn down by code, which has nobody to ask.
+        if self._thread is not None and self._worker is not None and self.isVisible():
+            answer = QMessageBox.question(
+                self,
+                "Stop tracking?",
+                "A batch is still running. Closing this window stops it; videos "
+                "already finished are kept and a re-run resumes from the rest."
+                " Stop the batch and close?",
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                event.ignore()
+                return
         # Cancel lands only between frames, and the re-gate/export have no
         # cancel at all, so a thread still running is parked until it ends
         # (retire_thread) rather than joined or destroyed.
+        #
+        # The window is kept and reopened, so a parked worker's signals must
+        # be cut first: otherwise its late finished() runs the teardown
+        # against whatever run the reopened window has started since, and its
+        # progress lands on that run's bars.
         if self._thread is not None and self._worker is not None:
             self._worker.cancel()
+            _disconnect_worker(self._worker)
             retire_thread(self._thread, self._worker)
             self._thread = None
             self._worker = None
         if self._regate_thread is not None:
+            _disconnect_worker(self._regate_worker)
             retire_thread(self._regate_thread, self._regate_worker, timeout_ms=0)
             self._regate_thread = None
             self._regate_worker = None
         if self._export_thread is not None:
+            _disconnect_worker(self._export_worker)
             retire_thread(self._export_thread, self._export_worker, timeout_ms=0)
             self._export_thread = None
             self._export_worker = None

@@ -24,6 +24,7 @@ and apply size policies without an extra wrapping container.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -38,6 +39,8 @@ from glider.vision.video_source import ExactFrameReader
 
 if TYPE_CHECKING:
     from glider.gui.behavior.annotator.capture_cache import VideoCaptureCache
+
+logger = logging.getLogger(__name__)
 
 
 class ClipPlayer(QLabel):
@@ -72,7 +75,7 @@ class ClipPlayer(QLabel):
         self._start_frame: int = 0
         self._end_frame: int = 0
         self._current_frame: int = 0
-        self._fps: float = 30.0
+        self._fps: float = 30.0  # replaced by every set_clip
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._on_tick)
 
@@ -88,9 +91,12 @@ class ClipPlayer(QLabel):
         video_path: str | Path,
         start_frame: int,
         end_frame: int,
-        fps: float = 30.0,
+        fps: float | None = None,
     ) -> bool:
         """Switch to a new clip and start playing it on loop.
+
+        ``fps`` is the playback rate; None plays at the video's own header
+        rate, and only a header with none falls back to 30 fps (logged).
 
         Returns True on success. Returns False (and shows a placeholder
         message) if the video can't be opened.
@@ -98,13 +104,16 @@ class ClipPlayer(QLabel):
         try:
             import cv2  # noqa: F401
         except ImportError:
-            self._stop_timer()
+            self.release()
             self.setText("OpenCV not installed.\n\npip install opencv-python")
             return False
 
         path = Path(video_path)
         if not path.exists():
-            self._stop_timer()
+            # Drop the previous clip's capture, not just its timer: a trim drag
+            # on this clip calls set_loop_bounds, which would otherwise seek
+            # and show the *previous* video's frames under this clip's indices.
+            self.release()
             self.setText(f"clip not found:\n{path.name}")
             return False
 
@@ -119,7 +128,7 @@ class ClipPlayer(QLabel):
                 # unknown" and rewinds once rather than trusting a stale count.
                 self._reader = ExactFrameReader(self._cap)
             except OSError:
-                self._stop_timer()
+                self.release()  # see the missing-file branch above
                 self.setText(f"couldn't open\n{path.name}")
                 return False
         else:
@@ -132,12 +141,24 @@ class ClipPlayer(QLabel):
 
         self._start_frame = max(0, int(start_frame))
         self._end_frame = max(self._start_frame + 1, int(end_frame))
+        if fps is None:
+            fps = self._header_fps()
         self._fps = float(max(fps, 1e-3))
         self._seek_to_start()
 
         interval = max(int(round(1000.0 / self._fps)), 1)
         self._timer.start(interval)
         return True
+
+    def _header_fps(self) -> float:
+        """The open capture's own frame rate, or 30 when its header has none."""
+        import cv2
+
+        rate = float(self._cap.get(cv2.CAP_PROP_FPS) or 0.0) if self._cap is not None else 0.0
+        if rate > 0 and rate == rate:  # not NaN
+            return rate
+        logger.warning("%s has no frame rate in its header; playing at 30 fps", self._cap_path)
+        return 30.0
 
     def set_loop_bounds(self, start_frame: int, end_frame: int) -> None:
         """Change the loop range ``[start_frame, end_frame)`` in place.
@@ -253,5 +274,6 @@ class ClipPlayer(QLabel):
         try:
             if self._capture_cache is None and self._cap is not None:
                 self._cap.release()
-        except Exception:
+        # __del__ may run at interpreter exit, when logging is unsafe.
+        except Exception:  # noqa: S110
             pass

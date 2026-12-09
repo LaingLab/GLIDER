@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from glider.core import flow_clock
 from glider.core.data_recorder import DataRecorder
+from glider.core.error_text import short_reason
 from glider.core.event_logger import DeviceEventLogger
 from glider.core.experiment_session import (
     ConnectionConfig,
@@ -34,7 +35,7 @@ from glider.vision.cv_processor import CVProcessor, CVSettings
 from glider.vision.multi_camera_manager import MultiCameraManager
 from glider.vision.multi_video_recorder import MultiVideoRecorder
 from glider.vision.tracking_logger import TrackingDataLogger
-from glider.vision.video_recorder import VideoRecorder
+from glider.vision.video_recorder import ACTIVE_STATES, VideoRecorder
 
 if TYPE_CHECKING:
     from glider.plugins.plugin_manager import PluginManager
@@ -101,6 +102,11 @@ class GliderCore:
         self._initialized = False
         self._shutting_down = False
         self._experiment_lock = asyncio.Lock()
+        # Bumped by every emergency_stop. The e-stop does not take the
+        # experiment lock (it must never wait), so a start that is connecting
+        # hardware compares this before and after each await to learn that it
+        # was e-stopped underneath and must not carry on to RUNNING.
+        self._estop_count = 0
         # Strong references to fire-and-forget tasks (flow teardown, event
         # recording). asyncio only weakly references tasks; without retaining
         # them here, a task like _handle_flow_complete — which drives all
@@ -111,6 +117,10 @@ class GliderCore:
         self._video_recording_enabled = True  # Auto-record video when camera connected
         self._annotated_video_enabled = True  # Also save annotated video with tracking overlays
         self._cv_processing_enabled = True  # Enable CV processing by default
+        # A rehearsal plays a video through the live path in place of the
+        # camera. Set while one is starting the run, so the tracking logger
+        # records it even on a machine with no camera connected.
+        self._rehearsal_feed = False
 
         # Flow timing anchors (monotonic, immune to wall-clock drift / NTP).
         # ``_flow_start_monotonic`` is captured the moment the flow engine
@@ -149,6 +159,13 @@ class GliderCore:
         self._camera_manager.on_error(lambda msg: self._notify_error("camera", RuntimeError(msg)))
         self._multi_camera_manager.on_error(
             lambda cid, msg: self._notify_error(f"camera:{cid}", RuntimeError(msg))
+        )
+        # A writer that dies mid-run (disk full, share dropped) otherwise only
+        # reaches the log while the run carries on recording nothing.
+        self._video_recorder.set_error_callback(lambda exc: self._notify_error("video", exc))
+        self._multi_video_recorder.set_error_callback(lambda exc: self._notify_error("video", exc))
+        self._tracking_logger.set_writer_error_callback(
+            lambda exc: self._notify_error("tracking", exc)
         )
         self._flow_engine.on_flow_complete(self._on_flow_complete)
         self._flow_engine.on_node_update(self._on_node_update)
@@ -291,6 +308,20 @@ class GliderCore:
     def cv_processing_enabled(self, value: bool) -> None:
         """Enable or disable CV processing."""
         self._cv_processing_enabled = value
+
+    @property
+    def rehearsal_feed(self) -> bool:
+        """Whether the run about to start is fed by a rehearsal, not a camera.
+
+        Without it the tracking CSV was written only with a camera connected,
+        so a rehearsal on a machine with none -- the no-hardware demo, or a
+        lab laptop -- drove the hardware and recorded no tracking at all.
+        """
+        return self._rehearsal_feed
+
+    @rehearsal_feed.setter
+    def rehearsal_feed(self, value: bool) -> None:
+        self._rehearsal_feed = bool(value)
 
     @property
     def recording_enabled(self) -> bool:
@@ -656,13 +687,25 @@ class GliderCore:
             Loaded session
         """
         logger.info(f"Loading session from {file_path}")
+        return self.adopt_session(self.read_session_file(file_path), file_path)
 
+    def read_session_file(self, file_path: str | Path) -> ExperimentSession:
+        """Parse a ``.glider`` file into a session without making it current.
+
+        Lets a caller check everything it derives from the file (zones, say)
+        before :meth:`adopt_session` swaps it in, so a file that fails halfway
+        does not leave the old experiment half-replaced.
+        """
+        return self._read_session_file(file_path)
+
+    def adopt_session(self, session: ExperimentSession, source: str | Path) -> ExperimentSession:
+        """Make an already-read *session* the current one, as a load does."""
         # Clear the flow engine to reset state
         self._flow_engine.clear()
 
-        self._session = self._read_session_file(file_path)
+        self._session = session
         self._session.on_state_change(self._notify_state_change)
-        self._apply_vision_settings(self._session.vision, file_path)
+        self._apply_vision_settings(self._session.vision, source)
         self._notify_session_change()
         return self._session
 
@@ -677,7 +720,9 @@ class GliderCore:
         """
         from glider.serialization import is_schema_format
 
-        with open(file_path) as f:
+        # The file is written as UTF-8 (atomic_write_text); the locale codec
+        # (cp1252 on Windows) would garble or refuse any non-ASCII name.
+        with open(file_path, encoding="utf-8") as f:
             data = json.load(f)
         if not is_schema_format(data):
             return ExperimentSession.load(str(file_path))
@@ -996,14 +1041,26 @@ class GliderCore:
         if self._session is None:
             raise RuntimeError("No session loaded")
 
+        estops = self._estop_count
+
+        def check_not_estopped() -> None:
+            # connect_hardware ends by setting READY (or ERROR) itself, which
+            # would paper over the e-stop's ERROR and let the start go on.
+            if self._estop_count != estops:
+                if self._session is not None:
+                    self._session.state = SessionState.ERROR
+                raise RuntimeError("Emergency stop during start; the experiment was not started")
+
         # Allow starting from IDLE state too (will connect hardware first)
         if self._session.state == SessionState.IDLE:
             logger.info("Connecting hardware before starting experiment...")
             await self.connect_hardware()
+            check_not_estopped()
 
         # Always ensure devices are initialized before starting
         # (they may not be initialized if user manually connected hardware)
         await self._ensure_devices_initialized()
+        check_not_estopped()
 
         if self._session.state not in (SessionState.READY, SessionState.PAUSED, SessionState.IDLE):
             raise RuntimeError(f"Cannot start experiment in state: {self._session.state}")
@@ -1024,19 +1081,26 @@ class GliderCore:
 
         prior_state = self._session.state
         try:
-            await self._start_recorders_and_flow()
+            await self._start_recorders_and_flow(check_not_estopped)
         except BaseException:
             # A4: nothing half-started survives a failed start: close what did
             # open (so the next Start does not reuse stale files) and restore
-            # the state so Start is offered again.
+            # the state so Start is offered again -- unless an e-stop landed
+            # meanwhile, which must stay ERROR.
             logger.error("Start failed; rolling back recorders and flow")
             await self._flow_engine.stop()
             await self._stop_recorders()
-            self._session.state = prior_state
+            self._session.state = SessionState.ERROR if self._estop_count != estops else prior_state
             raise
 
-    async def _start_recorders_and_flow(self) -> None:
-        """Start every enabled recorder, then the flow. Raises if any fails."""
+    async def _start_recorders_and_flow(
+        self, check_not_estopped: Callable[[], None] | None = None
+    ) -> None:
+        """Start every enabled recorder, then the flow. Raises if any fails.
+
+        ``check_not_estopped`` raises if an e-stop landed while the recorders
+        were starting; it runs before the state goes RUNNING.
+        """
         # A3: a recorder that fails to start must not leave an hours-long run
         # without its data; collect them and refuse the start.
         failures: list[str] = []
@@ -1071,7 +1135,7 @@ class GliderCore:
                 logger.info(f"Recording data ({mode}) to: {file_path}")
             except Exception as e:
                 logger.error(f"Failed to start recording: {e}")
-                failures.append(f"data recorder: {e}")
+                failures.append(f"data recorder: {short_reason(e)}")
 
         # Start the device event logger if enabled. It subscribes to
         # per-board output callbacks (write_digital/analog/servo) and to
@@ -1084,7 +1148,7 @@ class GliderCore:
                 logger.info(f"Recording device events to: {event_path}")
             except Exception as e:
                 logger.error(f"Failed to start event logger: {e}")
-                failures.append(f"event logger: {e}")
+                failures.append(f"event logger: {short_reason(e)}")
 
         # Start video recording if enabled and camera is connected
         experiment_name = self._session.metadata.name or "experiment"
@@ -1103,7 +1167,7 @@ class GliderCore:
                         logger.info("Also recording annotated video (primary camera only)")
                 except Exception as e:
                     logger.error(f"Failed to start multi-camera video recording: {e}")
-                    failures.append(f"multi-camera video: {e}")
+                    failures.append(f"multi-camera video: {short_reason(e)}")
             elif self._camera_manager.is_connected:
                 try:
                     # Single camera mode
@@ -1116,7 +1180,7 @@ class GliderCore:
                         logger.info("Also recording annotated video with tracking overlays")
                 except Exception as e:
                     logger.error(f"Failed to start video recording: {e}")
-                    failures.append(f"video: {e}")
+                    failures.append(f"video: {short_reason(e)}")
 
         # Start audio recording if configured
         audio_device_name = self._session.camera.audio_device_name
@@ -1143,11 +1207,13 @@ class GliderCore:
                         logger.info(f"Recording audio to: {audio_path}")
                 except Exception as e:
                     logger.error(f"Failed to start audio recording: {e}")
-                    failures.append(f"audio: {e}")
+                    failures.append(f"audio: {short_reason(e)}")
 
-        # Start tracking logger if CV processing enabled and camera is connected
+        # Start tracking logger if CV processing enabled and frames will arrive (a
+        # connected camera, or a rehearsal playing a video in its place)
         # (separate from video recording so tracking works even if video recording is disabled)
-        if self._cv_processing_enabled and self._camera_manager.is_connected:
+        frames_coming = self._camera_manager.is_connected or self._rehearsal_feed
+        if self._cv_processing_enabled and frames_coming:
             try:
                 # Hand the operator-supplied bodypart names over before start()
                 # so the keypoints CSV can label rows. Sourced from CVSettings
@@ -1155,19 +1221,25 @@ class GliderCore:
                 # the settings arrived — dialog, .glider load, or default.
                 self._tracking_logger.set_keypoint_names(self._cv_processor.settings.keypoint_names)
                 self._tracking_logger.set_identity_columns(self._cv_processor.identity_active)
+                self._tracking_logger.set_frame_index_source(self._video_frame_index_source())
+                # A new run starts with fresh tracker ids, background model and
+                # zone state, not whatever the last animal left behind.
+                self._cv_processor.reset(keep_identity=True)
                 tracking_path = await self._tracking_logger.start(
                     experiment_name, session=self._session
                 )
                 logger.info(f"Tracking data to: {tracking_path}")
             except Exception as e:
                 logger.error(f"Failed to start tracking logger: {e}")
-                failures.append(f"tracking logger: {e}")
+                failures.append(f"tracking logger: {short_reason(e)}")
 
         if failures:
             raise RuntimeError(
                 "Recording could not start, so the experiment was not started:\n"
                 + "\n".join(failures)
             )
+        if check_not_estopped is not None:
+            check_not_estopped()
 
         # Reset prior-run timing so ``last_flow_duration_s`` is None until
         # this flow completes (callers can detect "still running" cleanly).
@@ -1333,13 +1405,15 @@ class GliderCore:
                 try:
                     audio_path.unlink()
                     logger.info("Deleted intermediate audio WAV file")
-                except Exception as e:
+                except OSError as e:
                     logger.error(f"Failed to delete WAV file: {e}")
             else:
                 logger.warning(f"Some muxes failed — keeping {audio_path} for manual retry")
 
-        # Stop tracking logger
-        if self._tracking_logger.is_recording:
+        # Stop tracking logger. in_session, not is_recording: a logger that
+        # failed on write errors is no longer "recording" but its file is
+        # still open and needs closing.
+        if self._tracking_logger.in_session:
             try:
                 # Pass the authoritative flow duration so the CSV footer's
                 # ``# Duration (s)`` line reflects the flow's logical
@@ -1354,6 +1428,21 @@ class GliderCore:
                 await self._export_identity(tracking_path, single_video)
             except Exception as e:
                 logger.error(f"Failed to stop tracking logger: {e}")
+
+    def _video_frame_index_source(self):
+        """Capture timestamp -> raw-video frame index for this run, or None if no video.
+
+        The tracking logger follows the camera the panel tracks: the single
+        camera, or the multi-camera primary.
+        """
+        if self._video_recorder.state in ACTIVE_STATES:
+            return self._video_recorder.frame_index_of
+        multi = self._multi_video_recorder
+        if multi.state in ACTIVE_STATES:
+            primary = self._multi_camera_manager.primary_camera_id
+            if primary is not None:
+                return lambda ts: multi.frame_index_of(primary, ts)
+        return None
 
     async def _export_identity(self, tracking_path: Path | None, video: Path | None) -> None:
         """Lay a live identity run out as Batch Pose files beside its video.
@@ -1443,6 +1532,7 @@ class GliderCore:
         Stops all hardware and flow execution immediately.
         """
         logger.warning("EMERGENCY STOP triggered!")
+        self._estop_count += 1
 
         # Hardware FIRST: nothing below (node stop(), recorder finalize) may
         # delay or prevent outputs going safe. Each call is bounded.

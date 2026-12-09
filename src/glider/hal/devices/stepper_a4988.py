@@ -41,6 +41,49 @@ MICROSTEP_MODES: dict[str, tuple[int, bool, bool, bool]] = {
 }
 
 
+# Output handles a shut-down stepper keeps driving at their safe level, by BCM
+# pin. Closing a gpiozero output returns the pin to a floating input, and the
+# common A4988 carriers treat an unconnected ENABLE as enabled -- floating means
+# *energized* -- so an e-stop that closed the pins re-energized the coils it had just released,
+# and STEP left floating can pick up noise as steps. Parked rather than closed,
+# the pins hold ENABLE high (de-energized) and STEP/DIR/MS low. A later
+# initialize() on the same pins -- this instance or a replacement after an edit
+# -- takes the handles over instead of failing with "pin in use".
+_parked_pins: dict[int, Any] = {}
+_parked_lock = threading.Lock()
+
+
+def _take_parked(bcm: int, active_high: bool) -> Any | None:
+    """Hand back a parked handle for ``bcm`` if it has the polarity asked for.
+
+    One with the other polarity (the pin changed role in an edit) is closed so
+    the pin can be claimed afresh.
+    """
+    with _parked_lock:
+        dev = _parked_pins.pop(bcm, None)
+    if dev is None:
+        return None
+    if getattr(dev, "active_high", active_high) == active_high:
+        return dev
+    try:
+        dev.close()
+    except Exception:  # close is best-effort
+        logger.debug("Could not close a mismatched parked pin", exc_info=True)
+    return None
+
+
+def release_parked_pins() -> None:
+    """Close every parked handle (process exit; tests)."""
+    with _parked_lock:
+        devs = list(_parked_pins.values())
+        _parked_pins.clear()
+    for dev in devs:
+        try:
+            dev.close()
+        except Exception:  # close is best-effort
+            logger.debug("Could not close a parked GPIO pin", exc_info=True)
+
+
 class StepperA4988Device(BaseDevice):
     """Stepper motor behind an A4988 driver, all six control pins on GPIO.
 
@@ -144,12 +187,15 @@ class StepperA4988Device(BaseDevice):
             try:
                 for pin_name in self.required_pins:
                     bcm = self._config.pins[pin_name]
-                    if pin_name == "enable":
-                        # A4988 ENABLE is active-low; invert here so .on() always
-                        # means "energized" everywhere else in this class.
-                        pins[pin_name] = gpiozero.DigitalOutputDevice(bcm, active_high=False)
+                    # A4988 ENABLE is active-low; invert here so .on() always
+                    # means "energized" everywhere else in this class.
+                    active_high = pin_name != "enable"
+                    dev = _take_parked(bcm, active_high)
+                    if dev is None:
+                        dev = gpiozero.DigitalOutputDevice(bcm, active_high=active_high)
                     else:
-                        pins[pin_name] = gpiozero.DigitalOutputDevice(bcm)
+                        dev.off()  # parked handles are already off; be explicit
+                    pins[pin_name] = dev
                 self._gpio = pins
                 self._apply_steptype(self._steptype)
             except Exception:
@@ -160,7 +206,7 @@ class StepperA4988Device(BaseDevice):
                     try:
                         dev.close()
                     except Exception:
-                        pass
+                        logger.debug("Could not release a stepper GPIO pin", exc_info=True)
                 raise
             return pins
 
@@ -172,7 +218,8 @@ class StepperA4988Device(BaseDevice):
     async def shutdown(self) -> None:
         """E-stop safe state: clear the initialized flag, set the stop event,
         wait for any in-flight move (under the move lock), de-energize, then
-        release the pins.
+        park the pins -- held driven at their safe level, not closed (see
+        ``_parked_pins``).
 
         The flag is cleared FIRST, before taking the lock: ``asyncio.Lock``
         wakes waiters FIFO, so a move queued behind the in-flight one acquires
@@ -194,17 +241,27 @@ class StepperA4988Device(BaseDevice):
                 pins, self._gpio = self._gpio, {}
                 if pins:
 
-                    def _release():
+                    def _park():
+                        # De-energize first, then drive every other pin low
+                        # and keep the handles (see _parked_pins): closing
+                        # them would float ENABLE back to energized.
                         enable = pins.get("enable")
                         if enable is not None:
-                            enable.off()  # de-energize (active-low handled at claim)
-                        for dev in pins.values():
                             try:
-                                dev.close()
-                            except Exception:  # close is best-effort
-                                pass
+                                enable.off()  # de-energize (active-low handled at claim)
+                            except Exception as e:  # still park every handle below
+                                logger.error("StepperA4988: could not de-energize: %s", e)
+                        for pin_name, dev in pins.items():
+                            try:
+                                dev.off()
+                            except Exception as e:  # keep parking the rest
+                                logger.error(
+                                    "StepperA4988: could not drive %s safe: %s", pin_name, e
+                                )
+                            with _parked_lock:
+                                _parked_pins[self._config.pins[pin_name]] = dev
 
-                    await asyncio.to_thread(_release)
+                    await asyncio.to_thread(_park)
         finally:
             self._energized = False
             self._initialized = False
@@ -276,7 +333,9 @@ class StepperA4988Device(BaseDevice):
                     # can no longer release the pins mid-move — but if the
                     # de-energize write fails anyway, the completed step count
                     # must still be returned.
-                    pass
+                    logger.warning(
+                        "%s: could not de-energize after the move", self.name, exc_info=True
+                    )
         return done if steps >= 0 else -done
 
     async def move_turns(self, turns: Any = None, steptype: Any = None) -> int:

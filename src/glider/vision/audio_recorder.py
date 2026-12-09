@@ -202,13 +202,13 @@ class AudioRecorder:
             try:
                 self._stream.close()
             except Exception:
-                pass
+                logger.debug("Audio stream close failed during cleanup", exc_info=True)
             self._stream = None
         if self._wav_file is not None:
             try:
                 self._wav_file.close()
             except Exception:
-                pass
+                logger.debug("WAV file close failed during cleanup", exc_info=True)
             self._wav_file = None
         self._file_path = None
 
@@ -231,6 +231,10 @@ async def mux_audio_video(video_path: Path, audio_path: Path) -> bool:
     import asyncio as _asyncio
 
     muxed_path = video_path.with_name(video_path.stem + "_muxed" + video_path.suffix)
+    # The same lookup is_ffmpeg_available() uses: a Dock-launched macOS app
+    # has no Homebrew directory on PATH, so a bare "ffmpeg" was reported
+    # available and then never found.
+    ffmpeg = find_executable("ffmpeg") or "ffmpeg"
 
     for attempt, video_codec in enumerate(
         [
@@ -240,7 +244,7 @@ async def mux_audio_video(video_path: Path, audio_path: Path) -> bool:
     ):
         try:
             cmd = [
-                "ffmpeg",
+                ffmpeg,
                 "-y",
                 "-i",
                 str(video_path),

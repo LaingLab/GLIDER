@@ -202,3 +202,6 @@ manuscript_figures/*
 # motion features are computed. Megabytes per video, regenerable, and it
 # lands in whatever directory training was launched from.
 motion_cache/
+
+# Screenshot pack from tools/screenshot_pack.py: regenerable, hundreds of PNGs.
+/screenshots/

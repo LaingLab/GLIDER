@@ -10,7 +10,7 @@ import asyncio
 import logging
 import uuid
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Any
@@ -118,6 +118,8 @@ class BaseBoard(ABC):
         self._callbacks: dict[int, list[Callable]] = {}
         self._error_callbacks: list[Callable] = []
         self._state_callbacks: list[Callable[[BoardConnectionState], None]] = []
+        # Awaited after an auto-reconnect succeeds; see _notify_reconnected.
+        self._reconnect_callbacks: list[Callable[[], Awaitable[None]]] = []
         # Output-change callbacks. Concrete subclasses must call
         # `_notify_output_change(pin, pin_type, value)` after a successful
         # write_digital / write_analog / write_pwm / write_servo so listeners
@@ -173,6 +175,17 @@ class BaseBoard(ABC):
     def is_connected(self) -> bool:
         """Whether the board is currently connected."""
         return self._state == BoardConnectionState.CONNECTED
+
+    @property
+    def last_error(self) -> Exception | None:
+        """The error from the most recent failed connect, for user messages.
+
+        None while connected, or when the failure was never reported through
+        ``_notify_error``.
+        """
+        if self.is_connected:
+            return None
+        return getattr(self, "_last_error", None)
 
     @property
     @abstractmethod
@@ -364,6 +377,23 @@ class BaseBoard(ABC):
         """Register a callback for state change events."""
         self._state_callbacks.append(callback)
 
+    def register_reconnect_callback(self, callback: Callable[[], Awaitable[None]]) -> None:
+        """Register a coroutine function awaited after an auto-reconnect succeeds.
+
+        Only the automatic path fires it. A manual connect is followed by the
+        caller initializing its devices itself; an auto-reconnect has no caller,
+        so whoever owns the devices has to be told the board came back.
+        """
+        self._reconnect_callbacks.append(callback)
+
+    async def _notify_reconnected(self) -> None:
+        """Await every reconnect callback. One failing does not stop the rest."""
+        for callback in list(self._reconnect_callbacks):
+            try:
+                await callback()
+            except Exception:
+                logger.exception("Error in reconnect callback")
+
     def _set_state(self, new_state: BoardConnectionState) -> None:
         """Set the connection state and notify callbacks."""
         if self._state != new_state:
@@ -391,6 +421,7 @@ class BaseBoard(ABC):
 
     def _notify_error(self, error: Exception) -> None:
         """Notify all registered error callbacks."""
+        self._last_error = error
         for callback in self._error_callbacks:
             try:
                 callback(error)
@@ -460,6 +491,12 @@ class BaseBoard(ABC):
                             self._id,
                             attempt,
                         )
+                        # The link came back on a board that reset (an
+                        # Arduino reboots when its port reopens): every pin
+                        # is an unconfigured input again, while the devices
+                        # still hold their pre-drop state. Let their owner
+                        # re-initialize them before anything writes.
+                        await self._notify_reconnected()
                         return
                 except Exception as e:
                     logger.warning(

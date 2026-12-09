@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from glider.core.error_text import describe_failure
+
 
 def build_schema_widgets(
     layout,
@@ -152,6 +154,14 @@ def build_ble_address_widget(run_async=None, parent=None):
     scan_btn = QPushButton("Scan")
     scan_btn.setToolTip("Discover nearby BLE peripherals (~5s)")
 
+    def report_failure(text: str) -> None:
+        # open(), not exec()/critical(): this runs inside the scan task, and a
+        # modal box's nested event loop would refuse every other task that
+        # wakes while it is up (a live run's flow, pause and recorders).
+        box = QMessageBox(QMessageBox.Icon.Critical, "Scan failed", text, parent=container)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.open()
+
     def do_scan(_=False):
         scan_btn.setEnabled(False)
         scan_btn.setText("Scanning\u2026")
@@ -178,9 +188,21 @@ def build_ble_address_widget(run_async=None, parent=None):
                         detail += chr(10) + "services: " + ", ".join(peripheral.service_uuids)
                     combo.setItemData(combo.count() - 1, detail, Qt.ItemDataRole.ToolTipRole)
             except ImportError:
-                QMessageBox.critical(parent, "Scan failed", "bleak is not installed.")
+                report_failure(
+                    describe_failure(
+                        "Could not scan for BLE devices",
+                        "the bleak package is not installed",
+                        next_step="Install it with: pip install bleak, then restart GLIDER.",
+                    )
+                )
             except Exception as e:  # noqa: BLE001 - surfaced to the user
-                QMessageBox.critical(parent, "Scan failed", str(e))
+                report_failure(
+                    describe_failure(
+                        "Could not scan for BLE devices",
+                        e,
+                        next_step="Check Bluetooth is turned on, then scan again.",
+                    )
+                )
             finally:
                 scan_btn.setEnabled(True)
                 scan_btn.setText("Scan")

@@ -39,6 +39,7 @@ from glider.analysis.behavior.classify.pipeline import (
     _unstreamable_feature_families,
 )
 from glider.analysis.behavior.sequence import SequenceModel
+from glider.core.error_text import short_reason
 from glider.core.live_signals import BehaviorEvent
 
 logger = logging.getLogger(__name__)
@@ -323,7 +324,7 @@ class BehaviorInferenceWorker(QObject):
         except Exception as exc:  # noqa: BLE001 - report every failure to the UI
             self._classifier = None
             self.classes = []
-            self.load_failed.emit(str(exc))
+            self.load_failed.emit(short_reason(exc))
             return
         self.ready.emit()
 

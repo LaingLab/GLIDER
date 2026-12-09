@@ -84,6 +84,11 @@ def find_recordings(root: str) -> dict[str, Any]:
     root_path = Path(root).expanduser()
     if not root_path.is_dir():
         raise ValueError(f"{root_path} is not a folder")
+    # The search walks every folder beneath root, holding the server's one
+    # lock the whole time: from a drive root that is the whole disk.
+    resolved = root_path.resolve()
+    if resolved == Path(resolved.anchor):
+        raise ValueError(f"{root_path} is a whole drive; pass the project or data folder instead")
     sources, warning = discover_sessions(root_path)
     sessions = [
         {
@@ -98,15 +103,18 @@ def find_recordings(root: str) -> dict[str, Any]:
 
 
 def _state_time(intervals: pd.DataFrame) -> list[dict[str, Any]]:
-    """Time per behavioural state, per tracked object, over the flow."""
+    """Time per behavioural state, per tracked object, over the flow.
+
+    ``object_id`` is None on the rows of one animal joined across its tracks.
+    """
     rows = []
-    for object_id, per_object in intervals.groupby("object_id"):
+    for object_id, per_object in intervals.groupby("object_id", dropna=False):
         total = per_object["duration_ms"].sum()
         for state, bouts in per_object.groupby("state"):
             ms = bouts["duration_ms"]
             rows.append(
                 {
-                    "object_id": int(object_id),
+                    "object_id": None if pd.isna(object_id) else int(object_id),
                     "state": str(state),
                     "seconds": round(ms.sum() / 1000, 3),
                     "percent": round(100 * ms.sum() / total, 2) if total else 0.0,
@@ -132,7 +140,17 @@ def session_summary(path: str) -> dict[str, Any]:
     )
     # Recordings from before flow_elapsed_ms was logged cannot be binned into bouts.
     timed = not t.empty and "flow_elapsed_ms" in t.columns
-    frames = [s.ethogram(object_id=o) for o in object_ids] if timed else []
+    # One animal across all its tracks, as the other tools default to, so the
+    # summary and an ethogram call agree. Only when two objects share a frame
+    # is it several animals, and then each track is reported on its own.
+    per_track_reason = None
+    frames = []
+    if timed:
+        try:
+            frames = [s.ethogram(object_id=None)]
+        except ValueError as e:
+            per_track_reason = str(e)
+            frames = [s.ethogram(object_id=o) for o in object_ids]
     frames = [f for f in frames if not f.empty]
     intervals = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
     state_time = _state_time(intervals) if not intervals.empty else []
@@ -156,6 +174,7 @@ def session_summary(path: str) -> dict[str, Any]:
         "object_ids": object_ids,
         "states": states,
         "state_time": state_time,
+        "state_time_per_track": per_track_reason,
         "zones": sorted(zones),
         "event_sources": _unique(s.events, "source"),
         "metadata": s.metadata,
@@ -176,11 +195,16 @@ def _state_totals(intervals: pd.DataFrame) -> list[dict[str, Any]]:
 
 
 def ethogram(
-    path: str, object_id: int = 0, kind: str = "intervals", out_csv: str | None = None
+    path: str, object_id: int | None = None, kind: str = "intervals", out_csv: str | None = None
 ) -> dict[str, Any]:
     """Behavioural states over the flow, with per-state time, %, bout count and length.
 
+    A tracking gap ends a bout; it is not counted as time in any state.
+
     Args:
+        object_id: Omit for the one animal across every track the tracker gave
+            it (a re-identified animal is tracks 0, 1, 2...). Pass a track id
+            (session_summary lists them) when several animals share frames.
         kind: "intervals" (one row per bout) or "transitions" (state -> state counts).
         out_csv: Optional absolute .csv path for the full table.
     """
@@ -202,11 +226,14 @@ def ethogram(
 
 
 def trajectory(
-    path: str, object_id: int = 0, kind: str = "zone_dwell", out_csv: str | None = None
+    path: str, object_id: int | None = None, kind: str = "zone_dwell", out_csv: str | None = None
 ) -> dict[str, Any]:
     """Where the subject went.
 
     Args:
+        object_id: Omit for the one animal across every track the tracker gave
+            it (a re-identified animal is tracks 0, 1, 2...). Pass a track id
+            (session_summary lists them) when several animals share frames.
         kind: "zone_dwell" (time, entries, mean bout per zone), "zone_transitions",
             or "positions" (the centroid trace; use out_csv, it is long).
             For an occupancy heatmap use plot(kind="occupancy").
@@ -224,8 +251,16 @@ def trajectory(
     return {"summary": f"{kind}: {len(table)} rows", **_table(table, out_csv)}
 
 
-def kinematics(path: str, object_id: int = 0, out_csv: str | None = None) -> dict[str, Any]:
-    """Speed statistics, total distance, and the speed distribution."""
+def kinematics(
+    path: str, object_id: int | None = None, out_csv: str | None = None
+) -> dict[str, Any]:
+    """Speed statistics, total distance, and the speed distribution.
+
+    Args:
+        object_id: Omit for the one animal across every track the tracker gave
+            it (a re-identified animal is tracks 0, 1, 2...). Pass a track id
+            (session_summary lists them) when several animals share frames.
+    """
     s = _load(path)
     _require_tracking(s, object_id)
     speed = pd.to_numeric(s.velocity(object_id=object_id)["velocity"], errors="coerce").dropna()
@@ -254,10 +289,14 @@ def events(
     value: str | None = None,
     window_s: list[float] | None = None,
     out_csv: str | None = None,
+    object_id: int | None = None,
 ) -> dict[str, Any]:
     """Hardware/flow events, or tracking around them (event-triggered analysis).
 
     Args:
+        object_id: Omit for the one animal across every track the tracker gave
+            it (a re-identified animal is tracks 0, 1, 2...). Pass a track id
+            (session_summary lists them) when several animals share frames.
         source: Event source to match (session_summary lists them).
         value: Optional event value to match.
         window_s: [seconds_before, seconds_after]. When given, returns the
@@ -275,10 +314,13 @@ def events(
         )
     if len(window_s) != 2:
         raise ValueError("window_s must be [seconds_before, seconds_after]")
-    _require_tracking(s)
+    _require_tracking(s, object_id)
     before, after = window_s
     table = s.event_triggered(
-        source=source, value=value, window_ms=(-1000.0 * before, 1000.0 * after)
+        source=source,
+        value=value,
+        window_ms=(-1000.0 * before, 1000.0 * after),
+        object_id=object_id,
     )
     trials = table["trial_id"].nunique() if not table.empty else 0
     return {"summary": f"{trials} trial(s) around {source}", **_table(table, out_csv)}
@@ -296,10 +338,13 @@ def project_doctor(root: str) -> dict[str, Any]:
     return {"summary": f"{len(findings)} finding(s)", "findings": findings}
 
 
-def plot(path: str, kind: str, out_path: str, object_id: int = 0) -> Path:
+def plot(path: str, kind: str, out_path: str, object_id: int | None = None) -> Path:
     """Render a recording plot to a PNG and return its path.
 
     Args:
+        object_id: Omit for the one animal across every track the tracker gave
+            it (a re-identified animal is tracks 0, 1, 2...). Pass a track id
+            (session_summary lists them) when several animals share frames.
         kind: "ethogram", "trajectory", "occupancy", "zone_dwell" or "velocity".
         out_path: Absolute path ending in .png; must not exist yet.
     """

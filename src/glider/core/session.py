@@ -113,7 +113,28 @@ class Session:
             folders += [base / name for name in _ANALYSIS_DIRS]
             folders.append(base)
         folders.append(self.folder)
-        return list(dict.fromkeys(folders))
+        folders = list(dict.fromkeys(folders))
+        if self.folder != self.root:
+            return folders
+        # Flat cohort: this session has no folder of its own, so the root and
+        # its analysis/ are shared by every recording beside it. Outputs
+        # there are this session's only if their run manifest says so;
+        # otherwise every session would read the same stats, ethogram and
+        # bouts as its own.
+        shared = {self.root, *(self.root / name for name in _ANALYSIS_DIRS)}
+        return [f for f in folders if f not in shared or self._manifest_names_this(f)]
+
+    def _manifest_names_this(self, folder: Path) -> bool:
+        """Whether *folder*'s ``run.json`` was produced from this session's video."""
+        try:
+            data = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        video = data.get("video") if isinstance(data, dict) else None
+        if not video:
+            return False
+        stem = Path(str(video)).stem
+        return stem in _spelling_variants(self.session_id)
 
     @property
     def analysis_dir(self) -> Path | None:
@@ -135,7 +156,7 @@ class Session:
             try:
                 folders += sorted(p for p in self.root.iterdir() if p.is_dir())
             except OSError:
-                pass
+                pass  # unreadable root: search the folders already listed
         return list(dict.fromkeys(folders))
 
     # ------------------------------------------------------------------

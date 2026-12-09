@@ -14,7 +14,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from glider.analysis.ethogram import compute_intervals
+from glider.analysis._io import select_object
+from glider.analysis.ethogram import _contiguous, compute_intervals
 
 _EMPTY_TRAJECTORY = pd.DataFrame(columns=["frame", "flow_elapsed_ms", "center_x", "center_y"])
 _EMPTY_ZONE_DWELL = pd.DataFrame(columns=["zone", "total_ms", "n_entries", "mean_bout_ms"])
@@ -24,14 +25,15 @@ _EMPTY_ZONE_TRANSITIONS = pd.DataFrame(columns=["from_zone", "to_zone", "count"]
 def compute_trajectory(
     tracking: pd.DataFrame,
     *,
-    object_id: int = 0,
+    object_id: int | None = 0,
     include_pre_flow: bool = False,
 ) -> pd.DataFrame:
     """Extract the position trace for one tracked object.
 
     Args:
         tracking: ``Session.tracking`` DataFrame.
-        object_id: Which object to extract. Single-object recordings use 0.
+        object_id: Which object to extract. Single-object recordings use 0;
+            ``None`` joins every track of one re-identified animal.
         include_pre_flow: Pass True to include camera-warmup frames that
             were captured before the flow anchor was set.
 
@@ -42,7 +44,7 @@ def compute_trajectory(
     if tracking.empty:
         return _EMPTY_TRAJECTORY.copy()
 
-    obj_df = tracking[tracking["object_id"] == object_id]
+    obj_df = select_object(tracking, object_id)
     if not include_pre_flow and "flow_elapsed_ms" in obj_df.columns:
         obj_df = obj_df.dropna(subset=["flow_elapsed_ms"])
     if obj_df.empty:
@@ -57,7 +59,7 @@ def compute_trajectory(
 def compute_occupancy(
     tracking: pd.DataFrame,
     *,
-    object_id: int = 0,
+    object_id: int | None = 0,
     bins: int | tuple[int, int] = 50,
     frame_size: tuple[int, int] | None = None,
     include_pre_flow: bool = False,
@@ -107,7 +109,8 @@ def compute_occupancy(
 def compute_zone_dwell(
     tracking: pd.DataFrame,
     *,
-    object_id: int = 0,
+    object_id: int | None = 0,
+    gap_periods: float | None = None,
 ) -> pd.DataFrame:
     """Per-zone dwell time, entry count, and mean bout duration.
 
@@ -117,6 +120,9 @@ def compute_zone_dwell(
     its own categorical state — so multi-zone overlaps appear as a
     combined "zone1,zone2" row rather than being double-counted. For
     non-overlapping zones (the common case) the result reads naturally.
+
+    ``gap_periods`` is ``compute_intervals``': when set, a tracking gap is
+    not charged to the zone the animal was last seen in.
 
     Returns:
         DataFrame: ``zone, total_ms, n_entries, mean_bout_ms``. One row
@@ -129,6 +135,7 @@ def compute_zone_dwell(
         tracking,
         object_id=object_id,
         state_col="zone_ids",
+        gap_periods=gap_periods,
     )
     if intervals.empty:
         return _EMPTY_ZONE_DWELL.copy()
@@ -149,7 +156,8 @@ def compute_zone_dwell(
 def compute_zone_transitions(
     tracking: pd.DataFrame,
     *,
-    object_id: int = 0,
+    object_id: int | None = 0,
+    gap_periods: float | None = None,
 ) -> pd.DataFrame:
     """Count transitions between consecutive zone states.
 
@@ -169,6 +177,7 @@ def compute_zone_transitions(
         tracking,
         object_id=object_id,
         state_col="zone_ids",
+        gap_periods=gap_periods,
     )
     if len(intervals) < 2:
         return _EMPTY_ZONE_TRANSITIONS.copy()
@@ -176,4 +185,6 @@ def compute_zone_transitions(
     from_zones = intervals["state"].iloc[:-1].reset_index(drop=True)
     to_zones = intervals["state"].iloc[1:].reset_index(drop=True)
     pairs = pd.DataFrame({"from_zone": from_zones, "to_zone": to_zones})
+    # Not across a tracking gap: where the animal went meanwhile is unknown.
+    pairs = pairs[_contiguous(intervals)]
     return pairs.groupby(["from_zone", "to_zone"]).size().reset_index(name="count")

@@ -919,7 +919,7 @@ def _lanes(n=300):
         pups=[("pup_0", codes)],
         retrieved_at={"pup_0": 150},
         distance=distance,
-        flags=[(0.0, "Trial start", colors.NOSE)],
+        flags=[(0, "Trial start", colors.NOSE)],
     )
 
 
@@ -958,3 +958,34 @@ def test_timeline_more_menu_holds_rare_tools(panel):
     panel.zoom_btn.trigger()
     assert panel.view.viewport.end - panel.view.viewport.start < 10000.0
     assert panel.more_btn.menu() is panel.more_menu
+
+
+def test_a_new_session_says_the_selection_is_gone(view):
+    """The toolbar's In / Out kept the old session's range (LL-109)."""
+    view.set_timeline(_timeline())
+    view.set_selection(50, 200)
+    cleared = []
+    view.selection_cleared.connect(lambda: cleared.append(True))
+    view.set_session(None, _timeline())
+    assert view.selection() is None and cleared == [True]
+    # Nothing was selected: nothing to say.
+    view.set_session(None, _timeline())
+    assert cleared == [True]
+
+
+def test_device_lanes_without_frame_timing_are_not_listed(view):
+    """CV off: events cannot be placed, so no empty rows that read as idle (LL-109)."""
+    timeline = _timeline()
+    untimed = Timeline(
+        lanes=timeline.lanes,
+        behavior=[BehaviorLane("ethogram", ["groom"] * 10, np.arange(10))],
+        frame_map=None,
+        flow_start_ms=0.0,
+        flow_end_ms=10000.0,
+        start_ms=0.0,
+        end_ms=10000.0,
+    )
+    view.set_timeline(untimed)
+    assert view.lane_rect("led1") is None
+    view.set_timeline(timeline)
+    assert view.lane_rect("led1") is not None

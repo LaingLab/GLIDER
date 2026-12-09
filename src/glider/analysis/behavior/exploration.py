@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from glider.analysis.behavior.spatial import CENTROID, tracking_frame
+from glider.analysis.behavior.spatial import CENTROID, ms_of_frames, tracking_frame
 
 logger = logging.getLogger(__name__)
 
@@ -294,5 +294,9 @@ def explore(
     cells, first = np.unique(row[hits] * n + col[hits], return_index=True)
     if floor.any() and len(cells) == int(floor.sum()) and view.fps:
         last = hits[first.max()]
-        full = (int(frames[last]) - int(frames[0])) / view.fps
+        # From the window's own start, not its first tracked row: the animal
+        # may not have been tracked when the window began.
+        anchor = int(frames[0]) if start_frame is None else int(start_frame)
+        edges = ms_of_frames(view, [anchor, int(frames[last])])
+        full = float(edges[1] - edges[0]) / 1000.0
     return Exploration(n, floor, seconds, full)

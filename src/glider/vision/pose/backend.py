@@ -15,6 +15,7 @@ whole surface testable with lightweight doubles.
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
@@ -178,7 +179,8 @@ class OnnxPoseBackend:
 
     One class serves both families: the differences live in the *spec*
     (preprocessing, stride, normalisation) and in which decoder gets selected —
-    a location-refinement stdev means DeepLabCut, its absence means SLEAP.
+    ``kind`` picks the coordinate convention, and a location-refinement stdev
+    says whether a DeepLabCut model has the second (locref) output.
 
     ``session`` is injected rather than constructed here, so the whole class is
     testable with a stub returning canned tensors and CI never needs
@@ -187,8 +189,26 @@ class OnnxPoseBackend:
 
     def __init__(self, session, spec: PoseModelSpec):
         self.session = session
+        # The graph's own channel count outranks the config's colour mode.
+        # Classic SLEAP builds a one-channel network from grayscale training
+        # video while training_config.json keeps ensure_grayscale false, so
+        # the config said RGB and every video failed on frame 0.
+        if self._input_channels(session, spec) == 1 and spec.color_mode != "gray":
+            spec = dataclasses.replace(spec, color_mode="gray")
         self.spec = spec
         self.keypoint_names = list(spec.keypoint_names)
+
+    @staticmethod
+    def _input_channels(session, spec: PoseModelSpec) -> int | None:
+        """Channels the graph's input declares, or None if dynamic/unknown."""
+        try:
+            shape = session.get_inputs()[0].shape
+        except Exception:
+            return None
+        if not shape or len(shape) != 4:
+            return None
+        channels = shape[3] if spec.input_layout == "NHWC" else shape[1]
+        return channels if isinstance(channels, int) else None
 
     @property
     def native_keypoint_count(self) -> int:
@@ -239,10 +259,12 @@ class OnnxPoseBackend:
             # nobody can act on. Say what the model wants in the units the
             # operator controls -- the source frame -- which is the model's own
             # input divided by the scaling it was trained with.
+            nchw = self.spec.input_layout == "NCHW"
             raise ValueError(
                 f"{Path(self.spec.model_path).name} rejected a "
-                f"{tensor.shape[2] if self.spec.input_layout == 'NCHW' else tensor.shape[1]}"
-                f"x{tensor.shape[3] if self.spec.input_layout == 'NCHW' else tensor.shape[2]} "
+                f"{tensor.shape[2] if nchw else tensor.shape[1]}"
+                f"x{tensor.shape[3] if nchw else tensor.shape[2]} "
+                f"{tensor.shape[1] if nchw else tensor.shape[3]}-channel "
                 f"input built from a {bgr.shape[1]}x{bgr.shape[0]} frame ({exc}). The frame is "
                 "fitted to whatever spatial size the graph declares, so this is a mismatch the "
                 "model's own metadata did not describe -- check it against its glider_pose.json."
@@ -270,6 +292,18 @@ class OnnxPoseBackend:
                 self._as_kchw(outputs[1]),
                 stride=self.spec.output_stride,
                 locref_stdev=self.spec.locref_stdev,
+                apply_sigmoid=self.spec.apply_sigmoid,
+            )
+        elif self.spec.kind == "dlc":
+            # A DeepLabCut model trained without a locref head still reports
+            # cell *centres* (+ stride / 2). Falling through to SLEAP's
+            # convention would shift every keypoint by half a cell and add an
+            # integral refinement DLC never does.
+            xy, conf = decode_dlc_locref(
+                maps,
+                None,
+                stride=self.spec.output_stride,
+                locref_stdev=0.0,
                 apply_sigmoid=self.spec.apply_sigmoid,
             )
         else:

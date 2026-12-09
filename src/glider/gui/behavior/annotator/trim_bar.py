@@ -101,6 +101,7 @@ except ImportError:  # pragma: no cover - exercised only in no-UI installs
 if _HAVE_QT:
 
     _MARGIN = TRACK_MARGIN  # kept as a local alias; the constant is shared
+    _GRAB_PX = 3  # half a handle's painted width (paintEvent draws them 6 px)
 
     class TrimBar(QWidget):
         """Timeline track with draggable IN/OUT handles over a padded window.
@@ -171,7 +172,21 @@ if _HAVE_QT:
         def mousePressEvent(self, event) -> None:
             x = int(event.position().x())
             in_x, out_x = self._frame_to_x(self._in), self._frame_to_x(self._out)
-            self._dragging = "in" if abs(x - in_x) <= abs(x - out_x) else "out"
+            d_in, d_out = abs(x - in_x), abs(x - out_x)
+            if d_in == d_out:
+                # Coincident handles (a short span on a long window): the side
+                # clicked says which edge is meant. Always picking IN dragged
+                # it rightward and shoved OUT along with it.
+                self._dragging = "out" if x > in_x else "in"
+            else:
+                self._dragging = "in" if d_in < d_out else "out"
+            grabbed_x = in_x if self._dragging == "in" else out_x
+            if abs(x - grabbed_x) <= _GRAB_PX:
+                # Grabbing a handle is not moving it. Below one pixel per
+                # frame, pixel -> frame does not round-trip, so jumping to the
+                # press point shifted the bound a frame on a plain click --
+                # an edit the user never made, saved on the next navigation.
+                return
             self._drag_to(x)
 
         def mouseMoveEvent(self, event) -> None:

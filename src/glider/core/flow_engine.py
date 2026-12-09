@@ -13,7 +13,7 @@ from enum import Enum, auto
 from typing import Any
 
 from glider.core import flow_clock
-from glider.core.flow_loop import wrap_public_coroutines
+from glider.core.flow_loop import sync_on_flow_loop, wrap_public_coroutines
 
 logger = logging.getLogger(__name__)
 
@@ -163,6 +163,24 @@ class FlowEngine:
             runner = FlowFunctionRunner(start_node_id, self)
             self._function_runners[start_node_id] = runner
         return runner
+
+    async def run_function(self, start_node_id: str, on_timeout=None) -> bool:
+        """Run one graph function outside an experiment (a Runner button).
+
+        Exec propagation is gated on RUNNING, so the engine is RUNNING for the
+        duration and put back after. Done here rather than by the caller: a
+        public coroutine, so with the flow loop on (core/flow_loop.py) the state
+        flips happen on the flow loop, between its steps, not from the GUI
+        thread while a step may be reading them.
+
+        Returns what ``FlowFunctionRunner.execute`` returns.
+        """
+        prev_state = self._state
+        self.state = FlowState.RUNNING
+        try:
+            return await self.get_function_runner(start_node_id).execute(on_timeout=on_timeout)
+        finally:
+            self.state = prev_state
 
     def track_task(self, task: "asyncio.Task") -> None:
         """Register a background task so ``clear()``/``stop()`` can cancel it.
@@ -473,6 +491,15 @@ class FlowEngine:
                         f"{tgt_port_type.name}."
                     )
 
+        # The ports decide what the wire carries, not the label it was saved
+        # or created with: connect_nodes() and older files label an exec wire
+        # "data" whenever neither port is literally named "exec" (e.g. a
+        # StartFunction's "next"), and FlowFunctionRunner follows only exec
+        # wires to find a function's End.
+        port_type = self._source_port_type(from_node, from_output)
+        if port_type is not None:
+            connection_type = "exec" if port_type.name == "EXEC" else "data"
+
         # Store connection for standalone execution
         self._connections.append(
             {
@@ -549,6 +576,46 @@ class FlowEngine:
                 logger.warning(f"Error creating ryvencore connection: {e}")
 
         logger.debug(f"Created connection: {from_node_id}:{from_output} -> {to_node_id}:{to_input}")
+
+    @staticmethod
+    def _source_port_type(node: Any, output_index: int) -> Any:
+        """The PortType of *node*'s output *output_index*, or None if unknown."""
+        outputs = getattr(getattr(node, "definition", None), "outputs", None)
+        if outputs is None or not 0 <= output_index < len(outputs):
+            return None
+        return getattr(outputs[output_index], "port_type", None)
+
+    def _data_cycles(self) -> list[list[str]]:
+        """Node cycles made only of data wires.
+
+        Exec wires may loop (that is how a flow repeats), but a value fed back
+        into its own inputs has no first value: each pass recomputes from the
+        last, so what comes out depends on firing order, not on the graph.
+        """
+        graph: dict[str, list[str]] = {}
+        for conn in self._connections:
+            if conn.get("type") == "data":
+                graph.setdefault(conn["from_node"], []).append(conn["to_node"])
+
+        cycles: list[list[str]] = []
+        state: dict[str, int] = {}  # 1 = on the current path, 2 = finished
+        path: list[str] = []
+
+        def visit(node_id: str) -> None:
+            state[node_id] = 1
+            path.append(node_id)
+            for nxt in graph.get(node_id, ()):
+                if state.get(nxt) == 1:
+                    cycles.append(path[path.index(nxt) :])
+                elif nxt not in state:
+                    visit(nxt)
+            path.pop()
+            state[node_id] = 2
+
+        for node_id in list(graph):
+            if node_id not in state:
+                visit(node_id)
+        return cycles
 
     async def _propagate_execution(
         self, from_node_id: str, from_output: int, to_node_id: str
@@ -777,6 +844,9 @@ class FlowEngine:
                 logger.error(f"Error triggering exec on node {node_id}: {e}")
                 self._notify_error(node_id, e)
 
+    # New/Open call these from the GUI thread; they cancel flow-loop tasks and
+    # replace the dicts the flow loop iterates, so they run there.
+    @sync_on_flow_loop
     def clear(self) -> None:
         """Clear all nodes and connections and reset state."""
         # Uninstall any exec callbacks still registered on source nodes before
@@ -788,7 +858,7 @@ class FlowEngine:
                 try:
                     from_node._update_callbacks.remove(callback)
                 except ValueError:
-                    pass
+                    pass  # callback was already removed
         self._connection_callbacks.clear()
 
         # Cancel any in-flight execution tasks (e.g. a function still running)
@@ -1006,6 +1076,9 @@ class FlowEngine:
                 if node_type not in ("StartExperiment",):
                     errors.append(f"Node '{node_id}' is not connected")
 
+        for cycle in self._data_cycles():
+            errors.append(_data_cycle_message(cycle))
+
         return errors
 
     def _resolve_node_id(self, node_ref: str) -> str | None:
@@ -1035,7 +1108,9 @@ class FlowEngine:
                 if out.name == port_name:
                     return i
 
-        return port_map.get(port_name, 0)
+        # An unknown name is an error the caller reports, not port 0: falling
+        # back silently wired whatever port 0 happened to be.
+        return self._alias_index(node, "outputs", port_map.get(port_name))
 
     def _get_input_index(self, node_id: str, port_name: str) -> int | None:
         """Get input port index by name."""
@@ -1051,8 +1126,19 @@ class FlowEngine:
                 if inp.name == port_name:
                     return i
 
-        return port_map.get(port_name, 0)
+        return self._alias_index(node, "inputs", port_map.get(port_name))
 
+    @staticmethod
+    def _alias_index(node: Any, side: str, index: int | None) -> int | None:
+        """*index* if the node has that port (or declares no ports), else None."""
+        if index is None:
+            return None
+        ports = getattr(getattr(node, "definition", None), side, None)
+        if ports is not None and index >= len(ports):
+            return None
+        return index
+
+    @sync_on_flow_loop
     def load_from_session(self, session) -> None:
         """
         Load flow from an ExperimentSession.
@@ -1106,9 +1192,23 @@ class FlowEngine:
 
         # Surface them with the other load warnings, not only in the log.
         self._load_warnings.extend(self._load_failures)
+        # Loaded and run as before, but said out loud: the values a data
+        # cycle produces are not ones anyone designed.
+        for cycle in self._data_cycles():
+            message = _data_cycle_message(cycle)
+            logger.warning(message)
+            self._load_warnings.append(message)
         logger.info(
             f"Loaded flow with {len(self._nodes)} nodes and {len(self._connections)} connections"
         )
+
+
+def _data_cycle_message(cycle: list[str]) -> str:
+    loop = " -> ".join([*cycle, cycle[0]])
+    return (
+        f"Data wires form a loop ({loop}): a value fed back into its own "
+        "inputs has no defined result"
+    )
 
 
 # Every public coroutine runs on the flow loop when it is on (core/flow_loop.py).

@@ -187,6 +187,10 @@ class VocabularyListEditor(QGroupBox):
         self._remove_buttons[value] = button
 
 
+def _copy(vocabulary: Vocabulary) -> Vocabulary:
+    return Vocabulary(**{name: list(vocabulary.get(name)) for name in LISTS})
+
+
 class LabSetupDialog(QDialog):
     """The setup form: five editable lists, Skip and Done.
 
@@ -212,6 +216,10 @@ class LabSetupDialog(QDialog):
         # and the caller may still be holding the vocabulary it passed in.
         # LISTS names are the dataclass field names, as `to_dict` also relies on.
         self.vocabulary = Vocabulary(**{name: list(source.get(name)) for name in LISTS})
+        # What the form started from (and last saved), so a save can tell terms
+        # learned elsewhere since -- an animal added with a new group while this
+        # page sat in the Experiment tab -- from terms removed here.
+        self._baseline = _copy(self.vocabulary)
 
         self.editors: dict[str, VocabularyListEditor] = {}
         self._setup_ui()
@@ -295,6 +303,32 @@ class LabSetupDialog(QDialog):
         if compact:
             self.setMinimumSize(0, 0)
         return self
+
+    def reject(self) -> None:  # noqa: D102 - see embed()
+        # Escape reaches QDialog.keyPressEvent, which rejects whatever the
+        # window flags say, and reject() hides the widget: embedded, that
+        # blanks the page and strands unsaved edits until New/Open rebuilds it.
+        if self._embedded:
+            return
+        super().reject()
+
+    def _merge_learned_since(self, library_dir: Path) -> None:
+        """Add terms written to the file since this form was built or saved.
+
+        Saving writes the whole list, so without this a term the Animals page
+        learned in the meantime was overwritten by this form's older copy.
+        Terms removed here stay removed: only ones absent from the baseline
+        are taken from disk.
+        """
+        fresh = load(library_dir)
+        baseline = _copy(self._baseline)
+        for name in LISTS:
+            learned = False
+            for value in fresh.get(name):
+                if baseline.add(name, value) and self.vocabulary.add(name, value):
+                    learned = True
+            if learned and name in self.editors:
+                self.editors[name]._rebuild()
 
     def accept(self) -> None:  # noqa: D102 - see embed()
         if self._embedded:
@@ -386,7 +420,9 @@ class LabSetupDialog(QDialog):
         nothing saved and nothing said, losing everything just typed.
         """
         library_dir = self._library_dir()
+        self._merge_learned_since(library_dir)
         if save(self.vocabulary, library_dir):
+            self._baseline = _copy(self.vocabulary)
             self.error_label.setVisible(False)
             self.error_label.clear()
             self.accept()

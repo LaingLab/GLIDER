@@ -45,6 +45,7 @@ from PySide6.QtWidgets import (
 )
 
 from glider.analysis.behavior.run_report import RunReportError, TrainingRun
+from glider.core.error_text import describe_failure
 from glider.gui.behavior.embedding_view import EmbeddingView
 from glider.gui.styles import colors, radius
 from glider.gui.widgets.tool_ui import (
@@ -76,7 +77,7 @@ _SPLIT_WORDS = {
     "no_holdout": "none — fitted on everything",
 }
 
-#: Width of the behavior-name column, shared by every panel that lists\n#: behaviors so the names line up down the page.\n_NAME_WIDTH = 104\n\n#: Width of the behavior-name column, shared by every panel that lists
+#: Width of the behavior-name column, shared by every panel that lists
 #: behaviors so the names line up down the page.
 _NAME_WIDTH = 104
 
@@ -175,7 +176,7 @@ def _advice_row(message: str) -> QWidget:
     holder.setStyleSheet(
         f"QFrame#Advice {{ background: {colors.with_alpha(colors.WARNING, 0.07)}; "
         f"border: 1px solid {colors.with_alpha(colors.WARNING, 0.28)}; "
-        "border-radius: {radius.MEDIUM}px; }"
+        f"border-radius: {radius.MEDIUM}px; }}"
     )
     row = QHBoxLayout(holder)
     row.setContentsMargins(12, 9, 12, 9)
@@ -498,7 +499,15 @@ class ReviewTab(QWidget):
         try:
             run = TrainingRun.load(report_dir)
         except RunReportError as e:
-            QMessageBox.warning(self, "Open training report", str(e))
+            QMessageBox.warning(
+                self,
+                "Open training report",
+                describe_failure(
+                    f"Could not open the report in {report_dir}",
+                    str(e),
+                    next_step="Pick the folder a training run wrote its report to.",
+                ),
+            )
             return False
         self.show_run(run)
         return True

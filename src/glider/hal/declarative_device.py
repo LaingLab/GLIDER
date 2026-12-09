@@ -192,7 +192,7 @@ class DeclarativeDevice(BaseDevice):
                     try:
                         await self._poll_task
                     except asyncio.CancelledError:
-                        pass
+                        pass  # expected: we just cancelled it
                     self._poll_task = None
                 bus, self._bus = self._bus, None
                 if bus is not None:

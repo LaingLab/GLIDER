@@ -38,8 +38,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from glider.core.error_text import describe_failure
 from glider.gui.panels.fps_meter import FpsMeter
 from glider.gui.qthreads import retire_thread
+from glider.vision.video_recorder import RecordingState
 
 if TYPE_CHECKING:
     from glider.vision.arena import ArenaCalibration
@@ -64,6 +66,14 @@ _STREAM_OWNER = "camera_panel"
 #: Shown under the keypoint-names field when the operator must type the names.
 #: YOLO checkpoints record class names and a kpt_shape, never body-part names.
 _MANUAL_NAMES_HINT = "Names must be in the model's training order."
+
+#: Why the camera controls are locked. Stopping or swapping the camera while a
+#: recorder writes from it ends the video silently, and a later restart resumes
+#: the same file after a gap that ruins its measured frame rate (LL-105).
+_RECORDING_LOCK_REASON = "Recording in progress: stop the run before changing the camera."
+#: Recorder states that still expect frames from the live camera. PAUSED counts:
+#: resume() continues the same file, so a disconnect in between leaves a gap.
+_RECORDER_BUSY = (RecordingState.RECORDING, RecordingState.PAUSED)
 
 #: How each detected pose-model format is described in the panel.
 _KIND_LABELS = {"yolo": "YOLO", "dlc": "DeepLabCut", "sleap": "SLEAP"}
@@ -407,6 +417,11 @@ class CameraPanel(QWidget):
         self._naming_dets: list = []  # the last processed frame's detections
         self._run_live = False  # a run is RUNNING/PAUSED (one trial)
         self._pending_rehearsal: str | None = None  # played once naming is done
+        # Camera controls locked while a recorder is writing (LL-105), and the
+        # enabled state each had before, restored when the recording ends.
+        self._camera_locked = False
+        self._recording_shown = False  # REC label state
+        self._lock_saved: list[tuple[QWidget, bool, str]] = []
 
         # Video-file source state (offline tracking)
         from glider.vision.video_source import VideoFileSource
@@ -698,8 +713,7 @@ class CameraPanel(QWidget):
         pose_model_btn.clicked.connect(self._on_choose_pose_model)
         pose_folder_btn = QPushButton("Folder…")
         pose_folder_btn.setToolTip(
-            "Choose a DeepLabCut or SLEAP exported-model folder "
-            "(or just drag one onto this panel)."
+            "Choose a DeepLabCut or SLEAP exported-model folder (or just drag one onto this panel)."
         )
         pose_folder_btn.clicked.connect(self._on_choose_pose_model_folder)
         pose_row = _picker_row(self._pose_model_label, pose_model_btn)
@@ -822,25 +836,43 @@ class CameraPanel(QWidget):
         path = self._rehearsal_video()
         if not path:
             return
+        self.rehearse(path)
+
+    def rehearse(self, path: str, *, show_tracking: bool = False) -> bool:
+        """Ready CV for ``path`` and ask the host to start a rehearsal of it.
+
+        The Rehearse button's path, open to callers that already know the
+        video -- the no-hardware demo. ``show_tracking`` turns Computer Vision
+        and its overlays on and picks real time, so someone who has never
+        seen the panel watches the tracking happen. False when nothing was
+        asked of the host (CV would not start, or naming the animals comes
+        first and will ask once it is done).
+        """
+        if show_tracking:
+            self._cv_enabled_cb.setChecked(True)
+            self._overlay_cb.setChecked(True)
+            index = self._rehearse_speed.findData(1.0)
+            if index >= 0:
+                self._rehearse_speed.setCurrentIndex(index)
 
         # Zone enter/exit comes out of the CV processor; _start_preview readies
         # it for a camera, and nothing else would for a rehearsal. Before the
         # experiment starts, so a model that fails to load drives no hardware.
         if self._cv_enabled_cb.isChecked() and not self._init_cv():
-            return
+            return False
 
         if self._naming_needed():
             # Name the animals on the first frame; the run and the video wait.
             frame = self._video_source.read_frame(0)
             if frame is None:
                 self._show_rehearse_status(f"Could not read {Path(path).name}.")
-                return
+                return False
             try:
                 dets, tracked, motion = self._cv_processor.process_frame(frame, time.time())
-            except Exception as exc:  # noqa: BLE001 - escaping a slot ends GLIDER
+            except Exception as exc:  # noqa: BLE001 - named here, not the generic notice
                 logger.exception("Could not track the first rehearsal frame")
                 self._show_rehearse_status(str(exc))
-                return
+                return False
             if self._overlay_cb.isChecked():
                 frame = self._cv_processor.draw_overlays(frame, dets, tracked, motion)
             self._naming_dets = dets
@@ -848,9 +880,10 @@ class CameraPanel(QWidget):
             self._preview.update_frame(frame)
             self._pending_rehearsal = path
             self.begin_naming()
-            return
+            return False
 
         self.rehearsal_requested.emit(path)
+        return True
 
     # --- naming the animals (identity "Name at start") ----------------------
 
@@ -1018,6 +1051,9 @@ class CameraPanel(QWidget):
         if self._run_live and not live:
             self._cv_processor.clear_identity()
         self._run_live = live
+        # The core starts the recorders before RUNNING and stops them before
+        # READY/ERROR, so every state change is a point to re-check the lock.
+        self._update_recording_lock()
 
     def stop_rehearsal(self) -> None:
         pump = self._rehearsal_pump
@@ -1111,7 +1147,16 @@ class CameraPanel(QWidget):
             converter.convert(folder)
         except Exception as exc:  # noqa: BLE001 - a converter is third-party code
             logger.exception("%s conversion failed for %s", label, folder)
-            QMessageBox.warning(self, f"Convert {label} model", str(exc))
+            QMessageBox.warning(
+                self,
+                f"Convert {label} model",
+                describe_failure(
+                    f"Could not convert the {label} model in {folder.name}",
+                    exc,
+                    next_step=f"Check the folder holds a complete {label} model export, "
+                    "then load it again.",
+                ),
+            )
             return False
         finally:
             QApplication.restoreOverrideCursor()
@@ -1171,9 +1216,69 @@ class CameraPanel(QWidget):
         else:
             self._preview_btn.setEnabled(True)
 
+    def _recording_active(self) -> bool:
+        """Whether a recorder is still writing frames from the live camera(s)."""
+        return any(
+            rec is not None and rec.state in _RECORDER_BUSY
+            for rec in (self._video_recorder, self._multi_video_recorder)
+        )
+
+    def _camera_lock_widgets(self) -> tuple[QWidget, ...]:
+        """Controls whose handlers stop, disconnect or swap the live camera."""
+        return (
+            self._preview_btn,
+            self._multi_cam_cb,
+            self._live_radio,
+            self._video_radio,
+            self._camera_combo,
+            self._refresh_btn,
+        )
+
+    def _update_recording_lock(self) -> None:
+        """Disable the camera controls while recording; restore them after.
+
+        The run view hides these controls, but the builder (F11) re-shows them
+        mid-run, and nothing else stops the operator tearing the camera down
+        under the recorder (LL-105).
+        """
+        locked = self._recording_active()
+        # The REC label follows the recorders too: nothing called
+        # set_recording(), so it never showed.
+        self._show_recording_indicator(locked)
+        if locked == self._camera_locked:
+            return
+        self._camera_locked = locked
+        if locked:
+            self._lock_saved = [
+                (w, w.isEnabled(), w.toolTip()) for w in self._camera_lock_widgets()
+            ]
+            for widget, _enabled, _tip in self._lock_saved:
+                widget.setEnabled(False)
+                # Qt shows tooltips on disabled widgets: the visible reason.
+                widget.setToolTip(_RECORDING_LOCK_REASON)
+        else:
+            for widget, enabled, tip in self._lock_saved:
+                widget.setEnabled(enabled)
+                widget.setToolTip(tip)
+            self._lock_saved = []
+
+    def _refuse_while_recording(self) -> bool:
+        """Refuse a camera teardown if a recorder still needs the frames.
+
+        Backs up the disabled controls: the lock is applied on state changes
+        and the 1 s timer, so a click can land just after a recorder starts.
+        """
+        if not self._recording_active():
+            return False
+        self._update_recording_lock()
+        self._show_status(_RECORDING_LOCK_REASON)
+        return True
+
     def _toggle_preview(self) -> None:
         """Start/stop camera preview."""
         if self._preview_active:
+            if self._refuse_while_recording():
+                return
             if self._multi_camera_mode:
                 self._stop_multi_cameras()
             else:
@@ -1210,7 +1315,12 @@ class CameraPanel(QWidget):
 
             logger.info(f"Started camera preview: {camera_idx}")
         else:
-            self._preview.show_placeholder("Failed to connect")
+            self._preview.show_placeholder("Camera did not open")
+            self._show_status(
+                f"Camera {camera_idx} could not be opened. Check it is plugged in and not "
+                "in use by another program (Zoom, OBS, another GLIDER), then start the "
+                "preview again."
+            )
 
     def _stop_preview(self) -> None:
         """Stop camera preview."""
@@ -1300,7 +1410,7 @@ class CameraPanel(QWidget):
         # canonical frame index that joins the device-state CSV, the event
         # log, and the tracking CSV against the MP4. The existing heartbeat
         # path inside log_frame handles the "no detections, no motion" case.
-        if self._tracking_logger is not None and self._tracking_logger.is_recording:
+        if self._tracking_logger is not None and self._tracking_logger.in_session:
             h, w = frame.shape[:2]
             self._tracking_logger.set_frame_size(w, h)
             self._tracking_logger.set_calibration(self._calibration)
@@ -1320,7 +1430,7 @@ class CameraPanel(QWidget):
             # of whether CV produced any tracked objects — otherwise an
             # empty CV result would silently drop the device CSV row for
             # that frame. Failures must not crash the CV pipeline.
-            self._dispatch_frame_tick(self._tracking_logger.frame_count, timestamp)
+            self._dispatch_frame_tick(self._tracking_logger.last_frame, timestamp)
 
     def _submit_to_cv(self, frame_data: FrameData) -> None:
         """Hand a frame to the CV worker, queueing a bounded number behind it.
@@ -1375,10 +1485,10 @@ class CameraPanel(QWidget):
             self._process_frame_on_main_thread(frame_data, detections, tracked, motion)
         # Evicted frames follow the one just logged in capture order.
         dropped, self._cv_dropped_ts = self._cv_dropped_ts, []
-        if self._tracking_logger is not None and self._tracking_logger.is_recording:
+        if self._tracking_logger is not None and self._tracking_logger.in_session:
             for ts in dropped:
                 self._tracking_logger.log_frame(ts, [])
-                self._dispatch_frame_tick(self._tracking_logger.frame_count, ts)
+                self._dispatch_frame_tick(self._tracking_logger.last_frame, ts)
 
     def _draw_calibration_lines(self, frame: np.ndarray) -> np.ndarray:
         """Draw the arena outline on a frame for video recording."""
@@ -1388,6 +1498,9 @@ class CameraPanel(QWidget):
 
     def _update_fps_display(self) -> None:
         """Update FPS display."""
+        # Also the backstop for the recording lock: a recorder started or
+        # stopped without an experiment state change is still caught here.
+        self._update_recording_lock()
         # During a batch-tracking run show the processing rate (frames/sec) in
         # the same field the live camera uses — it's otherwise idle here.
         if getattr(self, "_run_thread", None) is not None:
@@ -1413,17 +1526,26 @@ class CameraPanel(QWidget):
         """Ready the CV processor, reporting a model that will not load.
 
         A pose backend re-raises its model's own error (see
-        ``CVProcessor.initialize``) and GLIDER installs no excepthook, so one
-        escaping a slot ends the process -- and any running experiment with it.
+        ``CVProcessor.initialize``); escaping the slot, it would reach only the
+        generic unexpected-error notice instead of naming the model.
         Left uninitialized, ``_handle_frame_input`` sends frames past CV.
         """
         from PySide6.QtWidgets import QMessageBox
 
+        self._cv_processor.set_frame_rate(self._feed_frame_rate())
         try:
             self._cv_processor.initialize()
         except Exception as exc:
             logger.exception("Computer Vision could not start")
-            QMessageBox.warning(self, "Computer Vision", str(exc))
+            QMessageBox.warning(
+                self,
+                "Computer Vision",
+                describe_failure(
+                    "Computer Vision could not start",
+                    exc,
+                    next_step="Check the model in Computer Vision settings, then try again.",
+                ),
+            )
             return False
         return True
 
@@ -1436,6 +1558,24 @@ class CameraPanel(QWidget):
         frame before the preview and left CV -- and so zones -- uninitialized.
         """
         return self._preview_active or self._rehearsal_pump is not None
+
+    def _feed_frame_rate(self) -> float | None:
+        """Frames per second of wall time that CV is fed, or None if unknown.
+
+        Identity turns the gap between two frames' timestamps into a frame
+        count at this rate. A rehearsal is the video's own rate (times the
+        playback speed; "as fast as possible" has none); a camera is its
+        measured rate, else the rate it was configured to run at.
+        """
+        pump = self._rehearsal_pump
+        if pump is not None:
+            speed = self._rehearse_speed.currentData() or 0.0
+            return float(pump.fps) * float(speed) if speed > 0 else None
+        measured = self.current_fps()
+        if measured and measured > 0:
+            return measured
+        configured = getattr(getattr(self._camera, "settings", None), "fps", None)
+        return float(configured) if configured and configured > 0 else None
 
     def current_fps(self) -> float | None:
         """Live preview frame rate of the primary camera, or None when idle."""
@@ -1464,6 +1604,13 @@ class CameraPanel(QWidget):
     def _on_multi_camera_toggle(self, enabled: bool) -> None:
         """Handle multi-camera mode toggle."""
         if self._multi_cam is None:
+            return
+        if self._refuse_while_recording():
+            # Either branch below stops the cameras feeding the recorder; put
+            # the box back without re-entering this handler.
+            self._multi_cam_cb.blockSignals(True)
+            self._multi_cam_cb.setChecked(not enabled)
+            self._multi_cam_cb.blockSignals(False)
             return
 
         self._multi_camera_mode = enabled
@@ -1508,8 +1655,20 @@ class CameraPanel(QWidget):
         # operator switched off must not turn up in the run's files.
         switched_off = CameraSelection().disabled()
 
+        # Cameras the Multi-Camera window already connected: add_camera refuses
+        # them ("already exists"), which left this panel with no tile and no
+        # frames for them, and its CV with nothing to process.
+        existing = list(self._multi_cam.cameras)
+        for camera_id in existing:
+            is_primary = camera_id == self._multi_cam.primary_camera_id
+            self._multi_preview.add_camera(camera_id, is_primary)
+            self._multi_cam.remove_frame_callback(camera_id, self._on_multi_camera_frame)
+            self._multi_cam.on_frame(camera_id, self._on_multi_camera_frame)
+
         for cam_info in cameras:
             camera_id = self._multi_cam.camera_id_from_index(cam_info.index)
+            if camera_id in existing:
+                continue
             if camera_id in switched_off:
                 logger.info(f"Skipping {camera_id}: switched off in the Multi-Camera window")
                 continue
@@ -1653,7 +1812,7 @@ class CameraPanel(QWidget):
             # frame counter advances once per processed frame, and we
             # dispatch unconditionally so the device CSV gets one row per
             # frame regardless of CV output.
-            if self._tracking_logger is not None and self._tracking_logger.is_recording:
+            if self._tracking_logger is not None and self._tracking_logger.in_session:
                 h, w = frame.shape[:2]
                 self._tracking_logger.set_frame_size(w, h)
                 self._tracking_logger.set_calibration(self._calibration)
@@ -1666,7 +1825,7 @@ class CameraPanel(QWidget):
                 self._tracking_logger.log_frame(
                     timestamp, tracked or [], motion_detected, motion_area
                 )
-                self._dispatch_frame_tick(self._tracking_logger.frame_count, timestamp)
+                self._dispatch_frame_tick(self._tracking_logger.last_frame, timestamp)
 
     def _on_primary_camera_changed(self, camera_id: str) -> None:
         """Handle primary camera change from UI."""
@@ -1762,11 +1921,14 @@ class CameraPanel(QWidget):
 
     def set_recording(self, recording: bool) -> None:
         """Update recording indicator."""
-        if recording:
-            self._recording_indicator.show()
-        else:
-            self._recording_indicator.hide()
+        self._update_recording_lock()
+        self._show_recording_indicator(recording or self._recording_active())
 
+    def _show_recording_indicator(self, recording: bool) -> None:
+        if recording == self._recording_shown:
+            return
+        self._recording_shown = recording
+        self._recording_indicator.setVisible(recording)
         # Update multi-camera preview recording indicators
         if self._multi_camera_mode:
             self._multi_preview.set_recording(recording)
@@ -1781,6 +1943,15 @@ class CameraPanel(QWidget):
 
     def _on_source_toggled(self, live_checked: bool) -> None:
         """Switch between live camera and video-file source."""
+        if not live_checked and self._preview_active and self._refuse_while_recording():
+            # Video mode stops the live preview the recorder depends on; put
+            # Live back (the radios are exclusive) without re-entering here.
+            for radio in (self._live_radio, self._video_radio):
+                radio.blockSignals(True)
+            self._live_radio.setChecked(True)
+            for radio in (self._live_radio, self._video_radio):
+                radio.blockSignals(False)
+            return
         self._video_mode = not live_checked
         self._browse_btn.setEnabled(self._video_mode)
         self._video_controls.setVisible(self._video_mode)
@@ -1811,7 +1982,13 @@ class CameraPanel(QWidget):
 
         path = str(path)
         if not self._video_source.load(path):
-            QMessageBox.warning(self, "Video", f"Could not open:\n{path}")
+            QMessageBox.warning(
+                self,
+                "Video",
+                f"Could not open the video:\n{path}\n\n"
+                "The file may be missing, damaged, or in a format OpenCV cannot read. "
+                "Check it plays in a video player, or convert it to MP4 (H.264).",
+            )
             return False
         n = self._video_source.frame_count
         self._seek_slider.setEnabled(True)
@@ -1940,7 +2117,15 @@ class CameraPanel(QWidget):
         self._teardown_run_thread()
         self._progress_container.setVisible(False)
         self._run_btn.setEnabled(True)
-        QMessageBox.critical(self, "Tracking failed", message)
+        QMessageBox.critical(
+            self,
+            "Tracking failed",
+            describe_failure(
+                "Tracking stopped with an error",
+                message,
+                next_step="Check the video and the model settings, then run again.",
+            ),
+        )
 
     def _on_draw_zones(self) -> None:
         """Ask the host window to open the zone editor on the current video frame."""
@@ -2035,7 +2220,15 @@ class CameraPanel(QWidget):
             # a .pt, which would import torch and stall for seconds.
             spec = identify_pose_model(path)
         except PoseModelError as exc:
-            QMessageBox.warning(self, "Pose model", str(exc))
+            QMessageBox.warning(
+                self,
+                "Pose model",
+                describe_failure(
+                    f"Could not use {Path(path).name} as a pose model",
+                    str(exc),
+                    next_step="Pick a YOLO pose .pt, an ONNX export, or a supported model folder.",
+                ),
+            )
             return False
 
         self._pose_model_path = Path(path)
@@ -2075,12 +2268,19 @@ class CameraPanel(QWidget):
             except Exception as exc:  # noqa: BLE001 - surfaced, never fatal
                 # A pose backend refuses to load rather than degrading to a
                 # different algorithm, which is right -- but that refusal
-                # reaching a Qt slot uncaught takes the application down.
+                # escaping the slot would reach only the generic
+                # unexpected-error notice (gui/error_notice.py), which cannot
+                # say which model failed.
                 logger.exception("Could not use %s for tracking", path)
                 QMessageBox.warning(
                     self,
                     "Pose model",
-                    f"{Path(path).name} loaded, but tracking could not use it:\n\n{exc}",
+                    describe_failure(
+                        f"{Path(path).name} loaded, but tracking could not use it",
+                        exc,
+                        next_step="Check the model matches the backend in Computer Vision "
+                        "settings, or pick another model.",
+                    ),
                 )
 
         self._update_live_controls_enabled()
@@ -2239,7 +2439,15 @@ class CameraPanel(QWidget):
                 model, settings.keypoint_names, [a["name"] for a in settings.animals]
             )
         except Exception as exc:  # noqa: BLE001 - report every failure to the UI
-            QMessageBox.warning(self, "Live Behavior", str(exc))
+            QMessageBox.warning(
+                self,
+                "Live Behavior",
+                describe_failure(
+                    f"Could not load the behavior model {Path(self._behavior_pkl).name}",
+                    exc,
+                    next_step="Pick a model trained by Behavior Training (.pkl), then start again.",
+                ),
+            )
             return
         self._cv_processor.set_animal_classifiers(classifiers)
         self._go_live(list(model.classes))
@@ -2272,7 +2480,15 @@ class CameraPanel(QWidget):
         self._behavior_running = False
         self._live_behavior_btn.setText("Start")
         self._update_live_controls_enabled()
-        QMessageBox.warning(self, "Live Behavior", message)
+        QMessageBox.warning(
+            self,
+            "Live Behavior",
+            describe_failure(
+                "Could not load the behavior model",
+                message,
+                next_step="Pick a model trained by Behavior Training (.pkl), then start again.",
+            ),
+        )
 
     def _on_behavior_result(self, label: str, keypoints: Any) -> None:
         """Push a classified frame's label + pose overlay onto the preview.
@@ -2337,7 +2553,7 @@ class CameraPanel(QWidget):
                 try:
                     signal.disconnect(slot)
                 except (TypeError, RuntimeError):
-                    pass
+                    pass  # already disconnected
             for signal, slot in (
                 (self._behavior_init_requested, worker.initialize),
                 (self._behavior_frame_requested, worker.process_frame),
@@ -2345,7 +2561,7 @@ class CameraPanel(QWidget):
                 try:
                     signal.disconnect(slot)
                 except (TypeError, RuntimeError):
-                    pass
+                    pass  # already disconnected
 
         thread = self._behavior_thread
         if thread is not None:

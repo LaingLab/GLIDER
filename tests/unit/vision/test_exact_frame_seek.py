@@ -247,6 +247,63 @@ def test_a_dropped_frame_met_while_walking_ends_the_trust():
     assert [_index_of(reader.read(n)) for n in (950, 1050, 1500, 1200)] == [950, 1050, 1500, 1200]
 
 
+class _TimeSeekingCapture(_StampedCapture):
+    """A variable-rate file as FFmpeg seeks it: by time, at the header's average rate.
+
+    ``set(POS_FRAMES, k)`` goes to time ``k / fps`` and lands on the frame
+    showing then -- ``late`` frames after it, as long-GOP seeks do -- so a
+    landing's stamp times the header fps is consistent with the seek, and not
+    the frame's real index.
+    """
+
+    def __init__(self, stamps: np.ndarray, late: int = 0):
+        self.late = late
+        self.stamps = np.asarray(stamps, dtype=float)
+        n = len(self.stamps)
+        # What a container reports for a VFR stream: frames over duration.
+        fps = (n - 1) * 1000.0 / (self.stamps[-1] - self.stamps[0])
+        super().__init__(n_frames=n, error=0, fps=fps, stamp=lambda i: float(self.stamps[i]))
+
+    def set(self, prop, value):
+        if prop != cv2.CAP_PROP_POS_FRAMES:
+            return False
+        target = int(value)
+        self.seeks.append(target)
+        when = target * 1000.0 / self.fps
+        landed = int(np.searchsorted(self.stamps, when - 1e-6)) + self.late
+        self._true_pos = 0 if target == 0 else min(landed, self.n_frames)  # 0 is exact
+        return True
+
+
+def test_a_rate_change_does_not_shift_seeks():
+    """30 fps for 400 frames, then 15 fps: the header says the average, ~18.
+
+    A seek there lands by time, and its stamp times that average names a
+    frame near the one it was sent to -- 100 frames (3.3 s) from the one it
+    really is. Landing (13 frames late, as a real one did) on a stamp that
+    names the target itself, nothing was walked for the stamps to disagree
+    with, and frame ~705 came back as 606. Timing the frames walked from a
+    landing well short of the target shows the rate is not the header's.
+    """
+    rate = np.where(np.arange(1200) < 400, 1000.0 / 30.0, 1000.0 / 15.0)
+    stamps = np.concatenate([[0.0], np.cumsum(rate[:-1])])
+    cap = _TimeSeekingCapture(stamps, late=13)
+    reader = ExactFrameReader(cap)
+    for n in (606, 1000, 450, 1199, 200, 800):
+        assert _index_of(reader.read(n)) == n
+
+
+def test_capture_jitter_keeps_the_seek():
+    """Stamps a few ms off a steady 30 fps are still frame times: keep seeking."""
+    jitter = np.random.default_rng(0).uniform(-4.0, 4.0, 2000)
+    cap = _StampedCapture(error=5, stamp=lambda i: i * 1000.0 / 30.0 + jitter[i])
+    reader = ExactFrameReader(cap)
+    assert _index_of(reader.read(1500)) == 1500
+    cap.grabs = 0
+    assert _index_of(reader.read(1200)) == 1200
+    assert cap.grabs < 40
+
+
 def _numbered_clip(path: Path, n: int, fourcc: str) -> bool:
     """A long-GOP clip whose frames carry their index as 12 bright/dark blocks."""
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*fourcc), 30.0, (320, 240))

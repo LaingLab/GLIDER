@@ -23,6 +23,7 @@ engine's shared runner.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING, NamedTuple
@@ -60,6 +61,8 @@ _CONTROL_MIN_HEIGHT = 72  # touch-target floor (matches the runner tab height)
 _COMPACT_MIN_HEIGHT = 32  # desktop: a mouse target
 _SPACING = 10
 
+logger = logging.getLogger(__name__)
+
 # A range with more discrete steps than this is not usefully draggable on a
 # ~400px touch track, so it renders as precise entry alone (no slider).
 _SLIDER_MAX_STEPS = 4096
@@ -93,6 +96,9 @@ class RunnerDeviceControls(QWidget):
     read_requested = Signal(str, str)
     # (start_node_id) — run a graph function from its tap button
     function_run_requested = Signal(str)
+    # (running) — a function run started / truly ended; the run box shows its
+    # Stop (as an emergency stop) meanwhile, since the session stays IDLE.
+    function_running_changed = Signal(bool)
     # (device_id, action_name, [positional args]) -- an action driven with the
     # values from its declared argument fields.
     action_call_requested = Signal(str, str, object)
@@ -182,14 +188,21 @@ class RunnerDeviceControls(QWidget):
         has_primary_value = any(device.value_spec(a) is not None for a in actions)
         controls: list[tuple[str, str, object]] = []
         read_seen = False
+        # A device with several sensors (a plugin pod reading two analog
+        # inputs, say) lists the reads it wants as rows of their own, as
+        # {action: label}. Everything else keeps one read display per device.
+        own_rows = _declared_reads(device)
         for action in actions:
             spec = device.value_spec(action)
             # A read action is a measurement, not a command — classify it first,
             # even though its value_spec carries the reading's range (which nodes
             # use). Otherwise a whole-number read spec (e.g. AnalogInput "read")
             # would render as a write slider that calls read() with an argument.
-            if action in _READ_ACTIONS or action.startswith("read"):
-                if not read_seen:  # one read display per device
+            if action in own_rows:
+                # For a read row, the third slot carries the button's label.
+                controls.append(("read", action, own_rows[action]))
+            elif action in _READ_ACTIONS or action.startswith("read"):
+                if not read_seen and not own_rows:  # one read display per device
                     controls.append(("read", action, None))
                     read_seen = True
             elif spec is not None and spec.kind == KIND_SWITCH:
@@ -293,6 +306,9 @@ class RunnerDeviceControls(QWidget):
         button never invites a second tap while the chain may still be driving
         hardware.
         """
+        # Before the button lookup: the run is real even if a refresh rebuilt
+        # the section under it.
+        self.function_running_changed.emit(bool(running))
         entry = self._function_buttons.get(start_node_id)
         if entry is None:
             return
@@ -320,7 +336,47 @@ class RunnerDeviceControls(QWidget):
                 "action_args": self._make_action_args,
             }[kind]
             layout.addWidget(builder(dev_id, action, spec))
+        # After the controls exist: a rebuilt switch must read what the device
+        # holds, or a tap meant to turn an ON output off would send ON.
+        self._sync_controls(dev_id, device)
         return section
+
+    def _sync_controls(self, dev_id: str, device) -> None:
+        """Set a device's switches and sliders to the value it holds now.
+
+        Quietly (no write is sent). A slider being dragged or a spin box being
+        typed into is left alone, so a refresh never yanks a control out from
+        under the operator. A device that does not expose its value keeps
+        whatever the control shows.
+        """
+        for (wid_dev, action), widgets in self._widgets.items():
+            if wid_dev != dev_id:
+                continue
+            value = _held_value(device, action)
+            if value is None:
+                continue
+            switch = widgets.get("switch")
+            if switch is not None:
+                if isinstance(value, bool):
+                    _set_switch_quiet(switch, value)
+                continue
+            if (
+                "spin" not in widgets
+                or isinstance(value, bool)
+                or not isinstance(value, (int, float))
+            ):
+                continue
+            value = int(value)
+            spin, slider = widgets.get("spin"), widgets.get("slider")
+            if (slider is not None and slider.isSliderDown()) or (
+                spin is not None and spin.hasFocus()
+            ):
+                continue
+            if spin is not None:
+                _set_quiet(spin, value)
+            if slider is not None:
+                _set_quiet(slider, value)
+            self._committed[(dev_id, action)] = value
 
     def _make_status_row(self, dev_id: str, device) -> QWidget:
         """Dot, name and type, live value; plus a 'set by you' line under it."""
@@ -369,6 +425,8 @@ class RunnerDeviceControls(QWidget):
             device = devices.get(dev_id)
             if device is not None:
                 self._paint_row(dev_id, device)
+                # The flow, or Stop driving outputs low, moves values too.
+                self._sync_controls(dev_id, device)
 
     def update_state(self, state_name: str) -> None:
         previous, self._state_name = self._state_name, state_name
@@ -450,7 +508,16 @@ class RunnerDeviceControls(QWidget):
 
             # Live readout during drag, but commit (write) only on release, so
             # dragging never ramps the device through intermediate values.
-            slider.valueChanged.connect(lambda v: _set_quiet(spin, v))
+            # sliderReleased fires only after the handle itself was pressed, so
+            # a change made any other way -- a tap or hold on the track (page
+            # step), the arrow keys -- commits as it happens; otherwise the
+            # display would show a value that was never sent.
+            def _on_value(v: int) -> None:
+                _set_quiet(spin, v)
+                if not slider.isSliderDown():
+                    self.action_write_requested.emit(dev_id, action, v)
+
+            slider.valueChanged.connect(_on_value)
             slider.sliderReleased.connect(
                 lambda: self.action_write_requested.emit(dev_id, action, slider.value())
             )
@@ -514,12 +581,12 @@ class RunnerDeviceControls(QWidget):
         self._widgets[(dev_id, action)] = {"args": fields, "button": btn}
         return block
 
-    def _make_read(self, dev_id: str, action: str, spec) -> QWidget:
+    def _make_read(self, dev_id: str, action: str, label) -> QWidget:
         block = QWidget()
         row = QHBoxLayout(block)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(_SPACING)
-        read_btn = QPushButton("Read")
+        read_btn = QPushButton(label or "Read")
         read_btn.setMinimumHeight(self._min_h)
         read_btn.clicked.connect(lambda _=False: self.read_requested.emit(dev_id, action))
         value_label = QLabel("—")
@@ -563,10 +630,11 @@ class RunnerDeviceControls(QWidget):
             try:
                 self._committed[key] = int(value[0])
             except (TypeError, ValueError):
-                pass
+                pass  # non-numeric value: keep the last committed one
         device = self._hardware_manager.devices.get(dev_id)
         if device is not None and dev_id in self._rows:
             self._paint_row(dev_id, device)
+            self._sync_controls(dev_id, device)
         refs = self._rows.get(dev_id)
         if refs is not None and self._state_name in ("RUNNING", "PAUSED"):
             refs.manual.setText(f"set by you {datetime.now():%H:%M}")
@@ -579,11 +647,14 @@ class RunnerDeviceControls(QWidget):
         widgets = self._widgets.get(key, {})
         switch = widgets.get("switch")
         if switch is not None:
-            # The switch optimistically flipped on tap; put it back.
-            switch.blockSignals(True)
-            switch.setChecked(not switch.isChecked())
-            switch.setText("ON" if switch.isChecked() else "OFF")
-            switch.blockSignals(False)
+            # The switch optimistically flipped on tap; put it back -- to what
+            # the device holds when it says, since a refresh may already have.
+            device = self._hardware_manager.devices.get(dev_id)
+            held = _held_value(device, action) if device is not None else None
+            if isinstance(held, bool):
+                _set_switch_quiet(switch, held)
+            else:
+                _set_switch_quiet(switch, not switch.isChecked())
         elif "spin" in widgets or "slider" in widgets:
             # The slider/spin shows the rejected value; snap it back to the last
             # value the device confirmed so the UI can't imply a set that failed.
@@ -608,7 +679,11 @@ def _needs_args(device, action: str) -> bool:
         try:
             return bool(asker(action))
         except Exception:
-            pass
+            logger.debug(
+                "action_needs_args(%r) raised; inspecting the signature instead",
+                action,
+                exc_info=True,
+            )
     import inspect
 
     try:
@@ -633,6 +708,30 @@ def _args_schema(device, action: str) -> list[dict]:
         return []
 
 
+def _declared_reads(device) -> dict[str, str]:
+    """The reads a device asks to show as separate rows, as ``{action: label}``.
+
+    Read from the device's optional ``RUNNER_READS``: a mapping of action to
+    button label, or a sequence of actions (labelled from their names). Only
+    actions the device really has, and that need no arguments, are kept, so a
+    stale or awkward declaration can neither add a dead button nor take the
+    runner down.
+    """
+    try:
+        declared = getattr(device, "RUNNER_READS", None) or {}
+        if not isinstance(declared, dict):
+            declared = {name: _title(name) for name in declared}
+        actions = device.actions
+        return {
+            str(name): str(label)
+            for name, label in declared.items()
+            if name in actions and not _needs_args(device, name)
+        }
+    except Exception:
+        logger.debug("Could not read RUNNER_READS from %s", device, exc_info=True)
+        return {}
+
+
 def _title(action: str) -> str:
     """Humanize an action identifier for display (``set_angle`` -> ``Set Angle``)."""
     return action.replace("_", " ").title()
@@ -643,3 +742,27 @@ def _set_quiet(widget, value) -> None:
     widget.blockSignals(True)
     widget.setValue(value)
     widget.blockSignals(False)
+
+
+def _set_switch_quiet(switch: QPushButton, on: bool) -> None:
+    """Show a switch as ``on`` without sending a write."""
+    switch.blockSignals(True)
+    switch.setChecked(on)
+    switch.setText("ON" if on else "OFF")
+    switch.blockSignals(False)
+
+
+# Where the built-in devices keep the value their last write left, per action:
+# a digital output's ``set`` is ``_state``, a PWM output's is ``_value``, a
+# servo's ``set_angle`` is ``_angle``. A device keeping it elsewhere is not
+# seeded (its control shows its default, as before).
+_HELD_VALUE_ATTRS = {"set": ("_state", "_value"), "set_angle": ("_angle",)}
+
+
+def _held_value(device, action: str):
+    """The value ``device`` holds for ``action``, or None if it does not say."""
+    for attr in _HELD_VALUE_ATTRS.get(action, ()):
+        value = getattr(device, attr, None)
+        if value is not None:
+            return value
+    return None

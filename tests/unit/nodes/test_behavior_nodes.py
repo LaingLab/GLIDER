@@ -267,3 +267,24 @@ class TestDispatchThreadSafety:
                 break
 
         assert calls == ["On Enter"]
+
+    @pytest.mark.asyncio
+    async def test_enter_decided_before_stop_does_not_fire_after_it(self):
+        """The frame arrives on the vision thread; stop() runs on the flow
+        loop before the posted On Enter gets its turn."""
+        node = make_node(min_frames=1)
+        await node.start()
+        calls = []
+
+        async def fake_fire(name, value=True):
+            calls.append(name)
+
+        node._fire_exec_output = fake_fire
+        # Decided and posted, but the loop has not run it yet when stop() does.
+        feed(node, ["grooming"])
+        await node.stop()
+        for _ in range(10):
+            await asyncio.sleep(0.01)
+
+        assert calls == []
+        assert node.get_output(0) is False

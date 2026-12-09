@@ -15,7 +15,9 @@ importing this module — which the GUI does while building menus — stays chea
 from __future__ import annotations
 
 import asyncio
+import glob
 import logging
+import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
@@ -194,6 +196,38 @@ def _drop_stale_ungated(primary: Path) -> None:
         except OSError as e:  # pragma: no cover - depends on filesystem state
             logger.warning("could not remove the superseded %s: %s", path.name, e)
     logger.info("%s was re-tracked, so the superseded %s was removed", primary.name, stale.name)
+
+
+def _model_identity(model: Path) -> dict:
+    """What a pose sidecar records about the model file that produced it."""
+    model = Path(model).resolve()
+    try:
+        st = model.stat()
+    except OSError:
+        return {"path": str(model)}
+    return {"path": str(model), "size": st.st_size, "mtime": st.st_mtime}
+
+
+def _tracked_with_other_model(output_csv: Path, model: dict) -> str | None:
+    """The other model *output_csv* was tracked with, or None.
+
+    None also when its sidecar names no model (written before this was
+    recorded): those keep resuming as they always did. Size and modification
+    time rather than path, so a model folder moved or copied whole still
+    counts as the same model; within 2 s for filesystems that round mtimes.
+    """
+    from glider.vision.pose.dlc import read_pose_meta
+
+    earlier = (read_pose_meta(output_csv) or {}).get("model")
+    if not isinstance(earlier, dict) or "size" not in model:
+        return None
+    try:
+        same = earlier.get("size") == model["size"] and (
+            abs(float(earlier.get("mtime")) - model["mtime"]) <= 2.0
+        )
+    except (TypeError, ValueError):
+        same = False
+    return None if same else str(earlier.get("path") or "another model")
 
 
 def _output_stem(video: Path, model: Path) -> str:
@@ -439,7 +473,7 @@ def find_pose_csv(video: Path | str, search_dir: Path | str | None = None) -> Pa
 
     matches = [
         p
-        for p in sorted(directory.glob(f"{video.stem}DLC_*.csv"))
+        for p in sorted(directory.glob(f"{glob.escape(video.stem)}DLC_*.csv"))
         if not p.stem.endswith(NOT_POSE_SUFFIXES)
     ]
 
@@ -521,7 +555,9 @@ def _pick_animals_dir(directory: Path, video: Path) -> Path | None:
     when there is more than one candidate to choose between.
     """
     candidates = [
-        d for d in sorted(directory.glob(f"{video.stem}DLC_*_animals")) if _animal_csvs(d)
+        d
+        for d in sorted(directory.glob(f"{glob.escape(video.stem)}DLC_*_animals"))
+        if _animal_csvs(d)
     ]
     if not candidates:
         return None
@@ -719,7 +755,7 @@ def run_batch(
     try:
         asyncio.get_running_loop()
     except RuntimeError:
-        pass
+        pass  # no running loop: safe to block
     else:
         raise RuntimeError(
             "run_batch() blocks and must not run on the asyncio event loop; "
@@ -750,13 +786,29 @@ def run_batch(
     # Fail fast: a misconfigured CUDA install or a missing GPU under
     # require_gpu should abort before video one, not after an hour of work.
     from glider.vision.pose import device as device_mod
+    from glider.vision.pose.spec import identify_pose_model
 
-    device_mod.resolve_device(device, require_gpu=require_gpu)
+    try:
+        kind = identify_pose_model(Path(model_path)).kind
+    except Exception:
+        kind = None  # each video reports the model's problem, as before
+    if kind is not None and kind != "yolo":
+        # DeepLabCut / SLEAP run through CPU onnxruntime, whatever the device:
+        # "Fail if no GPU" passed on a GPU machine and then ran for hours on
+        # the CPU. And torch, which resolve_device needs, may not be installed.
+        if require_gpu:
+            raise RuntimeError(
+                f"{Path(model_path).name} is a {kind} model, which GLIDER runs on the "
+                "CPU; turn off 'Fail if no GPU' to run it"
+            )
+    else:
+        device_mod.resolve_device(device, require_gpu=require_gpu)
 
     from glider.vision.pose.core import PoseCancelledError
     from glider.vision.pose.dlc import to_dlc_csv
 
     model_path = Path(model_path)
+    model_id = _model_identity(model_path)
     result = BatchResult()
     total = len(videos)
 
@@ -820,9 +872,10 @@ def run_batch(
         # run wants, and also makes a 3-animal-then-2 rerun re-run rather
         # than resume-skip on the two leftover slots.
         #
-        # Single: `primary.exists()` alone is satisfied by the four-row
-        # export, which deliberately reclaims that path (see
-        # `export_actions.export_target`). `not _animal_csvs(animals_dir(primary))`
+        # Single: `primary.exists()` alone is satisfied by a four-row export
+        # from a build that wrote it to that path (`export_actions.export_target`
+        # now adds a suffix, but those files are still on disk).
+        # `not _animal_csvs(animals_dir(primary))`
         # excludes that case, so re-tracking single-animal after an export
         # still runs rather than treating the export as this run's output.
         # A raw `.exists()` on the directory would also be defeated by a
@@ -838,7 +891,19 @@ def run_batch(
 
         if already_done and not overwrite:
             result.skipped.append(video)
-            emit(EventKind.SKIPPED, video, index, output=this_run_output)
+            # Every GLIDER model is best.pt / model.onnx, so after a retrain
+            # the output name matches and this skip kept the old model's poses
+            # beside new ones. Kept (Overwrite is off), but said out loud.
+            done_csv = _animal_csvs(this_run_output)[0] if n_animals > 1 else primary
+            other = _tracked_with_other_model(done_csv, model_id)
+            message = ""
+            if other:
+                message = (
+                    f"kept existing output, tracked with a different model ({other}); "
+                    "turn on Overwrite to re-track with this one"
+                )
+                logger.warning("%s: %s", video.name, message)
+            emit(EventKind.SKIPPED, video, index, output=this_run_output, message=message)
             # A skipped pose still owes its pups: resume must be able to add them.
             try:
                 pup_pass(video, index)
@@ -860,6 +925,7 @@ def run_batch(
         # problem it does not have.
         zone_warning = ""
         gate_warning = ""
+        decode_warning = ""
         try:
             # Resolved before inference, not after: the arena also re-ranks
             # multi-detection frames inside infer_video, and a detection
@@ -886,6 +952,7 @@ def run_batch(
                     max_travel_px_per_frame=max_travel_px_per_frame,
                     min_fragment_frames=min_fragment_frames,
                     identity_min_separation_px=identity_min_separation_px,
+                    model_id=model_id,
                 )
             else:
                 pose = infer(
@@ -903,6 +970,7 @@ def run_batch(
                     gate_settings=gate,
                     min_body_fraction=min_body_fraction,
                 )
+                decode_warning = str(pose.metadata.get("decode_warning") or "")
                 gating = gate is not None and arena is not None
                 sized, size_report = pose, None
                 if min_body_fraction is not None:
@@ -955,6 +1023,7 @@ def run_batch(
                 # Written only after inference returns a complete PoseData,
                 # so a cancelled or failed video never leaves a partial CSV
                 # behind.
+                pose.metadata["model"] = model_id
                 to_dlc_csv(pose, primary)
                 _drop_stale_ungated(primary)
                 _drop_stale_animals_dir(primary)
@@ -979,7 +1048,7 @@ def run_batch(
             video,
             index,
             output=this_run_output,
-            message="; ".join(w for w in (zone_warning, gate_warning) if w),
+            message="; ".join(w for w in (decode_warning, zone_warning, gate_warning) if w),
         )
 
     return result
@@ -1006,6 +1075,7 @@ def _process_multi(
     max_travel_px_per_frame: float,
     min_fragment_frames: int,
     identity_min_separation_px: float,
+    model_id: dict | None = None,
 ) -> str:
     """The multi-animal half of one video. Returns a warning string, or "".
 
@@ -1014,7 +1084,7 @@ def _process_multi(
     single-animal: gating, filtering and zone scoring are already correct for
     one animal and are reused rather than re-derived.
     """
-    from glider.vision.pose.dlc import to_dlc_csv, to_dlc_csv_multi
+    from glider.vision.pose.dlc import to_dlc_csv, to_dlc_csv_multi, write_pose_meta
     from glider.vision.pose.identity import (
         identity_flags,
         identity_output_path,
@@ -1089,8 +1159,25 @@ def _process_multi(
     # the naming anchor for animals_dir, the _raw companion, and the identity
     # sidecar below.
     out_dir = animals_dir(primary)
-    for slot in tracks:
-        to_dlc_csv(tracks[slot], out_dir / f"animal{slot}.csv")
+    # Every slot is written to a staging name first and only then renamed in:
+    # a re-track killed between animal0.csv and animal1.csv otherwise left one
+    # new slot and one old one, and resume counted the directory as done.
+    staged: list[tuple[Path, Path, int]] = []
+    try:
+        for slot in tracks:
+            if model_id:
+                tracks[slot].metadata["model"] = model_id
+            final = out_dir / f"animal{slot}.csv"
+            staging = final.with_name(f".{final.name}.partial")
+            to_dlc_csv(tracks[slot], staging, write_meta=False)
+            staged.append((staging, final, slot))
+    except BaseException:
+        for staging, _final, _slot in staged:
+            staging.unlink(missing_ok=True)
+        raise
+    for staging, final, slot in staged:
+        os.replace(staging, final)
+        write_pose_meta(tracks[slot], final)
     # After the writes, not before, matching _drop_stale_ungated and the two
     # cleanups beside it: write the replacement, then delete what it supersedes.
     # The slots removed here are disjoint from the slots just written, so the

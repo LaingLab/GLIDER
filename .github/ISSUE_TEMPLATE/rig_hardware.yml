@@ -1,0 +1,57 @@
+name: My rig / hardware
+description: A board, camera, sensor or other device does not connect or behave as expected.
+labels: ["bug"]
+title: "[Rig] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Hardware problems depend on the exact setup, so the more of it you can
+        describe the better. **Help > Report a Problem…** in GLIDER adds the
+        version, OS, `glider doctor` output and recent log for you.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect the device to do, and what did it do instead?
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware
+      description: Board(s) and firmware, cameras, sensors, outputs, and how they are wired or connected (USB, BLE, GPIO, serial port).
+      placeholder: |
+        Arduino Uno running Telemetrix 1.x on COM4
+        Logitech C920 webcam
+        Raspberry Pi 5, LED on GPIO 17
+    validations:
+      required: true
+  - type: dropdown
+    id: when
+    attributes:
+      label: When does it go wrong?
+      options:
+        - Connecting / detecting the device
+        - During a run
+        - Recording or saving
+        - Every time
+        - Intermittently
+  - type: input
+    id: version
+    attributes:
+      label: GLIDER version
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: The end of the log file (Help > Show Logs opens the folder).
+      render: text

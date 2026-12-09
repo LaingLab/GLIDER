@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Try GLIDER without hardware.** The start screen has a new **Try the Demo**
+  button. It opens a small experiment on a simulated board and plays a bundled
+  arena video through the rehearsal path. Background subtraction tracks the
+  animal (no GPU, nothing to download), a simulated LED turns on while the
+  animal is in the stimulus zone, and when the video ends the run opens in
+  Session Review. The clip is synthetic: `tools/make_demo_video.py` renders it.
+  The simulated board is now a registered driver (`mock`), so an experiment
+  saved with it opens again. A rehearsal now also writes the tracking CSV when
+  no camera is connected. See *Getting Started → Try Without Hardware*.
+
 - **Pick cameras, and record them one at a time, in Multi-Camera Recording.**
   Each row of the status table now has a checkbox and its own **Record** /
   **Stop** button. Unticking a camera disconnects it, which frees its USB

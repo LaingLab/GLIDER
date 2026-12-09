@@ -116,6 +116,62 @@ class TestTheSidecarTravelsWithItsCsv:
         assert session.pose_meta.parent == session.pose_csv.parent
 
 
+class TestWhatSessionReviewReadsStillResolves:
+    """Session Review finds a run's video and poses through files adoption moves."""
+
+    def test_a_multi_animal_folder_travels_with_its_video(self, flat):
+        from glider.core.session import Session
+        from glider.vision.pose.batch import find_pose_csvs
+
+        animals = flat / "Test 1DLC_train-6_animals"
+        _touch(animals / "animal0.csv")
+        _touch(animals / "animal1.csv")
+
+        plan = plan_adopt(flat)
+        left = [p for p in plan.unclassified if p.parent == animals]
+        assert left == [], "per-animal tracks would be left behind"
+        apply_plan(plan)
+
+        video = Session(flat, "Test 1").video
+        assert [p.name for p in find_pose_csvs(video)] == ["animal0.csv", "animal1.csv"]
+
+    def test_a_multi_animal_folder_in_the_session_folder_is_not_flattened(self, flat):
+        _touch(flat / "Test 1" / "Test 1DLC_train-6_animals" / "animal0.csv")
+        plan = plan_adopt(flat)
+        moved = _moved_to(plan, "animal0.csv")
+        assert moved == flat / "sessions" / "Test 1" / "Test 1DLC_train-6_animals" / "animal0.csv"
+
+    def test_an_apply_run_still_finds_its_video_and_poses(self, flat):
+        from glider.analysis.behavior.session_view import (
+            find_session_poses,
+            find_session_video,
+        )
+
+        out = flat / "out" / "Test 1"
+        _touch(out / "ethogram_raw.csv")
+        _touch(
+            out / "run.json",
+            json.dumps(
+                {
+                    "video": str(flat / "Test 1.mp4"),
+                    "pose_csv": str(flat / "Test 1DLC_train-6.csv"),
+                }
+            ),
+        )
+        apply_plan(plan_adopt(flat))
+
+        ethogram = _only(flat.rglob("ethogram_raw.csv"))
+        session_dir = flat / "sessions" / "Test 1"
+        assert find_session_video(ethogram) == session_dir / "Test 1.mp4"
+        assert find_session_poses(ethogram) == session_dir / "Test 1DLC_train-6.csv"
+
+
+def _only(paths) -> Path:
+    found = list(paths)
+    assert len(found) == 1, found
+    return found[0]
+
+
 class TestRefusals:
     def test_a_collision_between_two_sources_refuses_the_plan(self, flat):
         # Two spellings of the same artifact would become one file.

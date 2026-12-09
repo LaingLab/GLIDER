@@ -24,6 +24,9 @@ class FakeCV:
     def reset(self):  # pragma: no cover - trivial
         pass
 
+    def set_frame_rate(self, fps):  # pragma: no cover - trivial
+        self.frame_rate = fps
+
     def process_frame(self, frame, timestamp):
         self._n += 1
         obj = TrackedObject(
@@ -52,6 +55,9 @@ class FakeCVTwoTracks:
 
     def reset(self):  # pragma: no cover - trivial
         pass
+
+    def set_frame_rate(self, fps):  # pragma: no cover - trivial
+        self.frame_rate = fps
 
     def process_frame(self, frame, timestamp):
         self._n += 1
@@ -87,6 +93,9 @@ class FakeCVKeypoints:
 
     def reset(self):  # pragma: no cover - trivial
         pass
+
+    def set_frame_rate(self, fps):  # pragma: no cover - trivial
+        self.frame_rate = fps
 
     def process_frame(self, frame, timestamp):
         obj = TrackedObject(

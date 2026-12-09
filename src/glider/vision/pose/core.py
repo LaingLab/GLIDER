@@ -257,21 +257,45 @@ def _infer_video_backend(
     xy_arr = np.stack(xy_rows, axis=0) if xy_rows else np.zeros((0, n_kpts, 2))
     conf_arr = np.stack(conf_rows, axis=0) if conf_rows else np.zeros((0, n_kpts))
 
+    metadata = {
+        "model_path": str(spec.model_path),
+        "video_path": str(video_path),
+        "conf_threshold": conf,
+        "device": "cpu",
+        "backend": spec.kind,
+        "resolution": video_resolution(video_path),
+    }
+    _note_shortfall(metadata, len(xy_rows), total_frames, video_path)
     return PoseData(
         xy=xy_arr,
         confidence=conf_arr,
         keypoint_names=keypoint_names,
         fps=fps,
         source=source or spec.source_label,
-        metadata={
-            "model_path": str(spec.model_path),
-            "video_path": str(video_path),
-            "conf_threshold": conf,
-            "device": "cpu",
-            "backend": spec.kind,
-            "resolution": video_resolution(video_path),
-        },
+        metadata=metadata,
     )
+
+
+#: Frames a decode may fall short of the container's frame count before it is
+#: reported; container counts are estimates in some formats.
+SHORT_DECODE_TOLERANCE = 2
+
+
+def _note_shortfall(metadata: dict, decoded: int, expected: int, video_path) -> None:
+    """Record in *metadata* a video that stopped decoding early, or gave nothing.
+
+    The read loop ends on the first frame that will not decode, so a damaged
+    file gave a short pose CSV that was reported as written, with nothing to
+    say why its later frames had no pose. ``expected`` 0 means unknown.
+    """
+    if decoded == 0:
+        message = "no frame could be decoded"
+    elif expected and expected - decoded > SHORT_DECODE_TOLERANCE:
+        message = f"decoding stopped at frame {decoded} of {expected}"
+    else:
+        return
+    logger.warning("%s: %s", Path(video_path).name, message)
+    metadata["decode_warning"] = message
 
 
 def _rank_candidates(result, confidences, arena, settings, resolution) -> list[int]:
@@ -341,6 +365,20 @@ def _resolve_arena_for_video(arena, video_path: Path):
         )
         return None
     return arena
+
+
+def _mask_unplaced(xy, cf, conf: float) -> np.ndarray:
+    """Keypoint xy with the ones the model did not place set to NaN.
+
+    The rule the DeepLabCut/SLEAP path applies: below the confidence
+    threshold is NaN. Ultralytics also reports a keypoint under its own 0.5
+    cut-off as (0, 0), which is a real pixel to every reader downstream (a
+    distance, a zone, a speed), so that placeholder is NaN as well.
+    """
+    xy = np.asarray(xy, dtype=float).copy()
+    cf = np.asarray(cf, dtype=float)
+    xy[(cf < conf) | (xy == 0).all(axis=-1)] = np.nan
+    return xy
 
 
 def _track_stream(model_path, video_path, *, conf, device, verbose):
@@ -450,8 +488,8 @@ def infer_video_tracks(
             from tqdm import tqdm
 
             results_iter = tqdm(results_iter, total=total_frames or None, desc="YOLO tracking")
-        except Exception:
-            pass
+        except ImportError:
+            pass  # tqdm is optional; run without a progress bar
 
     for frame_index, r in enumerate(results_iter):
         if cancel_cb is not None and cancel_cb():
@@ -479,6 +517,7 @@ def infer_video_tracks(
                     f"the training data.yaml"
                 )
             cf = kp.conf[index].cpu().numpy() if kp.conf is not None else np.ones(n_kpts)
+            xy = _mask_unplaced(xy, cf, conf)
             raw.setdefault(int(ids[index]), []).append((frame_index, xy, cf))
 
     fragments = [
@@ -720,8 +759,8 @@ def infer_video(
             from tqdm import tqdm
 
             results_iter = tqdm(results_iter, total=total_frames or None, desc="YOLO inference")
-        except Exception:
-            pass
+        except ImportError:
+            pass  # tqdm is optional; run without a progress bar
 
     xy_rows: list[np.ndarray] = []
     conf_rows: list[np.ndarray] = []
@@ -768,7 +807,7 @@ def infer_video(
                         f"were supplied — check `keypoint_names` ordering against "
                         f"the training data.yaml"
                     )
-                frame_xy.append(np.asarray(xy, dtype=float))
+                frame_xy.append(_mask_unplaced(xy, cf, conf))
                 frame_cf.append(np.asarray(cf, dtype=float))
             candidates_xy.append(frame_xy)
             candidates_cf.append(frame_cf)
@@ -806,6 +845,7 @@ def infer_video(
 
     xy_arr = np.stack(xy_rows, axis=0) if xy_rows else np.zeros((0, n_kpts, 2))
     conf_arr = np.stack(conf_rows, axis=0) if conf_rows else np.zeros((0, n_kpts))
+    _note_shortfall(metadata, len(xy_rows), total_frames, video_path)
 
     return PoseData(
         xy=xy_arr,

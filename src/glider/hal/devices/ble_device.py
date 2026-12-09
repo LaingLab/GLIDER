@@ -554,7 +554,7 @@ class BLEDevice(BaseDevice):
             try:
                 await task
             except asyncio.CancelledError:
-                pass
+                pass  # expected: we just cancelled it
             except Exception:  # noqa: BLE001 - teardown must not raise
                 logger.debug("BLE %s: reconnect task errored on cancel", self._name)
         try:
@@ -566,7 +566,7 @@ class BLEDevice(BaseDevice):
                         try:
                             await client.stop_notify(self._read_char)
                         except Exception:  # pragma: no cover - best-effort
-                            pass
+                            logger.debug("BLE: stop_notify failed", exc_info=True)
                     try:
                         await client.disconnect()
                     except Exception as e:  # pragma: no cover - best-effort

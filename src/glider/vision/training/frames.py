@@ -194,6 +194,7 @@ def import_images(
     added: list[FrameRecord] = []
     ensure_splits(project)
     project.images_dir.mkdir(parents=True, exist_ok=True)
+    keys_before = set(project.videos)
     try:
         for step, image in enumerate(images):
             if cancel_cb and cancel_cb():
@@ -218,6 +219,12 @@ def import_images(
             if progress_cb:
                 progress_cb(step + 1, len(images))
     finally:
+        # A folder registered by this import that got no images (all unreadable,
+        # or all already there) is not kept: an empty key counts as a video and
+        # changes how later imports are split.
+        used = {f.video for f in project.frames}
+        for key in set(project.videos) - keys_before - used:
+            del project.videos[key]
         assign_splits(project, added)
         project.save()
     logger.info("imported %d images", len(added))

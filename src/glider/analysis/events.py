@@ -27,6 +27,8 @@ from collections.abc import Iterable
 
 import pandas as pd
 
+from glider.analysis._io import select_object
+
 _EMPTY_EVENT_TRIGGERED = pd.DataFrame(
     columns=["trial_id", "event_time_ms", "time_offset_ms", "value"]
 )
@@ -68,7 +70,7 @@ def event_triggered(
     event_times_ms: Iterable[float],
     window_ms: tuple[float, float] = (-1000.0, 5000.0),
     value_col: str = "velocity_px_frame",
-    object_id: int = 0,
+    object_id: int | None = 0,
     include_pre_flow: bool = False,
 ) -> pd.DataFrame:
     """Slice a tracking column around each event time, time-locked.
@@ -103,7 +105,7 @@ def event_triggered(
     if tracking.empty or value_col not in tracking.columns:
         return _EMPTY_EVENT_TRIGGERED.copy()
 
-    obj_df = tracking[tracking["object_id"] == object_id]
+    obj_df = select_object(tracking, object_id)
     if not include_pre_flow:
         obj_df = obj_df.dropna(subset=["flow_elapsed_ms"])
     if obj_df.empty:

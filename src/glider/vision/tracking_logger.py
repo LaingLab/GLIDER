@@ -84,6 +84,15 @@ class TrackingDataLogger:
         # ``flow_engine.start()`` returns.
         self._flow_anchor: float | None = None
         self._frame_count = 0
+        # Maps a frame's capture timestamp to its 0-based index in the run's
+        # raw video. When set, the ``frame`` column is that index (empty for a
+        # frame the video does not hold: paused, or dropped by the writer),
+        # so a row joins its MP4 frame exactly. Counting frames here instead
+        # was offset by the frames the video got before this logger started,
+        # and drifted by every paused frame.
+        self._frame_index_source: Callable[[float], int | None] | None = None
+        self._video_frames = False  # this run's frame column is video indices
+        self._last_frame: int | None = None
         self._recording = False
         self._calibration: ArenaCalibration | None = None
         self._zone_config: ZoneConfiguration | None = None
@@ -224,6 +233,33 @@ class TrackingDataLogger:
     def frame_count(self) -> int:
         """Number of frames logged."""
         return self._frame_count
+
+    @property
+    def last_frame(self) -> int | None:
+        """The ``frame`` value of the last frame logged (None: not in the video).
+
+        The per-frame device-CSV and event-log ticks use this, so all three
+        files carry the same frame key.
+        """
+        return self._last_frame
+
+    @property
+    def in_session(self) -> bool:
+        """A run's file is open, whether or not writing to it still works."""
+        return self._file is not None
+
+    def set_frame_index_source(self, source: "Callable[[float], int | None] | None") -> None:
+        """Number frames by their index in the run's raw video; call before start().
+
+        *source* maps a capture timestamp to that index (``frame_index_of`` on
+        the video recorder), or returns None for a frame the video lacks.
+        None reverts to counting frames from 1.
+        """
+        if self._recording:
+            logger.warning(
+                "set_frame_index_source called while recording; takes effect on next start()"
+            )
+        self._frame_index_source = source
 
     def set_output_directory(self, path: Path) -> None:
         """
@@ -483,7 +519,7 @@ class TrackingDataLogger:
             try:
                 self._kp_writer.writerow(
                     [
-                        self._frame_count,
+                        "" if self._last_frame is None else self._last_frame,
                         iso_timestamp,
                         f"{elapsed_ms:.1f}",
                         flow_elapsed_cell,
@@ -557,6 +593,8 @@ class TrackingDataLogger:
             else self._start_time.timestamp()
         )
         self._frame_count = 0
+        self._last_frame = None
+        self._video_frames = self._frame_index_source is not None
 
         # Reset the flow anchor so a previous run's flow boundary doesn't
         # leak into a new recording. The orchestrator (GliderCore) will
@@ -659,6 +697,11 @@ class TrackingDataLogger:
         else:
             self._writer.writerow(["# Calibration", "Not calibrated (distances in pixels)"])
 
+        if self._video_frames:
+            # Readers otherwise guess the numbering from the smallest frame
+            # (1 = counted from 1); a video index can start anywhere.
+            self._writer.writerow(["# Frame Index", "video"])
+
         self._writer.writerow([])
 
         # Write column headers. ``flow_elapsed_ms`` is empty for frames
@@ -729,10 +772,20 @@ class TrackingDataLogger:
             motion_detected: Whether motion was detected
             motion_area: Area percentage with motion
         """
+        if self._file is None:
+            return
+        # Counted even once writing has failed: the per-frame device-CSV and
+        # event-log ticks read last_frame and must keep going.
+        self._frame_count += 1
+        if self._video_frames:
+            source = self._frame_index_source
+            self._last_frame = source(timestamp) if source is not None else None
+        else:
+            self._last_frame = self._frame_count
         if not self.is_recording or self._writer is None:
             return
+        frame_cell = "" if self._last_frame is None else self._last_frame
 
-        self._frame_count += 1
         # A hidden named animal sits at its frozen spot: no row in either CSV.
         tracked_objects = [o for o in tracked_objects if getattr(o, "visible", True)]
 
@@ -798,7 +851,7 @@ class TrackingDataLogger:
 
             if not self._safe_writerow(
                 [
-                    self._frame_count,
+                    frame_cell,
                     iso_timestamp,
                     f"{elapsed_ms:.1f}",
                     flow_elapsed_cell,
@@ -836,7 +889,7 @@ class TrackingDataLogger:
         if not tracked_objects and motion_detected:
             self._safe_writerow(
                 [
-                    self._frame_count,
+                    frame_cell,
                     iso_timestamp,
                     f"{elapsed_ms:.1f}",
                     flow_elapsed_cell,
@@ -866,7 +919,7 @@ class TrackingDataLogger:
             if self._frame_count == 1 or self._frame_count % 900 == 0:
                 self._safe_writerow(
                     [
-                        self._frame_count,
+                        frame_cell,
                         iso_timestamp,
                         f"{elapsed_ms:.1f}",
                         flow_elapsed_cell,

@@ -60,6 +60,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from glider.core.error_text import WRITE_NEXT_STEP, describe_failure
 from glider.core.presets import slugify
 from glider.gui.animal_annotator.add_images import AddImagesDialog
 from glider.gui.animal_annotator.canvas import SEQUENTIAL, SKELETON, LabelCanvas, read_image
@@ -554,6 +555,9 @@ class AnimalAnnotatorWindow(QMainWindow):
         self._project: StudioProject | None = None
         self._thread: QThread | None = None
         self._worker: ExtractWorker | None = None
+        #: The open Train Model dialog (a TrainDialog), kept so Train Model
+        #: brings a running training back instead of starting a second one.
+        self._train_dialog = None
         self._frame_index = -1  # into self._project.frames
         self._loading_frame = False
         self._history = History()
@@ -642,7 +646,15 @@ class AnimalAnnotatorWindow(QMainWindow):
         try:
             self._project.save()
         except OSError as e:
-            QMessageBox.warning(self, "Save project", f"Could not save the project: {e}")
+            QMessageBox.warning(
+                self,
+                "Save project",
+                describe_failure(
+                    "Could not save the project",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
         for row in rows:
             self._gallery.gallery_model.invalidate(row)
         self._grid.refresh()
@@ -659,12 +671,37 @@ class AnimalAnnotatorWindow(QMainWindow):
         if QMessageBox.question(self, "Remove video", text) != QMessageBox.StandardButton.Yes:
             return
         self._save_current_frame()
-        self._project.remove_video(key)
-        self._project.save()
+        try:
+            removal = self._project.remove_video(key)
+        except OSError as e:
+            QMessageBox.warning(
+                self,
+                "Remove video",
+                describe_failure(
+                    "Could not save the project, so nothing was removed",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
+            return
+        self._report_undeleted(removal.undeleted)
         self._frame_index = -1
         self._history.clear()  # edits index into project.frames, which just shifted
         self._refresh_undo_buttons()
         self._refresh_all()
+
+    def _report_undeleted(self, paths: list[Path]) -> None:
+        """Say which files a removal could not delete; the project no longer lists them."""
+        if not paths:
+            return
+        shown = "\n".join(str(p) for p in paths[:10])
+        more = f"\n… and {len(paths) - 10} more" if len(paths) > 10 else ""
+        QMessageBox.warning(
+            self,
+            "Files left on disk",
+            "The project was updated, but these files could not be deleted "
+            f"(they may be open elsewhere). You can delete them by hand:\n\n{shown}{more}",
+        )
 
     def _delete_frames(self, rows: list, *, confirm: bool = True) -> None:
         """Delete frames and their labels from disk, after asking. Not undoable."""
@@ -689,11 +726,20 @@ class AnimalAnnotatorWindow(QMainWindow):
             if box.clickedButton() is not delete:
                 return
         self._save_current_frame()
-        self._project.remove_frames({f.name for f in frames})
         try:
-            self._project.save()
+            removal = self._project.remove_frames({f.name for f in frames})
         except OSError as e:
-            QMessageBox.warning(self, "Save project", f"Could not save the project: {e}")
+            QMessageBox.warning(
+                self,
+                "Delete images",
+                describe_failure(
+                    "Could not save the project, so nothing was deleted",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
+            return
+        self._report_undeleted(removal.undeleted)
         self._frame_index = -1
         self._history.clear()  # edits index into project.frames, which just shifted
         self._refresh_undo_buttons()
@@ -1250,7 +1296,15 @@ class AnimalAnnotatorWindow(QMainWindow):
         try:
             self._project.save()
         except OSError as e:
-            QMessageBox.warning(self, "Save project", f"Could not save the project: {e}")
+            QMessageBox.warning(
+                self,
+                "Save project",
+                describe_failure(
+                    "Could not save the project",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
         # Not grid.refresh(): that re-filters, and the open image must stay in the steps.
         self._update_frame_item(self._frame_index)
         self._refresh_frame_header()
@@ -1304,7 +1358,15 @@ class AnimalAnnotatorWindow(QMainWindow):
         try:
             self._project.write_instances(frame, after)
         except OSError as e:
-            QMessageBox.warning(self, "Save labels", f"Could not save labels for {frame.name}: {e}")
+            QMessageBox.warning(
+                self,
+                "Save labels",
+                describe_failure(
+                    f"Could not save labels for {frame.name}",
+                    e,
+                    next_step=WRITE_NEXT_STEP,
+                ),
+            )
             return
         self._history.push(Edit(self._frame_index, LABELS, self._baseline, after))
         self._baseline = after
@@ -1404,7 +1466,15 @@ class AnimalAnnotatorWindow(QMainWindow):
         try:
             self._project.set_class_names(names)
         except (StudioProjectError, OSError) as e:
-            QMessageBox.warning(self, "Classes", str(e))
+            QMessageBox.warning(
+                self,
+                "Classes",
+                describe_failure(
+                    "The class names were not changed",
+                    e,
+                    next_step="Fix the names, then try again.",
+                ),
+            )
             return
         canvas = self._seg_canvas()
         if canvas is not None:
@@ -1672,7 +1742,15 @@ class AnimalAnnotatorWindow(QMainWindow):
                     layout=[(k.x, k.y) for k in template.keypoints],
                 )
         except (StudioProjectError, OSError) as e:
-            QMessageBox.warning(self, "New project", str(e))
+            QMessageBox.warning(
+                self,
+                "New project",
+                describe_failure(
+                    "Could not create the project",
+                    e,
+                    next_step="Pick another folder or name, then try again.",
+                ),
+            )
             return
         self._set_project(project)
 
@@ -1692,7 +1770,15 @@ class AnimalAnnotatorWindow(QMainWindow):
             project = StudioProject.load(folder)
         except StudioProjectError as e:
             if not quiet:
-                QMessageBox.warning(self, "Open project", str(e))
+                QMessageBox.warning(
+                    self,
+                    "Open project",
+                    describe_failure(
+                        f"Could not open the project in {folder}",
+                        str(e),
+                        next_step="Pick a folder that holds an Animal Annotator project.",
+                    ),
+                )
             return False
         if ensure_splits(project):  # a project from before splits were stored
             try:
@@ -1760,7 +1846,13 @@ class AnimalAnnotatorWindow(QMainWindow):
             try:
                 project.write_instances(frame, value)
             except OSError as e:
-                QMessageBox.warning(self, "Undo", f"Could not restore {frame.name}: {e}")
+                QMessageBox.warning(
+                    self,
+                    "Undo",
+                    describe_failure(
+                        f"Could not restore {frame.name}", e, next_step=WRITE_NEXT_STEP
+                    ),
+                )
                 return
             if on_screen:
                 self._baseline = value
@@ -1870,7 +1962,15 @@ class AnimalAnnotatorWindow(QMainWindow):
         try:
             result = export_dataset(self._project)
         except (DatasetError, OSError) as e:
-            QMessageBox.warning(self, "Export dataset", str(e))
+            QMessageBox.warning(
+                self,
+                "Export dataset",
+                describe_failure(
+                    "Could not export the dataset",
+                    e,
+                    next_step="Fix the problem, then export again.",
+                ),
+            )
             return
         text = (
             f"Wrote {result.data_yaml}\n\n"
@@ -1892,11 +1992,46 @@ class AnimalAnnotatorWindow(QMainWindow):
         from glider.gui.animal_annotator.train_dialog import TrainDialog
 
         self._save_current_frame()
-        TrainDialog(self._project, parent=self).exec()
+        dialog = self._train_dialog
+        if dialog is not None and dialog.running:
+            # One run at a time: surface the one in progress.
+            dialog.show()
+            dialog.raise_()
+            dialog.activateWindow()
+            return
+        if dialog is not None:
+            # Idle: replace it, so the new one counts the current annotations.
+            dialog.close()
+            dialog.deleteLater()
+        # show(), not exec(): exec() is application-modal, and training runs
+        # for hours. That blocked every GLIDER window -- the main window's
+        # Stop and e-stop during a live experiment included -- and made the
+        # dialog's "keep labelling" status untrue. The dialog still refuses
+        # to close mid-run, so the training process cannot be orphaned.
+        dialog = TrainDialog(self._project, parent=self)
+        self._train_dialog = dialog
+        dialog.show()
 
     # ------------------------------------------------------------------
 
     def closeEvent(self, event) -> None:
+        # The Train Model dialog is a child of this window and no longer
+        # modal, so closing the window mid-run would delete it -- and a
+        # QProcess deleted while running is killed, losing hours of training
+        # without a word. Refuse, as the dialog itself does, and show it.
+        dialog = self._train_dialog
+        if dialog is not None and dialog.running:
+            event.ignore()
+            dialog.show()
+            dialog.raise_()
+            dialog.activateWindow()
+            QMessageBox.information(
+                self,
+                "Training in progress",
+                "A model is training. Stop it in the Train Model window before "
+                "closing the Animal Annotator.",
+            )
+            return
         self._save_current_frame()
         if self._worker is not None:
             self._worker.cancel()

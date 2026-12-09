@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QWidgetAction,
 )
 
+from glider.core.error_text import describe_failure
 from glider.gui.animal_annotator.style import muted, studio_stylesheet
 from glider.gui.styles import colors, radius
 from glider.gui.widgets.pastel_glyphs import lucide_icon
@@ -486,7 +487,15 @@ class SkeletonEditorDialog(QDialog):
         try:
             schema = KeypointSchema.load(path)
         except KeypointSchemaError as e:
-            QMessageBox.warning(self, "Keypoint schema", str(e))
+            QMessageBox.warning(
+                self,
+                "Keypoint schema",
+                describe_failure(
+                    f"Could not load {Path(path).name}",
+                    str(e),
+                    next_step="Pick a keypoint schema JSON saved by GLIDER.",
+                ),
+            )
             return
         source = SkeletonTemplate(
             Path(path).stem,

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -53,6 +54,7 @@ __all__ = [
     "CohortSpeedThresholds",
     "compute_cohort_thresholds",
     "frame_window",
+    "pose_csv_rates",
     "session_speeds",
     "video_for_pose_csv",
 ]
@@ -250,13 +252,14 @@ def session_speeds(
     the whole recording mixes in a settling-in period the ethogram never
     covers.
     """
-    from glider.vision.pose.dlc import from_dlc_csv
+    from glider.vision.pose.dlc import fps_for_csv, from_dlc_csv
 
     pose = from_dlc_csv(Path(pose_csv))
-    rate_for_window = fps if fps is not None else getattr(pose, "fps", None)
-    speeds = _causal_speeds(pose, frame_window(start_s, end_s, rate_for_window))
+    # The recorded rate, never from_dlc_csv's 30 fps stand-in: converting at a
+    # guessed rate would claim cm/s for numbers that are not.
+    rate = fps if fps is not None else fps_for_csv(Path(pose_csv))
+    speeds = _causal_speeds(pose, frame_window(start_s, end_s, rate or pose.fps))
 
-    rate = fps if fps is not None else getattr(pose, "fps", None)
     if px_per_mm and px_per_mm > 0 and rate and rate > 0:
         # px/frame -> px/s -> mm/s -> cm/s
         return speeds * float(rate) / float(px_per_mm) / 10.0, CM_PER_S
@@ -286,6 +289,11 @@ class CohortSpeedThresholds:
     # only logged because a log line is invisible from a GUI — the operator
     # sees a file in the wrong unit and no reason for it.
     n_uncalibrated: int = 0
+    # How many sessions recorded no frame rate (no pose sidecar, no readable
+    # video header). Converting those to cm/s would rest on a guessed 30 fps,
+    # so they pool in px/frame like an uncalibrated session -- and the count
+    # is kept so the GUI can say which reason applies.
+    n_unknown_fps: int = 0
     # Which arena gate these were derived under. Gating removes out-of-arena
     # detections, which lowers the speed distribution these percentiles are
     # taken from, so a cut-off derived from ungated speed and applied to a
@@ -335,6 +343,7 @@ class CohortSpeedThresholds:
             "n_sessions": int(self.n_sessions),
             "n_samples": int(self.n_samples),
             "n_uncalibrated": int(self.n_uncalibrated),
+            "n_unknown_fps": int(self.n_unknown_fps),
             "sources": list(self.sources),
             "start_s": self.start_s,
             "end_s": self.end_s,
@@ -384,6 +393,7 @@ class CohortSpeedThresholds:
                 start_s=_optional_float(data.get("start_s")),
                 end_s=_optional_float(data.get("end_s")),
                 n_uncalibrated=int(data.get("n_uncalibrated", 0)),
+                n_unknown_fps=int(data.get("n_unknown_fps", 0)),
                 # Absent in v1, which is factually ungated: gating did not
                 # exist when those files were written. Reading it as anything
                 # else would defeat the scoring guard on exactly the stale
@@ -423,6 +433,17 @@ class CohortSpeedThresholds:
         return self.freeze * factor, self.dart * factor
 
 
+def pose_csv_rates(pose_csvs) -> dict[Path, float | None]:
+    """Each pose CSV's recorded frame rate: its sidecar, else its video's header.
+
+    Opens videos, so call it on the GUI (or main) thread and hand the result
+    to :func:`compute_cohort_thresholds` on the worker (#284).
+    """
+    from glider.analysis.frame_rate import recorded_fps
+
+    return {Path(p): recorded_fps(p, video_for_pose_csv(p)) for p in pose_csvs}
+
+
 def compute_cohort_thresholds(
     pose_csvs,
     *,
@@ -431,6 +452,7 @@ def compute_cohort_thresholds(
     calibration_master: Path | str | None = None,
     px_per_mm: float | None = None,
     fps: float | None = None,
+    rates: Mapping[Path | str, float | None] | None = None,
     start_s: float | None = None,
     end_s: float | None = None,
     progress=None,
@@ -446,6 +468,12 @@ def compute_cohort_thresholds(
     resolves one the pool is in cm/s; if any does not, the whole pool falls
     back to px/frame and logs which sessions were missing, because a pool of
     mixed units is meaningless.
+
+    The frame rate is per session too: ``fps`` forces one for all, else
+    ``rates`` (each CSV's rate, read from its video's header by a caller on
+    the GUI thread -- see :func:`pose_csv_rates`), else the CSV's own sidecar.
+    A session none of those covers has no rate, and is treated like one with
+    no scale rather than converted at a guessed 30 fps.
     """
     from glider.analysis.behavior.units import load_px_per_mm
 
@@ -464,6 +492,10 @@ def compute_cohort_thresholds(
     # rather than a second pass over hundreds of megabytes of CSV.
     per_session: list[tuple[np.ndarray, float | None]] = []
     uncalibrated: list[str] = []
+    no_rate: list[str] = []
+    given = {Path(k): v for k, v in (rates or {}).items()}
+    from glider.vision.pose.dlc import fps_for_csv
+
     for i, path in enumerate(paths, 1):
         if progress is not None:
             progress(i, len(paths), path.name)
@@ -478,29 +510,40 @@ def compute_cohort_thresholds(
         try:
             pose = from_dlc_csv(path)
         except ValueError as e:
-            # A four-row multi-animal export sits in the same folder and
-            # matches this collector's `DLC_`-in-stem filter (it's the export
-            # target `export_actions.export_target` reclaims), and
-            # `from_dlc_csv` refuses to guess which animal to read from one.
+            # A four-row multi-animal export from a build that wrote it under
+            # the primary's name (`export_actions.export_target` now adds a
+            # suffix the collector skips) can still sit in the same folder,
+            # and `from_dlc_csv` refuses to guess which animal to read from one.
             # One unreadable CSV must not kill the whole pool -- same
             # skip-and-continue idiom as the empty-speeds case below.
             logger.warning("could not read %s; skipping: %s", path, e)
             continue
-        rate = fps if fps is not None else getattr(pose, "fps", None)
+        rate = fps if fps is not None else (given.get(path) or fps_for_csv(path))
         # Windowed per session at that session's own rate, so "minutes two to
         # seven" is the same stretch of every animal's recording.
-        speeds = _causal_speeds(pose, frame_window(start_s, end_s, rate))
+        speeds = _causal_speeds(pose, frame_window(start_s, end_s, rate or pose.fps))
         if speeds.size == 0:
             logger.warning("no usable speed samples in %s; skipping", path)
             continue
-        usable = scale if (scale and scale > 0 and rate and rate > 0) else None
-        if usable is None:
+        if not rate or rate <= 0:
+            no_rate.append(path.name)
+        if not scale or scale <= 0:
             uncalibrated.append(path.name)
+        usable = scale if (scale and scale > 0 and rate and rate > 0) else None
         per_session.append((speeds, None if usable is None else float(rate) / usable / 10.0))
 
     if not per_session:
         raise CohortSpeedError("no session produced any usable speed samples")
 
+    if no_rate:
+        logger.warning(
+            "%d of %d session(s) recorded no frame rate (%s); pooling in %s rather "
+            "than converting at a guessed rate.",
+            len(no_rate),
+            len(paths),
+            ", ".join(no_rate[:3]) + ("…" if len(no_rate) > 3 else ""),
+            PX_PER_FRAME,
+        )
     if uncalibrated:
         logger.warning(
             "pooling in %s: %d of %d session(s) had no pixel scale (%s). "
@@ -510,6 +553,7 @@ def compute_cohort_thresholds(
             len(paths),
             ", ".join(uncalibrated[:3]) + ("…" if len(uncalibrated) > 3 else ""),
         )
+    if uncalibrated or no_rate:
         pooled = np.concatenate([s for s, _ in per_session])
         unit = PX_PER_FRAME
     else:
@@ -531,6 +575,7 @@ def compute_cohort_thresholds(
         n_sessions=len(per_session),
         n_samples=int(pooled.size),
         n_uncalibrated=len(uncalibrated),
+        n_unknown_fps=len(no_rate),
         sources=[p.name for p in paths],
         created=datetime.now().isoformat(timespec="seconds"),
         gate_provenance=gate_provenance,

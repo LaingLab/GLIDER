@@ -1,16 +1,17 @@
 """In-app update checker.
 
 On application startup we run a single, cheap, best-effort check against
-GitHub. A git checkout (what the installers make) is compared with ``main``:
-if ``main`` has commits the checkout lacks, the dialog offers to ``git pull``
-them. A prebuilt app has no checkout, so it falls back to GitHub Releases and
-offers to open the newer release's page. Either way the dialog has three
-actions:
+GitHub. A git checkout (what the installers make) is compared with the branch
+it follows -- ``dev`` if it tracks dev (the preview channel), else ``main``: if
+that branch has commits the checkout lacks, the dialog offers to ``git pull``
+them. A prebuilt app has no checkout, and a checkout detached at a release tag
+follows no branch, so both fall back to GitHub Releases and offer to open the
+newer release's page. Either way the dialog has three actions:
 
-* **Update now** / **Download** — pull ``main``, or open the release page.
+* **Update now** / **Download** — pull the branch, or open the release page.
 * **Later** — dismiss; check again next launch.
 * **Don't ask again** — suppress future prompts *for this specific version*
-  (a release tag, or the commit ``main`` is at). The next one resets it.
+  (a release tag, or the commit the branch is at). The next one resets it.
 
 The check is strictly non-blocking: it runs on a :class:`QThread`, has a 5-second
 timeout, and silently swallows all network errors. The user must never see a
@@ -42,6 +43,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QMessageBox, QWidget
 
 from glider._version import __version__
+from glider.core.error_text import describe_failure
 from packaging import version
 
 logger = logging.getLogger(__name__)
@@ -52,8 +54,12 @@ OWNER = "LaingLab"
 REPO = "glider"
 RELEASES_API = f"https://api.github.com/repos/{OWNER}/{REPO}/releases/latest"
 RELEASES_PAGE = f"https://github.com/{OWNER}/{REPO}/releases/latest"
+# The update channel is the branch the checkout follows: ``dev`` for a checkout
+# that tracks dev (the preview, ``install.sh --channel dev``), ``main`` for
+# anything else. There is no setting to drift out of step with the checkout.
 BRANCH = "main"
-COMPARE_API = f"https://api.github.com/repos/{OWNER}/{REPO}/compare/{{base}}...{BRANCH}"
+DEV_BRANCH = "dev"
+COMPARE_API = f"https://api.github.com/repos/{OWNER}/{REPO}/compare/{{base}}...{{branch}}"
 
 # src/glider/updater.py -> the checkout. Only a checkout if it holds ``.git``
 # (a directory, or a file in a worktree); a prebuilt app has neither.
@@ -75,8 +81,10 @@ class UpdateInfo(NamedTuple):
     latest_version: str
     release_url: str
     release_notes: str
-    # Commits ``main`` is ahead of the checkout; None for a release check.
+    # Commits the branch is ahead of the checkout; None for a release check.
     commits_behind: int | None = None
+    # The branch compared with (``main`` or ``dev``); None for a release check.
+    branch: str | None = None
 
 
 # --- Pure helpers (testable without Qt) --------------------------------------
@@ -138,6 +146,13 @@ def fetch_latest_release(
     tag_name = data.get("tag_name")
     if not tag_name:
         return None
+    # The prerelease flag is set by hand on GitHub; a PEP 440 pre-release
+    # spelling (v1.1.0rc1, v1.1.0b1, v1.1.0.dev1) is one whatever the flag says.
+    try:
+        if parse_version(tag_name).is_prerelease:
+            return None
+    except version.InvalidVersion:
+        pass  # is_newer() already refuses to offer an unparseable tag
 
     return UpdateInfo(
         latest_version=tag_name,
@@ -146,44 +161,68 @@ def fetch_latest_release(
     )
 
 
-def local_commit(repo_dir: Path = REPO_DIR) -> str | None:
-    """The checkout's HEAD commit, or None when this isn't a git checkout."""
+def _git_out(repo_dir: Path, *args: str) -> str | None:
+    """stdout of a git command in the checkout, or None if it fails."""
     if not (repo_dir / ".git").exists():
         return None
     try:
         out = subprocess.run(
-            ["git", "-C", str(repo_dir), "rev-parse", "HEAD"],
+            ["git", "-C", str(repo_dir), *args],
             capture_output=True,
             text=True,
             timeout=REQUEST_TIMEOUT_SECONDS,
             check=True,
         )
     except Exception:
-        logger.debug("Could not read the checkout's commit", exc_info=True)
+        logger.debug("git %s failed", " ".join(args), exc_info=True)
         return None
     return out.stdout.strip() or None
 
 
-def fetch_main_update(
+def local_commit(repo_dir: Path = REPO_DIR) -> str | None:
+    """The checkout's HEAD commit, or None when this isn't a git checkout."""
+    return _git_out(repo_dir, "rev-parse", "HEAD")
+
+
+def update_branch(repo_dir: Path = REPO_DIR) -> str | None:
+    """The branch this checkout updates from, or None if HEAD is detached.
+
+    ``dev`` when the checked-out branch is ``dev`` or tracks ``origin/dev``;
+    ``main`` for every other branch. A detached HEAD (a Pi image baked from a
+    release tag, or a tag checked out by hand) follows no branch: pulling one
+    into it would move it off its release, and leave it on no branch for the
+    installer's ``git pull`` to update, so it is treated as a release install.
+    """
+    branch = _git_out(repo_dir, "symbolic-ref", "--short", "-q", "HEAD")
+    if branch is None:
+        return None
+    upstream = _git_out(repo_dir, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")
+    if upstream and upstream.startswith("origin/"):
+        branch = upstream.removeprefix("origin/")
+    return DEV_BRANCH if branch == DEV_BRANCH else BRANCH
+
+
+def fetch_branch_update(
     base: str,
     timeout: float = REQUEST_TIMEOUT_SECONDS,
     *,
+    branch: str = BRANCH,
     api_url: str = COMPARE_API,
 ) -> UpdateInfo | None:
-    """How far GitHub's ``main`` is ahead of commit ``base``.
+    """How far GitHub's ``branch`` is ahead of commit ``base``.
 
     Returns None on any failure, including a ``base`` GitHub has never seen
     (an unpushed local commit), which GitHub answers with a 404.
     """
     try:
         response = httpx.get(
-            api_url.format(base=base),
+            api_url.format(base=base, branch=branch),
             timeout=timeout,
             headers={"Accept": "application/vnd.github+json"},
         )
         response.raise_for_status()
         data = response.json()
-        behind = int(data["ahead_by"])  # main is ahead of base by this many
+        behind = int(data["ahead_by"])  # branch is ahead of base by this many
         commits = data.get("commits") or []
         head = commits[-1]["sha"] if commits else base
     except Exception:
@@ -198,16 +237,21 @@ def fetch_main_update(
         release_url=data.get("html_url") or f"https://github.com/{OWNER}/{REPO}",
         release_notes=notes,
         commits_behind=behind,
+        branch=branch,
     )
 
 
 def fetch_update() -> UpdateInfo | None:
-    """Compare a checkout with ``main``; anything else with the latest release."""
+    """Compare a checkout with the branch it follows; anything else with the
+    latest release (a prebuilt app, or a checkout detached at a release tag)."""
     base = local_commit()
-    return fetch_main_update(base) if base else fetch_latest_release()
+    branch = update_branch() if base else None
+    if branch is None:
+        return fetch_latest_release()
+    return fetch_branch_update(base, branch=branch)
 
 
-def pull_main(repo_dir: Path = REPO_DIR) -> tuple[bool, str]:
+def pull_branch(repo_dir: Path = REPO_DIR, branch: str = BRANCH) -> tuple[bool, str]:
     """``git pull --ff-only`` the checkout. Returns (ok, message for the user).
 
     Fast-forward only, so local changes or a diverged branch make it refuse
@@ -216,7 +260,7 @@ def pull_main(repo_dir: Path = REPO_DIR) -> tuple[bool, str]:
     try:
         before = local_commit(repo_dir)
         out = subprocess.run(
-            ["git", "-C", str(repo_dir), "pull", "--ff-only", "origin", BRANCH],
+            ["git", "-C", str(repo_dir), "pull", "--ff-only", "origin", branch],
             capture_output=True,
             text=True,
             timeout=120,
@@ -301,17 +345,32 @@ class UpdateChecker(QObject):
     # --- Public API ---
 
     def check(self, *, silent: bool) -> None:
-        """Start a check. No-op if one is already in flight."""
-        if self._thread is not None and self._thread.isRunning():
-            logger.debug("Update check already in flight; skipping")
+        """Start a check, or join the one already in flight.
+
+        Joining a check in flight with ``silent=False`` makes its result
+        speak: someone who picks Help → Check for Updates while the startup
+        check is still out must still be told the answer.
+        """
+        if self._thread is not None:
+            if not silent:
+                self._silent = False
+            logger.debug("Update check already in flight; joining it")
             return
         self._silent = silent
-        self._thread = _UpdateFetcher(self)
-        self._thread.result.connect(self._on_result)
-        # Qt cleans up the thread after it finishes emitting; deleteLater
-        # avoids leaking the underlying QObject.
-        self._thread.finished.connect(self._thread.deleteLater)
-        self._thread.start()
+        thread = _UpdateFetcher(self)
+        thread.result.connect(self._on_result)
+        # Forget the thread before Qt deletes it. Holding on to it was why the
+        # second check did nothing: the startup check's thread was
+        # deleteLater'd, and asking the dead wrapper isRunning() raised inside
+        # the menu action's slot, so the click vanished with no dialog.
+        thread.finished.connect(self._on_thread_finished)
+        thread.finished.connect(thread.deleteLater)
+        self._thread = thread
+        thread.start()
+
+    @Slot()
+    def _on_thread_finished(self) -> None:
+        self._thread = None
 
     # --- Internals ---
 
@@ -332,14 +391,15 @@ class UpdateChecker(QObject):
         if not update_available(info, self._current_version):
             if not self._silent:
                 latest = (
-                    f"has everything on {BRANCH}"
+                    f"has everything on {info.branch or BRANCH}"
                     if info.commits_behind is not None
                     else "is the latest release"
                 )
                 QMessageBox.information(
                     self._parent_widget,
                     "Check for Updates",
-                    f"You're up to date — GLIDER {self._current_version} {latest}.",
+                    "You already have the latest update.\n\n"
+                    f"GLIDER {self._current_version} {latest}.",
                 )
             return
 
@@ -359,10 +419,11 @@ class UpdateChecker(QObject):
         box = QMessageBox(self._parent_widget)
         box.setWindowTitle("GLIDER Update Available")
         box.setIcon(QMessageBox.Icon.Information)
-        from_main = info.commits_behind is not None
-        if from_main:
+        from_branch = info.commits_behind is not None
+        branch = info.branch or BRANCH
+        if from_branch:
             n = info.commits_behind
-            box.setText(f"{n} new change{'s' if n != 1 else ''} on {BRANCH} since your copy.")
+            box.setText(f"{n} new change{'s' if n != 1 else ''} on {branch} since your copy.")
         else:
             box.setText(
                 f"GLIDER {info.latest_version} is available.\n"
@@ -375,7 +436,7 @@ class UpdateChecker(QObject):
             box.setInformativeText("\n".join(snippet_lines))
 
         download_btn = box.addButton(
-            "Update now" if from_main else "Download", QMessageBox.ButtonRole.AcceptRole
+            "Update now" if from_branch else "Download", QMessageBox.ButtonRole.AcceptRole
         )
         later_btn = box.addButton("Later", QMessageBox.ButtonRole.RejectRole)
         skip_btn = box.addButton("Don't ask again", QMessageBox.ButtonRole.DestructiveRole)
@@ -384,15 +445,20 @@ class UpdateChecker(QObject):
         box.exec()
         clicked = box.clickedButton()
 
-        if clicked is download_btn and from_main:
-            ok, message = pull_main()
+        if clicked is download_btn and from_branch:
+            ok, message = pull_branch(branch=branch)
             if ok:
                 QMessageBox.information(self._parent_widget, "GLIDER Updated", message)
             else:
                 QMessageBox.warning(
                     self._parent_widget,
                     "Update Failed",
-                    f"Could not pull {BRANCH}:\n\n{message}",
+                    describe_failure(
+                        f"Could not update to the latest {branch}",
+                        message,
+                        next_step="Check the internet connection and that the GLIDER "
+                        "folder has no local changes, then check for updates again.",
+                    ),
                 )
         elif clicked is download_btn:
             QDesktopServices.openUrl(QUrl(info.release_url))

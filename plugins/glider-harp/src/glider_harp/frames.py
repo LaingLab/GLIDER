@@ -314,7 +314,7 @@ class FrameSplitter:
                 if self._synced:
                     self.checksum_errors += 1
             except FrameError:
-                pass
+                pass  # not a frame start; _resync below hunts for the next one
             else:
                 del self._buffer[: len(candidate)]
                 self._synced = True

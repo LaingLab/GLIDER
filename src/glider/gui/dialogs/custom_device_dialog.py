@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from glider.core.error_text import describe_failure
 from glider.hal.declarative_device import (
     WRITE_VALUE_OPS,
     revolution_settings,
@@ -270,10 +271,20 @@ class CustomDeviceDialog(QDialog):
             save_definition(definition, devices_dir)  # validates, then writes
             register_definition(definition)
         except ValueError as e:
-            QMessageBox.warning(self, "Invalid device", str(e))
+            QMessageBox.warning(
+                self, "Invalid device", f"The device was not saved: {e}\n\nFix it and save again."
+            )
             return
         except Exception as e:  # noqa: BLE001 - surfaced to user
-            QMessageBox.critical(self, "Could not save device", str(e))
+            QMessageBox.critical(
+                self,
+                "Could not save device",
+                describe_failure(
+                    "The device definition could not be saved",
+                    e,
+                    next_step="Check the devices folder is writable, then save again.",
+                ),
+            )
             return
 
         self.device_name = definition["name"]

@@ -167,13 +167,24 @@ def tracking_frame(view, zones=None, *, point: Point = CENTROID) -> pd.DataFrame
     data = {
         "object_id": 0,
         "frame": frames,
-        "flow_elapsed_ms": frames / view.fps * 1000.0 if view.fps else np.zeros(n),
+        "flow_elapsed_ms": ms_of_frames(view, frames) if view.fps else np.zeros(n),
         "center_x": track[:, 0],
         "center_y": track[:, 1],
         "behavioral_state": [labels[i] if i < len(labels) else "" for i in row],
     }
     data["zone_ids"] = _zone_ids(members, zones, view.resolution)
     return pd.DataFrame(data)
+
+
+def ms_of_frames(view, frames) -> np.ndarray:
+    """When each frame happened, in ms: the view's own clock where it has one.
+
+    A live recording knows each frame's time; one session-wide fps instead
+    stretched or squeezed every second in a stretch the camera ran slower.
+    """
+    if hasattr(view, "ms_of_frames"):
+        return np.asarray(view.ms_of_frames(frames), dtype=float)
+    return np.asarray(frames, dtype=float) / view.fps * 1000.0
 
 
 def _zone_ids(track: np.ndarray, zones, resolution) -> list[str]:
@@ -281,6 +292,10 @@ def zone_occupancy(
     Adds ``fraction`` and a latency: the seconds from the start of the window
     to the first frame in that zone, which is a standard readout and is
     ``NaN`` when the zone was never entered — distinct from a latency of zero.
+
+    The window is ``start_frame`` to ``end_frame`` as asked, not the first and
+    last tracked rows inside it: a live recording has no row while the animal
+    is untracked, and anchoring there made a 25 s latency read as 5 s.
     """
     from glider.analysis.trajectory import compute_zone_dwell
 
@@ -298,8 +313,11 @@ def zone_occupancy(
     # Real time spanned, not the row count: rows arrive every `stride` frames.
     frames = frame["frame"].to_numpy()
     stride = max(1, int(np.median(np.diff(frames)))) if len(frames) > 1 else 1
-    window_s = (int(frames[-1]) - int(frames[0]) + stride) / view.fps if view.fps else 0.0
-    first_ms = float(frame["flow_elapsed_ms"].iloc[0])
+    first = int(frames[0]) if start_frame is None else int(start_frame)
+    stop = int(frames[-1]) + stride if end_frame is None else int(end_frame) + 1
+    edges_ms = ms_of_frames(view, [first, stop]) if view.fps else np.zeros(2)
+    window_s = float(edges_ms[1] - edges_ms[0]) / 1000.0
+    first_ms = float(edges_ms[0])
 
     rows = []
     for _, row in dwell.iterrows():

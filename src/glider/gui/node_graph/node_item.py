@@ -7,6 +7,7 @@ QGraphicsProxyWidget.
 
 import sys
 
+import shiboken6
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (
@@ -73,6 +74,9 @@ class NodeItem(QGraphicsRectItem):
     PORT_HEIGHT = 24
     PORT_SPACING = 4
     CORNER_RADIUS = 8
+    #: Height of the optional line under the header saying what the node is
+    #: bound to -- its device, or the behaviour it watches (LL-59).
+    SUBTITLE_HEIGHT = 18
 
     def __init__(self, node_id: str, node_type: str, category: str = "default"):
         super().__init__()
@@ -81,6 +85,8 @@ class NodeItem(QGraphicsRectItem):
         self._node_type = node_type
         self._category = category
         self._title = node_type
+        self._subtitle = ""
+        self._subtitle_warn = False
 
         # Signals
         self.signals = NodeSignals()
@@ -181,13 +187,41 @@ class NodeItem(QGraphicsRectItem):
         self._update_size()
         self._update_widget_position()
 
+    @property
+    def subtitle(self) -> str:
+        return self._subtitle
+
+    def set_subtitle(self, text: str, *, warn: bool = False) -> None:
+        """Show ``text`` under the header; ``warn`` draws it as a problem.
+
+        For what the node is bound to, so a graph can be read without clicking
+        each node: the device a hardware node drives, or "No device" when one
+        is needed and missing.
+        """
+        text = text or ""
+        if text == self._subtitle and warn == self._subtitle_warn:
+            return
+        self.prepareGeometryChange()
+        self._subtitle = text
+        self._subtitle_warn = warn
+        self.setToolTip(text)
+        # Size first: the output ports sit on the right edge, which may move.
+        self._update_size()
+        self._update_port_positions()
+        self._update_widget_position()
+        self.update()
+
+    def _body_top(self) -> float:
+        """Where the ports start: below the header, and the subtitle if any."""
+        return self.HEADER_HEIGHT + (self.SUBTITLE_HEIGHT if self._subtitle else 0)
+
     def _update_size(self) -> None:
         """Update the node size based on content."""
         num_ports = max(len(self._input_ports), len(self._output_ports))
         ports_height = num_ports * (self.PORT_HEIGHT + self.PORT_SPACING)
 
-        height = self.HEADER_HEIGHT + ports_height + self._widget_height + 10
-        width = max(self.MIN_WIDTH, self._get_text_width() + 40)
+        height = self._body_top() + ports_height + self._widget_height + 10
+        width = max(self.MIN_WIDTH, self._get_text_width() + 40, self._subtitle_width() + 24)
 
         self.setRect(0, 0, width, height)
 
@@ -195,18 +229,31 @@ class NodeItem(QGraphicsRectItem):
         """Get the width needed for the header text."""
         return self._header_text.boundingRect().width()
 
+    def _subtitle_width(self) -> float:
+        if not self._subtitle:
+            return 0.0
+        from PySide6.QtGui import QFontMetricsF
+
+        return QFontMetricsF(self._subtitle_font()).horizontalAdvance(self._subtitle)
+
+    @staticmethod
+    def _subtitle_font() -> QFont:
+        font = QFont(_get_system_font(), 8)
+        font.setItalic(True)
+        return font
+
     def _update_port_positions(self) -> None:
         """Update port positions."""
         rect = self.rect()
 
         # Input ports (left side)
-        y = self.HEADER_HEIGHT + self.PORT_SPACING
+        y = self._body_top() + self.PORT_SPACING
         for port in self._input_ports:
             port.setPos(0, y + self.PORT_HEIGHT / 2)
             y += self.PORT_HEIGHT + self.PORT_SPACING
 
         # Output ports (right side)
-        y = self.HEADER_HEIGHT + self.PORT_SPACING
+        y = self._body_top() + self.PORT_SPACING
         for port in self._output_ports:
             port.setPos(rect.width(), y + self.PORT_HEIGHT / 2)
             y += self.PORT_HEIGHT + self.PORT_SPACING
@@ -216,7 +263,7 @@ class NodeItem(QGraphicsRectItem):
         if self._widget_proxy:
             rect = self.rect()
             num_ports = max(len(self._input_ports), len(self._output_ports))
-            y = self.HEADER_HEIGHT + num_ports * (self.PORT_HEIGHT + self.PORT_SPACING) + 5
+            y = self._body_top() + num_ports * (self.PORT_HEIGHT + self.PORT_SPACING) + 5
             self._widget_proxy.setPos(10, y)
             self._widget_proxy.widget().setFixedWidth(int(rect.width() - 20))
 
@@ -262,17 +309,27 @@ class NodeItem(QGraphicsRectItem):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRoundedRect(rect, self.CORNER_RADIUS, self.CORNER_RADIUS)
 
+        # Subtitle: what the node is bound to
+        if self._subtitle:
+            painter.setPen(QPen(colors.Q_WARNING if self._subtitle_warn else colors.Q_TEXT_MUTED))
+            painter.setFont(self._subtitle_font())
+            painter.drawText(
+                QRectF(10, self.HEADER_HEIGHT, rect.width() - 20, self.SUBTITLE_HEIGHT),
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                self._subtitle,
+            )
+
         # Port labels
         painter.setPen(QPen(colors.Q_NODE_PORT_LABEL))
         font = QFont(_get_system_font(), 9)
         painter.setFont(font)
 
-        y = self.HEADER_HEIGHT + self.PORT_SPACING + 4
+        y = self._body_top() + self.PORT_SPACING + 4
         for port in self._input_ports:
             painter.drawText(QPointF(15, y + self.PORT_HEIGHT / 2), port.name)
             y += self.PORT_HEIGHT + self.PORT_SPACING
 
-        y = self.HEADER_HEIGHT + self.PORT_SPACING + 4
+        y = self._body_top() + self.PORT_SPACING + 4
         for port in self._output_ports:
             text_width = painter.fontMetrics().horizontalAdvance(port.name)
             painter.drawText(
@@ -298,6 +355,11 @@ class NodeItem(QGraphicsRectItem):
         QTimer.singleShot(self.ACTIVE_LINGER_MS, lambda: self._clear_active(gen))
 
     def _clear_active(self, gen: int) -> None:
+        # The linger timer can't be tied to this item (a QGraphicsItem is not
+        # a QObject), so it can fire after the node was deleted or its file
+        # closed; touching the gone C++ item then raises from a timer slot.
+        if not shiboken6.isValid(self):
+            return
         if gen == self._active_gen and self._active:
             self._active = False
             self.update()

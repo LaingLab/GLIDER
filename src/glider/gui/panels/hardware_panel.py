@@ -32,13 +32,31 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from glider.core.error_text import (
+    CONNECT_NEXT_STEP,
+    describe_connect_failures,
+    describe_failure,
+)
 from glider.gui.device_status import link_status_text
 from glider.gui.styles import colors
+from glider.hal.pin_manager import PinConflictError
 
 if TYPE_CHECKING:
     from glider.core.hardware_manager import HardwareManager
 
 logger = logging.getLogger(__name__)
+
+
+def _first_unused_id(prefix: str, taken: set[str]) -> str:
+    """``prefix_N`` for the lowest N not in *taken*.
+
+    ``prefix_{len(...)}`` collided after a removal: with board_0 removed and
+    board_1 left, the next default was board_1 again.
+    """
+    n = 0
+    while f"{prefix}_{n}" in taken:
+        n += 1
+    return f"{prefix}_{n}"
 
 
 class HardwarePanel(QWidget):
@@ -71,12 +89,24 @@ class HardwarePanel(QWidget):
         self._run_async = run_async_fn
         self._show_add_buttons = show_add_buttons
         self._editable = True
+        self._run_live = False  # see set_run_live
         self._add_row: QWidget | None = None
         self._setup_ui()
 
     @property
     def _session(self):
         return self._session_fn()
+
+    def _run_is_live(self) -> bool:
+        """Whether the open experiment is running, paused or stopping."""
+        from glider.core.experiment_session import SessionState
+
+        session = self._session
+        return session is not None and session.state in (
+            SessionState.RUNNING,
+            SessionState.PAUSED,
+            SessionState.STOPPING,
+        )
 
     def _setup_ui(self):
         """Build the hardware panel UI."""
@@ -118,6 +148,15 @@ class HardwarePanel(QWidget):
         self._editable = editable
         if self._add_row is not None:
             self._add_row.setVisible(editable)
+
+    def set_run_live(self, live: bool) -> None:
+        """Withhold Connect / Disconnect while a run is starting, live or stopping.
+
+        Connect re-initialises every device on the board, under the flow;
+        Disconnect shuts them down and drops the board. Neither belongs in the
+        middle of a run, so the tree's board menu leaves them out until it ends.
+        """
+        self._run_live = live
 
     def refresh_tree(self):
         """Refresh the hardware tree widget."""
@@ -328,13 +367,14 @@ class HardwarePanel(QWidget):
                         board._port = new_port
                         logger.info(f"Updated board '{board_id}' port: {old_port} -> {new_port}")
 
+                        # update_board finds the BoardConfig and marks the
+                        # session dirty. (This used to reach for session.boards
+                        # and board_config.config, neither of which exists: the
+                        # AttributeError left the port unsaved, the later boards
+                        # unchanged, and the Pi's connect after it never ran.)
                         session = self._session
                         if session:
-                            for board_config in session.boards:
-                                if board_config.id == board_id:
-                                    board_config.config["port"] = new_port
-                                    session._dirty = True
-                                    break
+                            session.update_board(board_id, port=new_port)
 
     # --- Internal methods ---
 
@@ -371,7 +411,7 @@ class HardwarePanel(QWidget):
                         label += f" - {port.description}"
                     port_combo.addItem(label, port.device)
             except ImportError:
-                pass
+                pass  # pyserial missing: no ports to list
 
         refresh_ports()
         port_layout.addWidget(port_combo)
@@ -403,7 +443,13 @@ class HardwarePanel(QWidget):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             from glider.core.experiment_session import BoardConfig
 
-            board_id = id_edit.text().strip() or f"board_{len(self._hardware_manager.boards)}"
+            taken = self._taken_ids("boards")
+            board_id = id_edit.text().strip() or _first_unused_id("board", taken)
+            if board_id in taken:
+                QMessageBox.warning(
+                    self, "Board ID in use", f"A board with ID '{board_id}' already exists."
+                )
+                return
             board_type = type_combo.currentText()
             port = port_combo.currentData() if board_type not in ("bluetooth", "serial") else None
 
@@ -430,7 +476,15 @@ class HardwarePanel(QWidget):
                 self.refresh_tree()
                 QMessageBox.information(self, "Success", f"Added board: {board_id}")
             except Exception as e:
-                QMessageBox.critical(self, "Error", f"Failed to add board: {e}")
+                QMessageBox.critical(
+                    self,
+                    "Add Board",
+                    describe_failure(
+                        f"Could not add board {board_id}",
+                        e,
+                        next_step="Check the board type and port, then add it again.",
+                    ),
+                )
 
     def _build_ble_address_row(self, layout, out: dict, dialog) -> None:
         """Add an editable BLE address combo with a Scan button to ``layout``.
@@ -786,7 +840,13 @@ class HardwarePanel(QWidget):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             from glider.core.experiment_session import DeviceConfig
 
-            device_id = id_edit.text().strip() or f"device_{len(self._hardware_manager.devices)}"
+            taken = self._taken_ids("devices")
+            device_id = id_edit.text().strip() or _first_unused_id("device", taken)
+            if device_id in taken:
+                QMessageBox.warning(
+                    self, "Device ID in use", f"A device with ID '{device_id}' already exists."
+                )
+                return
             ui_device_type = type_combo.currentText()
             board_id = board_combo.currentText()
             name = name_edit.text().strip() or device_id
@@ -862,13 +922,26 @@ class HardwarePanel(QWidget):
                 self.refresh_tree()
                 QMessageBox.information(self, "Success", f"Added device: {device_id}")
             except Exception as e:
-                QMessageBox.critical(self, "Error", f"Failed to add device: {e}")
+                QMessageBox.critical(
+                    self,
+                    "Add Device",
+                    describe_failure(
+                        f"Could not add device {device_id}",
+                        e,
+                        next_step="Check the device type and pins, then add it again.",
+                    ),
+                )
 
     def _on_edit_board(self, board_id: str) -> None:
         """Show dialog to edit an existing board."""
         board = self._hardware_manager.get_board(board_id)
         if board is None:
-            QMessageBox.warning(self, "Error", f"Board '{board_id}' not found.")
+            QMessageBox.warning(
+                self,
+                "Edit Board",
+                f"Board '{board_id}' is no longer in this experiment, so it can't be "
+                "edited. Pick a board from the Hardware list.",
+            )
             return
 
         session = self._session
@@ -902,7 +975,7 @@ class HardwarePanel(QWidget):
                         label += f" - {port.description}"
                     port_combo.addItem(label, port.device)
             except ImportError:
-                pass
+                pass  # pyserial missing: no ports to list
 
             if current_port:
                 for i in range(port_combo.count()):
@@ -944,13 +1017,26 @@ class HardwarePanel(QWidget):
                     "Note: Port changes take effect after reconnecting.",
                 )
             except Exception as e:
-                QMessageBox.critical(self, "Error", f"Failed to update board: {e}")
+                QMessageBox.critical(
+                    self,
+                    "Edit Board",
+                    describe_failure(
+                        f"Could not update board {board_id}",
+                        e,
+                        next_step="Check the settings, then save again.",
+                    ),
+                )
 
     def _on_edit_device(self, device_id: str) -> None:
         """Show dialog to edit an existing device."""
         device = self._hardware_manager.get_device(device_id)
         if device is None:
-            QMessageBox.warning(self, "Error", f"Device '{device_id}' not found.")
+            QMessageBox.warning(
+                self,
+                "Edit Device",
+                f"Device '{device_id}' is no longer in this experiment, so it can't "
+                "be edited. Pick a device from the Hardware list.",
+            )
             return
 
         session = self._session
@@ -1216,6 +1302,17 @@ class HardwarePanel(QWidget):
                     "offset": hx711_settings["offset"].value(),
                 }
 
+            old_pins = getattr(device, "pins", None)
+            old_pins = dict(old_pins) if isinstance(old_pins, dict) else {}
+            pins_moved = not is_settings_device and bool(new_pins) and new_pins != old_pins
+            if pins_moved:
+                # Checked before anything changes, so a refused edit leaves the
+                # device exactly as it was.
+                conflict = self._pin_conflict(device, new_pins)
+                if conflict:
+                    QMessageBox.warning(self, "Pin in use", conflict)
+                    return
+
             try:
                 device.name = new_name
 
@@ -1230,16 +1327,12 @@ class HardwarePanel(QWidget):
                     elif hasattr(device, "_config") and hasattr(device._config, "settings"):
                         device._config.settings.update(new_settings)
                 else:
-                    if hasattr(device, "config") and hasattr(device.config, "pins"):
-                        device.config.pins.update(new_pins)
-                    elif hasattr(device, "_config") and hasattr(device._config, "pins"):
-                        device._config.pins.update(new_pins)
-
-                    # Keep the legacy denormalized list (set by HardwareManager at
-                    # creation time) in sync so anything still reading it sees the
-                    # updated values.
-                    if hasattr(device, "_pins"):
-                        device._pins = list(new_pins.values())
+                    if pins_moved:
+                        # Async: the old pin is driven safe before the move
+                        # (once moved, no device addresses it, and an output
+                        # left ON would stay ON), then the pin manager and the
+                        # live device follow the new pin.
+                        self._run_async(self.move_device_pins(device_id, new_pins))
 
                     # apply_settings, not a bare config.settings update: the
                     # HX711 caches gain/scale/offset at construction and those
@@ -1267,7 +1360,93 @@ class HardwarePanel(QWidget):
                     "Note: Changes take effect after reconnecting the board.",
                 )
             except Exception as e:
-                QMessageBox.critical(self, "Error", f"Failed to update device: {e}")
+                QMessageBox.critical(
+                    self,
+                    "Edit Device",
+                    describe_failure(
+                        f"Could not update device {device_id}",
+                        e,
+                        next_step="Check the settings, then save again.",
+                    ),
+                )
+
+    def _taken_ids(self, kind: str) -> set[str]:
+        """Board or device ids already in use, live or in the session config.
+
+        The manager stores by id, so adding one that exists replaces the live
+        instance: the old output is orphaned and Stop never drives it low.
+        """
+        taken = set(getattr(self._hardware_manager, kind))
+        session = self._session
+        if session is not None:
+            taken.update(item.id for item in getattr(session.hardware, kind))
+        return taken
+
+    def _pin_conflict(self, device, new_pins: dict[str, int]) -> str | None:
+        """Why ``device`` cannot move to ``new_pins``, or None if it can."""
+        if len(set(new_pins.values())) != len(new_pins):
+            return "Each of a device's pins must be different."
+        board = getattr(device, "board", None)
+        pin_manager = (
+            self._hardware_manager.get_pin_manager(board.id) if board is not None else None
+        )
+        if pin_manager is None:
+            return None
+        for pin in new_pins.values():
+            allocation = pin_manager.get_allocation(pin)
+            if allocation is not None and allocation.device_id != device.id:
+                return f"Pin {pin} is already used by {allocation.device_name}."
+        return None
+
+    async def move_device_pins(self, device_id: str, new_pins: dict[str, int]) -> None:
+        """Move a device to ``new_pins``: old pin safe, re-allocate, re-initialise."""
+        manager = self._hardware_manager
+        device = manager.get_device(device_id)
+        if device is None:
+            return
+        was_initialized = bool(getattr(device, "is_initialized", False))
+        if was_initialized:
+            # shutdown() drives the pins it knows -- the old ones -- safe.
+            await manager.shutdown_device(device_id)
+
+        board = getattr(device, "board", None)
+        pin_manager = manager.get_pin_manager(board.id) if board is not None else None
+        if pin_manager is not None:
+            pin_manager.release_device_pins(device_id)
+        config = getattr(device, "config", None) or getattr(device, "_config", None)
+        if config is not None and hasattr(config, "pins"):
+            config.pins.update(new_pins)
+        # Keep the legacy denormalized list (set by HardwareManager at creation
+        # time) in sync so anything still reading it sees the updated values.
+        if hasattr(device, "_pins"):
+            device._pins = list(new_pins.values())
+        if pin_manager is not None:
+            try:
+                pin_manager.allocate_device_pins(device)
+            except PinConflictError as e:
+                # Checked in the dialog; only a race with another edit gets here.
+                self._notify(
+                    "Pin in use",
+                    describe_failure(
+                        f"{device_id} was not moved to its new pin",
+                        str(e),
+                        next_step="Pick a free pin and save again.",
+                    ),
+                )
+
+        if was_initialized and getattr(board, "is_connected", False):
+            try:
+                await manager.initialize_device(device_id)
+            except Exception as e:
+                self._notify(
+                    "Device Error",
+                    describe_failure(
+                        f"{device_id} did not start on its new pin",
+                        e,
+                        next_step="Check the wiring on the new pin, then reconnect the board.",
+                    ),
+                )
+        self.refresh_tree()
 
     def _on_hardware_context_menu(self, position) -> None:
         """Show context menu for hardware tree."""
@@ -1282,16 +1461,21 @@ class HardwarePanel(QWidget):
         item_type, item_id = data
 
         menu = QMenu(self)
+        # Removing or re-pinning a board or device under a live run tears its
+        # driver out from under the flow; the desktop never locks the panel.
+        editable = self._editable and not self._run_is_live()
 
         if item_type == "board":
-            connect_action = menu.addAction("Connect")
-            connect_action.triggered.connect(lambda: self._connect_board(item_id))
+            if not self._run_live:
+                connect_action = menu.addAction("Connect")
+                connect_action.triggered.connect(lambda: self._connect_board(item_id))
 
-            disconnect_action = menu.addAction("Disconnect")
-            disconnect_action.triggered.connect(lambda: self._disconnect_board(item_id))
+                disconnect_action = menu.addAction("Disconnect")
+                disconnect_action.triggered.connect(lambda: self._disconnect_board(item_id))
 
-            if self._editable:
-                menu.addSeparator()
+            if editable:
+                if not menu.isEmpty():
+                    menu.addSeparator()
 
                 edit_action = menu.addAction("Edit Board")
                 edit_action.triggered.connect(lambda: self._on_edit_board(item_id))
@@ -1299,7 +1483,7 @@ class HardwarePanel(QWidget):
                 remove_action = menu.addAction("Remove Board")
                 remove_action.triggered.connect(lambda: self._remove_board(item_id))
 
-        elif item_type == "device" and self._editable:
+        elif item_type == "device" and editable:
             edit_action = menu.addAction("Edit Device")
             edit_action.triggered.connect(lambda: self._on_edit_device(item_id))
 
@@ -1317,19 +1501,23 @@ class HardwarePanel(QWidget):
             try:
                 success = await self._hardware_manager.connect_board(board_id)
                 if success:
-                    for device_id, device in self._hardware_manager.devices.items():
-                        if hasattr(device, "board") and device.board is not None:
-                            if device.board.id == board_id:
-                                try:
-                                    await self._hardware_manager.initialize_device(device_id)
-                                except Exception as e:
-                                    logger.warning(f"Failed to initialize device {device_id}: {e}")
+                    # Only devices not yet initialized: "Connect" on a board
+                    # that is already up must not re-run initialize() mid-run.
+                    await self._hardware_manager.initialize_board_devices(board_id)
                     self.status_message.emit(f"Connected to {board_id}", 3000)
                 else:
-                    self._notify("Connection Failed", f"Could not connect to {board_id}")
+                    board = self._hardware_manager.get_board(board_id)
+                    error = board.last_error if board is not None else None
+                    self._notify("Connection Failed", describe_connect_failures({board_id: error}))
                 self.refresh_tree()
             except Exception as e:
-                self._notify("Connection Error", str(e), critical=True)
+                self._notify(
+                    "Connection Error",
+                    describe_failure(
+                        f"Could not connect to {board_id}", e, next_step=CONNECT_NEXT_STEP
+                    ),
+                    critical=True,
+                )
 
         self._run_async(connect())
 
@@ -1341,7 +1529,15 @@ class HardwarePanel(QWidget):
                 await self._hardware_manager.disconnect_board(board_id)
                 self.refresh_tree()
             except Exception as e:
-                self._notify("Disconnect Error", str(e), critical=True)
+                self._notify(
+                    "Disconnect Error",
+                    describe_failure(
+                        f"Could not disconnect {board_id} cleanly",
+                        e,
+                        next_step="Unplug the board if it is stuck, then connect it again.",
+                    ),
+                    critical=True,
+                )
 
         self._run_async(disconnect())
 
@@ -1414,9 +1610,19 @@ class HardwarePanel(QWidget):
             self._hardware_manager.start_link_supervisor()
             failed = [k for k, v in results.items() if not v]
             if failed:
-                self._notify("Connection Warning", f"Failed to connect: {', '.join(failed)}")
+                boards = self._hardware_manager.boards
+                self._notify(
+                    "Connection Warning",
+                    describe_connect_failures(
+                        {k: getattr(boards.get(k), "last_error", None) for k in failed}
+                    ),
+                )
         except Exception as e:
-            self._notify("Connection Error", str(e), critical=True)
+            self._notify(
+                "Connection Error",
+                describe_failure("Could not connect the hardware", e, next_step=CONNECT_NEXT_STEP),
+                critical=True,
+            )
 
     def on_disconnect_hardware(self) -> None:
         """Disconnect all hardware."""

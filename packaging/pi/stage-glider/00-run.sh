@@ -9,6 +9,8 @@
 #   4. Register the systemd unit that launches Runner mode on boot.
 #   5. Configure lightdm autologin for the glider user.
 #   6. Install the in-app updater helper and its sudoers rule.
+#   7. Mount USB sticks read-only for the kiosk (LL-68).
+#   8. Create the kiosk's persistent state folder (LL-67).
 #
 # All paths are inside the chroot rootfs — no references to the build host.
 set -euo pipefail
@@ -48,7 +50,7 @@ systemctl enable glider.service
 
 # --- Autologin ---------------------------------------------------------------
 #
-# lightdm runs before our systemd unit (which has After=graphical.target), so
+# lightdm runs before our systemd unit (After=display-manager.service), so
 # we set it to autologin the glider user. The kiosk UI owns the display from
 # the moment the user is logged in.
 mkdir -p /etc/lightdm
@@ -66,6 +68,18 @@ install -m 0755 files/glider-update.sh /opt/glider/scripts/glider-update.sh
 # Narrow sudoers entry: the glider user can run *only* the updater script
 # without a password. Nothing else.
 install -m 0440 files/sudoers-glider /etc/sudoers.d/glider
+
+# --- USB sticks (LL-68) -------------------------------------------------------
+#
+# Sticks are mounted read-only at /media/glider-usb/<partition> by a udev rule
+# that hands the mount to systemd; GLIDER watches that folder and offers the
+# .glider files it finds. Read-only, so a stick pulled out mid-anything is
+# never damaged. (Copying a run's data back onto the stick would need a
+# read-write mount; not done.)
+
+install -m 0755 files/glider-usb-mount /usr/local/sbin/glider-usb-mount
+install -m 0644 files/90-glider-usb.rules /etc/udev/rules.d/90-glider-usb.rules
+install -d -m 0755 /media/glider-usb
 
 # --- Desktop integration ----------------------------------------------------
 #
@@ -85,6 +99,11 @@ gtk-update-icon-cache -q /usr/share/icons/hicolor || true
 # --- Data directory ---------------------------------------------------------
 
 install -d -o glider -g glider /home/glider/data
+
+# The kiosk's state (LL-67): the last experiment, which loads at power-on, and
+# the live-run marker that lets a boot after a power cut say the run was cut
+# off. GLIDER creates it on first use; made here so ownership is right.
+install -d -o glider -g glider /home/glider/.glider /home/glider/.glider/kiosk
 
 # --- Log tail for debugging --------------------------------------------------
 

@@ -1091,6 +1091,18 @@ class TestSteppingBetweenBoutsInTheWindow:
         assert "3.33 s" in text  # 100 frames at 30 fps
         assert "0.50 s in" in text  # 15 frames past the start
 
+    def test_the_readout_counts_the_last_row_s_whole_stride(self, qtbot):
+        """Scored every third frame, a bout of rows 30, 33 .. 57 runs to frame 60:
+        1.00 s at 30 fps, not the 28 frames (0.93 s) from first to last row."""
+        window = AnalysisWindow()
+        qtbot.addWidget(window)
+        labels = ["groom"] * 10 + ["locomote"] * 10 + ["groom"] * 10
+        window._view = SessionView(labels=labels, frames=np.arange(0, 90, 3), fps=30.0)
+        window._frame = 45
+        text = window._describe_bout()
+        assert "locomote · 1.00 s" in text
+        assert "0.50 s in" in text
+
     def test_the_brackets_are_wired_to_the_stepper(self, qtbot, tmp_path):
         window = self._window(qtbot, tmp_path)
         window._set_frame(40)
@@ -3274,6 +3286,27 @@ class TestRetrievalDialogs:
         state = win._retrieval_state[win._shown]
         assert [p.from_s for p in state.setup.nests] == [0.0, 3.0]
 
+    def test_a_redrawn_nest_covers_the_frame_it_was_drawn_on(self, qtbot, tmp_path, monkeypatch):
+        """1/15 s rounded up to 0.067 left that frame on the old outline (LL-109)."""
+        from glider.vision.zones import Zone, ZoneConfiguration, ZoneShape
+
+        win = self._win(qtbot, tmp_path)
+        drawn = iter("ab")
+        monkeypatch.setattr(
+            win,
+            "_run_zone_dialog",
+            lambda frame, config: ZoneConfiguration(
+                zones=[Zone(next(drawn), "nest", ZoneShape.RECTANGLE, [(0.1, 0.1), (0.4, 0.4)])]
+            ),
+        )
+        win._redraw_nest()
+        win._set_frame(1)
+        win._inspector.retrieval.redraw_nest.emit()
+        setup = win._retrieval_state[win._shown].setup
+        fps = win._view.fps
+        assert setup.nest_at(1 / fps).zone.id == "b"
+        assert setup.nest_at(0.0).zone.id == "a"
+
     def test_a_cancelled_zone_dialog_changes_nothing(self, qtbot, tmp_path, monkeypatch):
         win = self._win(qtbot, tmp_path)
         monkeypatch.setattr(win, "_run_zone_dialog", lambda frame, config: None)
@@ -3653,10 +3686,11 @@ class TestRetrievalOnTheVideo:
         lanes = win._bar._retrieval
         assert [name for name, _codes in lanes.pups] == ["pup_0", "pup_1"]
         assert lanes.distance is win._retrievals[0].nose_nest_cm
-        assert [(s, label) for s, label, _ in lanes.flags] == [
-            (0.0, "Trial start"),
-            (0.0, "Nest 1"),
-            (2.0, "Cutoff"),
+        # In video frames, as the pup lanes are (LL-109).
+        assert [(f, label) for f, label, _ in lanes.flags] == [
+            (0, "Trial start"),
+            (0, "Nest 1"),
+            (30, "Cutoff"),
         ]
         assert win._bar.lane_rect("nose_nest") is not None
 
@@ -3877,6 +3911,42 @@ class TestArenaGrid:
         assert win.range_rows(7.5, 10.0)[0]["cells_entered"] == 1  # the epoch table is per range
         sheets = win.bin_frame(0.0, 10.0, 2.5, "sheets")
         assert "Explored %, cumulative" in sheets
+
+    def test_an_arena_drawn_after_the_session_reaches_plugin_panels(
+        self, qtbot, tmp_path, monkeypatch
+    ):
+        """Plugin panels get the arena in their session context; the 3-D lift
+        takes its px/cm from it. Drawn after the session was shown, it never
+        reached them: the panel kept the context it was given with none."""
+        from glider.gui.review.extensions import ReviewContext
+        from glider.vision.arena import ArenaCalibration
+
+        class _Panel:
+            title, placement = "Side", "side"
+
+            def __init__(self):
+                from PySide6.QtWidgets import QLabel
+
+                self._w = QLabel("p")
+                self.contexts: list[ReviewContext | None] = []
+
+            def widget(self):
+                return self._w
+
+            def set_session(self, context):
+                self.contexts.append(context)
+
+            def set_frame(self, frame):
+                pass
+
+        panel = _Panel()
+        monkeypatch.setattr("glider.gui.review.extensions.load_review_panels", lambda: [panel])
+        win = self._win(qtbot, tmp_path, with_arena=False)
+        win._panels.set_active(panel, True)  # as View ▸ Side does; replays the session
+        assert panel.contexts and panel.contexts[-1].arena is None
+        arena = ArenaCalibration(corners=[(0.1, 0.1), (0.9, 0.1), (0.9, 0.9), (0.1, 0.9)])
+        win._adopt_arena(arena, title="Draw arena")
+        assert panel.contexts[-1].arena == arena
 
     def test_an_arena_set_here_is_saved_beside_the_session(self, qtbot, tmp_path):
         from glider.analysis.behavior.exploration import read_arena

@@ -362,7 +362,7 @@ class Project:
                 p for p in self.root.iterdir() if p.is_dir() and p.name not in _NON_MEDIA_DIRS
             )
         except OSError:
-            pass
+            pass  # unreadable root: search the root folder alone
         return folders
 
     # ------------------------------------------------------------------

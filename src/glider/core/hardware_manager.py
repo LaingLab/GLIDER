@@ -263,6 +263,9 @@ class HardwareManager:
         board.register_state_callback(
             lambda state, bid=config.id: self._notify_connection_change(bid, state)
         )
+        board.register_reconnect_callback(
+            lambda bid=config.id: self._reinitialize_board_devices(bid)
+        )
 
         # Store board and create pin manager
         self._boards[config.id] = board
@@ -286,7 +289,14 @@ class HardwareManager:
             raise BoardNotFoundError(f"Board not found: {board_id}")
 
         logger.info(f"Connecting to board: {board_id}")
+        was_connected = board.is_connected
+        board._last_error = None  # so a failure here is not blamed on an old one
         success = await board.connect()
+        if success and not was_connected:
+            # A manual connect after a passive drop: the board reset, but its
+            # devices still hold their pre-drop state. Callers then initialize
+            # only the uninitialized ones, so these have to be redone here.
+            await self._reinitialize_board_devices(board_id)
 
         self._notify_connection_change(board_id, board.state)
         # Every connect path comes through here, so this is the one place
@@ -421,6 +431,54 @@ class HardwareManager:
         logger.info(f"Initializing device: {device_id}")
         await device.initialize()
 
+    async def initialize_board_devices(self, board_id: str) -> dict[str, bool]:
+        """Initialize every device on a board that is not initialized yet.
+
+        Devices that already are are left alone. "Connect" on a board that was
+        already connected used to re-run ``initialize()`` on all of them, which
+        is not idempotent: GenericSerial opened a second reader thread on the
+        same port, the stepper re-claimed (and lost) its GPIO handles, and every
+        output was forced LOW in the middle of a run.
+
+        Returns device_id -> success for the devices it tried.
+        """
+        results: dict[str, bool] = {}
+        for device_id, device in list(self._devices.items()):
+            if device.board.id != board_id or device.is_initialized:
+                continue
+            try:
+                await self.initialize_device(device_id)
+                results[device_id] = True
+            except Exception as e:
+                logger.warning(f"Failed to initialize device {device_id}: {e}")
+                results[device_id] = False
+        return results
+
+    async def _reinitialize_board_devices(self, board_id: str) -> None:
+        """Bring a board's devices back in line with hardware that just reset.
+
+        Called after an auto-reconnect. The board lost every pin mode, and each
+        device still believes its pre-drop state -- a DigitalOutput that was ON
+        records ON while the pin reads LOW, and its next ``toggle`` sends LOW.
+        ``shutdown()`` then ``initialize()`` is the one re-init every device
+        supports (``initialize()`` alone is not idempotent for all of them), and
+        it leaves outputs at their safe state with the device agreeing. Only
+        devices that were initialized before the drop are touched; each step is
+        bounded like the other teardown paths.
+        """
+        devices = [d for d in self._devices.values() if d.board.id == board_id and d.is_initialized]
+        for device in devices:
+            logger.info("Re-initializing device %s after board %s reconnected", device.id, board_id)
+            try:
+                await asyncio.wait_for(device.shutdown(), timeout=DEVICE_IO_TIMEOUT_S)
+            except Exception as e:  # noqa: BLE001 - the pin is about to be reconfigured anyway
+                logger.warning("Shutdown before re-init failed for device %s: %r", device.id, e)
+            try:
+                await asyncio.wait_for(device.initialize(), timeout=DEVICE_IO_TIMEOUT_S)
+            except Exception as e:  # noqa: BLE001 - one bad device, not the sweep
+                logger.error("Re-init after reconnect failed for device %s: %r", device.id, e)
+                self._notify_error(board_id, e)
+
     async def shutdown_device(self, device_id: str) -> None:
         """
         Shutdown a device safely.
@@ -495,6 +553,7 @@ class HardwareManager:
 
         # Register error callback
         board.register_error_callback(lambda e: self._notify_error(board_id, e))
+        board.register_reconnect_callback(lambda: self._reinitialize_board_devices(board_id))
 
         # Store board and create pin manager
         self._boards[board_id] = board
@@ -703,7 +762,12 @@ class HardwareManager:
             Dictionary of device_id -> success
         """
         results = {}
-        for device_id in self._devices:
+        for device_id, device in list(self._devices.items()):
+            if device.is_initialized:
+                # Already up: re-running initialize() is not idempotent for
+                # every device (see initialize_board_devices).
+                results[device_id] = True
+                continue
             try:
                 await self.initialize_device(device_id)
                 results[device_id] = True
@@ -854,7 +918,7 @@ class HardwareManager:
         try:
             await task
         except asyncio.CancelledError:
-            pass
+            pass  # expected: we just cancelled it
 
     async def shutdown(self) -> None:
         """Shutdown the hardware manager."""
@@ -897,6 +961,13 @@ def _register_builtin_drivers():
         HardwareManager.register_driver("serial", SerialBoard)
     except ImportError:
         logger.warning("SerialBoard driver not available")
+
+    # A simulated board: every write is logged and lands in the event log, but
+    # nothing is driven. The no-hardware demo (glider.demo) runs on it, and an
+    # experiment saved with it has to open again, so it is a real driver.
+    from glider.hal.mock_board import MockBoard
+
+    HardwareManager.register_driver("mock", MockBoard)
 
 
 _register_builtin_drivers()

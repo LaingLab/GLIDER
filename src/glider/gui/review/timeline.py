@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 
 from glider.analysis import markers as mk
 from glider.analysis.behavior.retrieval_session import STATES
+from glider.analysis.frame_rate import ASSUMED_FPS
 from glider.analysis.timeline import (
     BehaviorLane,
     Lane,
@@ -144,7 +145,7 @@ def _behavior_title(source: str) -> tuple[str, str]:
     if source == "ethogram":
         return "Classifier", "ethogram"
     if source.startswith("tracking"):
-        return f"Live state {source[len('tracking'):]}".strip(), "tracking · behavioral_state"
+        return f"Live state {source[len('tracking') :]}".strip(), "tracking · behavioral_state"
     return source, ""
 
 
@@ -207,7 +208,7 @@ class RetrievalLanes:
     pups: list[tuple[str, np.ndarray]]  # name, per-frame index into STATES (-1 blank)
     retrieved_at: dict[str, int]  # name -> frame
     distance: np.ndarray | None  # nose to nest per frame, cm, negative inside
-    flags: list[tuple[float, str, str]]  # seconds, label, hex colour
+    flags: list[tuple[int, str, str]]  # video frame, label, hex colour
 
 
 @dataclass(frozen=True)
@@ -311,9 +312,14 @@ class TimelineView(QWidget):
         self._vp = Viewport(lo, hi, min_span=span) if hi > lo else None
         self._static = None
         self._frame = self.frame_bounds()[0]
+        had_selection = self._selection is not None
         self._selection = None
         self.update()
         self.viewport_changed.emit()
+        if had_selection:
+            # Listeners (the toolbar's In / Out / duration, Export range stats)
+            # still show the old range otherwise, with nothing selected.
+            self.selection_cleared.emit()
 
     def _behavior_lanes(self) -> list[BehaviorLane]:
         """A timeline's own lanes when it has any; otherwise one from the view."""
@@ -399,7 +405,9 @@ class TimelineView(QWidget):
         return t is not None and t.frame_map is not None and t.end_ms > t.start_ms
 
     def fps(self) -> float:
-        return float(getattr(self._view, "fps", 0) or 30.0)
+        # The view's own rate (it flags, and the window shows, an assumed
+        # one); the stand-in only covers a bar with no session loaded yet.
+        return float(getattr(self._view, "fps", 0) or ASSUMED_FPS)
 
     def frame_bounds(self) -> tuple[int, int]:
         """``(first, last)`` frame the timeline covers.
@@ -528,9 +536,12 @@ class TimelineView(QWidget):
                 for name, _codes in self._retrieval.pups:
                     rows.append(Row("pup", name, name, "", None, top, PUP_H))
                     top += PUP_H
+        # Device events need the frame map to sit on the video's axis. Without
+        # one (a recording made with CV off) they cannot be drawn, and empty
+        # rows would read as "no device did anything"; the pill says why.
         hardware = [
             ln
-            for ln in (self._timeline.lanes if self._timeline else [])
+            for ln in (self._timeline.lanes if self._timeline and self.uses_ms() else [])
             if ln.key not in self._hidden
         ]
         boards = list(dict.fromkeys(ln.board_id for ln in hardware))
@@ -817,13 +828,14 @@ class TimelineView(QWidget):
         # each is named at any zoom -- unless it would overprint the one before
         # (a trial start on the nest's first frame): then the earlier-listed
         # flag keeps both its name and the top pennant.
+        # Placed by frame, as the pup lanes are, so they sit on the same axis.
         flags = sorted(flags, key=lambda flag: flag[0])
-        xs = [self._x_of_seconds(seconds) for seconds, _label, _colour in flags]
-        for x, (_seconds, _label, colour) in reversed(list(zip(xs, flags, strict=True))):
+        xs = [self.x_of_frame(frame) for frame, _label, _colour in flags]
+        for x, (_frame, _label, colour) in reversed(list(zip(xs, flags, strict=True))):
             pennant(x, QColor(colour))
         clear = -np.inf
         p.setPen(QColor(colors.TEXT_SECONDARY))
-        for x, (_seconds, label, _colour) in zip(xs, flags, strict=True):
+        for x, (_frame, label, _colour) in zip(xs, flags, strict=True):
             if row_rect.left() - 10 <= x <= row_rect.right() and x + 12 >= clear:
                 p.drawText(QPointF(x + 12, RULER_H + 11), label)
                 clear = x + 12 + metrics.horizontalAdvance(label) + 6

@@ -25,12 +25,13 @@ Focus / hotkey contract
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
-from PySide6.QtCore import QObject, Qt, QThread, Signal
+from PySide6.QtCore import QObject, QSignalBlocker, Qt, QThread, Signal
 from PySide6.QtGui import QAction, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
@@ -61,6 +62,7 @@ from glider.analysis.behavior.vocabulary import (
     Vocabulary,
     VocabularyError,
 )
+from glider.core.error_text import describe_failure
 from glider.gui.behavior.annotator.clip_player import ClipPlayer
 from glider.gui.behavior.annotator.sampler import ProposedClip
 from glider.gui.behavior.annotator.speed_source import SpeedCache, load_session_speed
@@ -76,6 +78,7 @@ if TYPE_CHECKING:
     from glider.analysis.behavior.cohort_speed import CohortSpeedThresholds
     from glider.gui.behavior.annotator.capture_cache import VideoCaptureCache
 
+logger = logging.getLogger(__name__)
 
 # Reserved label sentinels (kept in sync with train/labels.py).
 MULTI_BEHAVIOR = "multi-behavior"
@@ -93,11 +96,21 @@ TRIM_PAD_SECONDS = 1.0
 _DOT_SIDE = 10
 
 
+#: Single-character keys the window binds itself (see
+#: _build_transport_shortcuts). Qt matches shortcut letters regardless of case,
+#: so "m" and "M" are the same key.
+_TRANSPORT_KEYS: frozenset[str] = frozenset("mnu[]{}")
+
+
+def _is_transport_key(hotkey: str) -> bool:
+    return hotkey.lower() in _TRANSPORT_KEYS
+
+
 def _next_free_hotkey(vocab: Vocabulary) -> str:
     """Suggest the next unused single-character hotkey."""
-    taken = set(vocab.hotkeys())
+    taken = {h.lower() for h in vocab.hotkeys()}
     for ch in "123456789" + "0" + "abcdefghijklmnopqrstuvwxyz":
-        if ch not in taken:
+        if ch not in taken and not _is_transport_key(ch):
             return ch
     return ""
 
@@ -120,15 +133,25 @@ class _SpeedWorker(QObject):
     failed = Signal(object, str)  # video, reason
     finished = Signal()
 
-    def __init__(self, video: Path, pose_csv: Path, px_per_mm: float | None):
+    def __init__(
+        self,
+        video: Path,
+        pose_csv: Path,
+        px_per_mm: float | None,
+        fps: float | None = None,
+    ):
         super().__init__()
         self._video = Path(video)
         self._pose_csv = Path(pose_csv)
         self._px_per_mm = px_per_mm
+        # Read on the GUI thread by the window (see AnnotatorWindow._video_rate):
+        # opening the video with OpenCV here, on this thread, aborted the
+        # process intermittently. None falls back to the pose CSV's sidecar.
+        self._fps = fps
 
     def run(self) -> None:
         try:
-            session = load_session_speed(self._pose_csv, px_per_mm=self._px_per_mm)
+            session = load_session_speed(self._pose_csv, px_per_mm=self._px_per_mm, fps=self._fps)
         except Exception as e:  # noqa: BLE001 - reported, never fatal
             self.failed.emit(self._video, f"{type(e).__name__}: {e}")
         else:
@@ -160,7 +183,7 @@ class AnnotatorWindow(QMainWindow):
         self,
         clips: list[ProposedClip],
         videos_meta: dict[Path, Path],  # video_path -> annotations_csv_path
-        fps: float = 30.0,
+        fps: float | None = None,
         vocab: Vocabulary | None = None,
         vocab_path: Path | None = None,
         capture_cache: VideoCaptureCache | None = None,
@@ -169,7 +192,11 @@ class AnnotatorWindow(QMainWindow):
         pose_tracks: dict[Path, list[Path]] | None = None,
         cohort: CohortSpeedThresholds | None = None,
         px_per_mm: dict[Path, float] | None = None,
+        fps_note: str | None = None,
     ):
+        """``fps`` is the rate the clips were sampled at; None reads it from
+        the sessions (pose sidecars, then video headers). ``fps_note`` says why
+        it is a guess when it is one, and stays on screen while labelling."""
         super().__init__()
         self.setWindowTitle("Behavior Annotator")
         self.resize(1280, 800)
@@ -184,7 +211,13 @@ class AnnotatorWindow(QMainWindow):
         self.videos_meta = {Path(v): Path(p) for v, p in videos_meta.items()}
         if not self.videos_meta:
             raise ValueError("AnnotatorWindow requires at least one video")
+        if fps is None:
+            from glider.analysis.frame_rate import session_frame_rate
+
+            resolved = session_frame_rate((v, (pose_csvs or {}).get(v)) for v in self.videos_meta)
+            fps, fps_note = resolved.fps, fps_note or resolved.note
         self.fps = float(fps)
+        self.fps_note = fps_note
         self.vocab: Vocabulary = vocab or Vocabulary()
         self.vocab_path: Path | None = vocab_path
         # Eagerly load one AnnotationStore per source video. Lazy loading
@@ -228,6 +261,8 @@ class AnnotatorWindow(QMainWindow):
         self.speed_cache = SpeedCache()
         self._speed_threads: list[QThread] = []
         self._speed_workers: list[_SpeedWorker] = []
+        #: Each video's header frame rate, read once on this thread.
+        self._video_rates: dict[Path, float | None] = {}
 
         # Map proposed-clip index → the BehaviorZone it produced. This is
         # how a clip is recognised as "labeled" now that a saved zone's
@@ -235,11 +270,15 @@ class AnnotatorWindow(QMainWindow):
         # from existing annotations by overlap so resuming a session shows
         # already-labeled clips as done.
         self._clip_zone: dict[int, BehaviorZone] = {}
+        #: Trim bounds as _refresh_clip loaded them; see _persist_current_trim.
+        self._loaded_bounds: tuple[int, int] | None = None
         self._seed_clip_zones()
         self.current: int = self._first_unlabeled_index()
         self._behavior_shortcuts: list[QShortcut] = []
-        # Pad (frames) for the trim window, derived from the fps.
-        self._trim_pad_frames = int(round(TRIM_PAD_SECONDS * float(fps)))
+        #: The window's own single-key shortcuts, by lower-case key.
+        self._transport_shortcuts: dict[str, QShortcut] = {}
+        #: Vocabulary hotkeys that shadow one of those, as last reported.
+        self._warned_clashes: dict[str, str] = {}
         # Pass the capture cache down to the clip player.
         self._capture_cache = capture_cache
         # First video is the deterministic default for vocab fallback and
@@ -269,11 +308,14 @@ class AnnotatorWindow(QMainWindow):
         self.title_label.setStyleSheet(
             f"font-size: 14px; font-weight: 600; color: {colors.TEXT_PRIMARY};"
         )
-        # Which video the last successful save was for, and the last save
-        # error. The indicator is derived from these plus the current clip,
-        # rather than being written at save time and left to go stale.
+        # Which video the last successful save was for, and every video whose
+        # labels are not on disk because its last save failed. The indicator
+        # is derived from these plus the current clip, rather than being
+        # written at save time and left to go stale. Failures are kept per
+        # video: a single slot was cleared by the next video's successful
+        # save, hiding that the first video's labels were never written.
         self._saved_video: Path | None = None
-        self._save_failure: str | None = None
+        self._save_failures: dict[Path, str] = {}
         self.save_indicator = QLabel("")
         self.save_indicator.setStyleSheet(f"color: {colors.TEXT_TERTIARY}; font-size: 12px;")
         # Big, color-coded readout of the current clip's label (top-right).
@@ -285,6 +327,14 @@ class AnnotatorWindow(QMainWindow):
         title_row.addSpacing(12)
         title_row.addWidget(self.big_label)
         main.addLayout(title_row)
+        # A guessed frame rate makes every duration and the trim pad wrong by
+        # the same factor, so it is said where the labeller is looking, and
+        # it stays: a status-bar message would scroll away.
+        self.fps_warning = QLabel(f"⚠ {self.fps_note}" if self.fps_note else "")
+        self.fps_warning.setWordWrap(True)
+        self.fps_warning.setStyleSheet(f"color: {colors.WARNING}; font-size: 12px;")
+        self.fps_warning.setVisible(bool(self.fps_note))
+        main.addWidget(self.fps_warning)
 
         self.clip = ClipPlayer(capture_cache=self._capture_cache)
         self.clip.frame_overlay = self._draw_pose
@@ -387,7 +437,7 @@ class AnnotatorWindow(QMainWindow):
         self.goto_spin.setKeyboardTracking(False)
         self.goto_spin.setFixedWidth(84)
         self.goto_spin.setToolTip(
-            "Jump to a clip by number (Ctrl+G).\n" "Counts from 1, matching the sidebar."
+            "Jump to a clip by number (Ctrl+G).\nCounts from 1, matching the sidebar."
         )
         self.goto_spin.editingFinished.connect(lambda: self._go_to(self.goto_spin.value()))
         nav.addWidget(self.goto_spin)
@@ -559,9 +609,21 @@ class AnnotatorWindow(QMainWindow):
             sc = QShortcut(QKeySequence(key), self)
             sc.setContext(Qt.ShortcutContext.WindowShortcut)
             sc.activated.connect(slot)
+            if len(key) == 1:
+                self._transport_shortcuts[key.lower()] = sc
         esc = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
-        esc.setContext(Qt.ShortcutContext.ApplicationShortcut)
+        # Window, not application: an application-wide Escape took the key
+        # from every other GLIDER window while the annotator was open.
+        esc.setContext(Qt.ShortcutContext.WindowShortcut)
         esc.activated.connect(self._focus_clip)
+
+    @staticmethod
+    def _transport_key_role(hotkey: str) -> str:
+        return {
+            "m": "multi-behavior",
+            "u": "unclear",
+            "n": "naming a new behavior",
+        }.get(hotkey.lower(), "trimming the clip")
 
     def _rebuild_behavior_shortcuts(self) -> None:
         for sc in self._behavior_shortcuts:
@@ -576,6 +638,38 @@ class AnnotatorWindow(QMainWindow):
             sc.setContext(Qt.ShortcutContext.WindowShortcut)
             sc.activated.connect(lambda name=b.name: self._apply_label(name))
             self._behavior_shortcuts.append(sc)
+        # A vocabulary written before these keys were the window's own (or
+        # by hand) can bind one to a behavior. Two shortcuts on one key are
+        # ambiguous to Qt, so neither fired and the key silently did nothing.
+        # The vocabulary's binding wins -- pressing the key the sidebar shows
+        # applies that behavior -- the window's own use of the key is
+        # switched off (its button still works), and the operator is told.
+        clashes = {b.hotkey.lower(): b.name for b in self.vocab if _is_transport_key(b.hotkey)}
+        for key, sc in self._transport_shortcuts.items():
+            sc.setEnabled(key not in clashes)
+        if clashes and clashes != self._warned_clashes:
+            self._warn_hotkey_clashes(clashes)
+        self._warned_clashes = clashes
+
+    def _warn_hotkey_clashes(self, clashes: dict[str, str]) -> None:
+        lines = [
+            f"{key.upper()} now applies {name!r}, not {self._transport_key_role(key)}"
+            for key, name in sorted(clashes.items())
+        ]
+        box = QMessageBox(
+            QMessageBox.Icon.Warning,
+            "Hotkey clash",
+            "This vocabulary binds keys the annotator also uses:\n\n"
+            + "\n".join(lines)
+            + "\n\nThe buttons still work. Rebind those behaviors to free the keys.",
+            QMessageBox.StandardButton.Ok,
+            self,
+        )
+        # Non-modal: this can fire while the window is still being built.
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.setModal(False)
+        box.show()
+        self._hotkey_clash_box = box
 
     def _focus_add_name(self) -> None:
         self.add_name.setFocus()
@@ -593,19 +687,37 @@ class AnnotatorWindow(QMainWindow):
         hotkey = self.add_hotkey.text().strip()
         if not name:
             return
+        if hotkey and _is_transport_key(hotkey):
+            QMessageBox.warning(
+                self,
+                "Hotkey in use",
+                f"{hotkey!r} is already the window's key for "
+                f"{self._transport_key_role(hotkey)}. Pick another key, or leave "
+                "it blank for the next free one.",
+            )
+            return
         if not hotkey:
             hotkey = _next_free_hotkey(self.vocab)
             if not hotkey:
                 QMessageBox.warning(
                     self,
                     "No hotkeys left",
-                    "Every single-character hotkey is taken.",
+                    "Every single-character hotkey is taken. Remove a behavior you no "
+                    "longer need to free its key.",
                 )
                 return
         try:
             self.vocab.add(Behavior(name=name, hotkey=hotkey))
         except VocabularyError as e:
-            QMessageBox.warning(self, "Couldn't add behavior", str(e))
+            QMessageBox.warning(
+                self,
+                "Couldn't add behavior",
+                describe_failure(
+                    f"{name} was not added",
+                    str(e),
+                    next_step="Pick another name or hotkey.",
+                ),
+            )
             return
         self.add_name.setText("")
         self.add_hotkey.setText("")
@@ -643,6 +755,12 @@ class AnnotatorWindow(QMainWindow):
             store = self.stores[video]
             for z in zones:
                 store.remove(z)
+        # Unbind clips from the removed zones. Left bound, they still showed
+        # the label, counted as labelled, were skipped by next-unlabelled, and
+        # a later trim change wrote the removed label back into the CSV.
+        removed = {id(z) for zones in zones_using_by_video.values() for z in zones}
+        for idx in [i for i, z in self._clip_zone.items() if id(z) in removed]:
+            del self._clip_zone[idx]
         # Persist every store whose contents changed, before touching the
         # vocabulary: a name still on disk must stay in the vocabulary.
         saved = [
@@ -750,8 +868,16 @@ class AnnotatorWindow(QMainWindow):
                 try:
                     store.add(prior)
                 except OverlapError:
-                    pass
-            QMessageBox.warning(self, "Couldn't label", str(e))
+                    pass  # prior overlaps too; the error below is still shown
+            QMessageBox.warning(
+                self,
+                "Couldn't label",
+                describe_failure(
+                    "The label was not saved",
+                    str(e),
+                    next_step="Move the In/Out marks so the bout does not overlap another, then label again.",
+                ),
+            )
             return
         self._clip_zone[self.current] = zone
         self._save_annotations_for(clip)
@@ -776,6 +902,12 @@ class AnnotatorWindow(QMainWindow):
             return
         in_frame, out_frame = self.trim_bar.bounds()
         if (int(in_frame), int(out_frame)) == (prior.start_frame, prior.end_frame):
+            return
+        # Compare against what the clip loaded with, not only against the
+        # zone: if anything on load clamped the bounds (a window or frame-count
+        # limit), they differ from the zone without the user touching them,
+        # and writing them back would silently shorten the saved label.
+        if (int(in_frame), int(out_frame)) == self._loaded_bounds:
             return
         clip = self.clips[self.current]
         store = self._store_for(clip)
@@ -982,11 +1114,42 @@ class AnnotatorWindow(QMainWindow):
             self.speed_cache.fail(video, "no pose CSV for this video")
             return
         try:
-            session = load_session_speed(pose_csv, px_per_mm=self.px_per_mm.get(video))
+            session = load_session_speed(
+                pose_csv, px_per_mm=self.px_per_mm.get(video), fps=self._video_rate(video)
+            )
         except Exception as e:  # noqa: BLE001 - shown in the trace, never fatal
             self.speed_cache.fail(video, f"{type(e).__name__}: {e}")
             return
         self.speed_cache.store(video, session)
+
+    def _video_rate(self, video: Path) -> float | None:
+        """``video``'s own frame rate (its header), read here on the GUI thread.
+
+        The speed trace converts to cm/s with the rate scoring uses, the
+        video's, so the dart line falls where scoring's does. It is read here
+        and handed to the worker because opening a video with OpenCV from the
+        worker thread aborted the process intermittently. Only the header is
+        read, and once per video. None when the video can't be read; the
+        worker then falls back to the pose CSV's sidecar.
+        """
+        video = Path(video)
+        if video not in self._video_rates:
+            rate = None
+            if video.is_file():
+                from glider.analysis.behavior.classify import _video_fps
+
+                rate = _video_fps(video)
+            self._video_rates[video] = rate
+        return self._video_rates[video]
+
+    def _clip_rate(self, video: Path) -> float:
+        """The rate to play and time ``video``'s clips at: its own header's.
+
+        A folder can mix rigs, and one session-wide rate would play a 60 fps
+        video at half speed. The session rate only stands in for a video whose
+        header carries none.
+        """
+        return self._video_rate(video) or self.fps
 
     def _ensure_speed_loaded(self, video: Path) -> None:
         """Start a background load for ``video`` if nothing has yet.
@@ -1005,7 +1168,9 @@ class AnnotatorWindow(QMainWindow):
             return
 
         thread = QThread(self)
-        worker = _SpeedWorker(video, pose_csv, self.px_per_mm.get(video))
+        worker = _SpeedWorker(
+            video, pose_csv, self.px_per_mm.get(video), fps=self._video_rate(video)
+        )
         worker.moveToThread(thread)
         thread.started.connect(worker.run)
         # Bound methods, so Qt drops the connections when this window is
@@ -1107,10 +1272,28 @@ class AnnotatorWindow(QMainWindow):
             return
         existing_keys = {(c.video_path, c.start_frame, c.end_frame) for c in self.clips}
         collected: list[ProposedClip] = []
+        skipped: dict = {}
         for _attempt in range(5):
             if len(collected) >= n:
                 break
-            for c in self._clip_sampler(n):
+            # An exception escaping this slot left the button doing nothing,
+            # silently, for the whole folder.
+            try:
+                sampled = self._clip_sampler(n)
+            except Exception as exc:  # noqa: BLE001 - shown to the labeller
+                logger.warning("Render more failed: %s", exc)
+                QMessageBox.warning(
+                    self,
+                    "Render more",
+                    describe_failure(
+                        "Could not sample more clips",
+                        exc,
+                        next_step="Check the videos and pose CSVs are still there, then try again.",
+                    ),
+                )
+                return
+            skipped.update(dict(getattr(self._clip_sampler, "skipped", ()) or ()))
+            for c in sampled:
                 key = (c.video_path, c.start_frame, c.end_frame)
                 if key in existing_keys:
                     continue
@@ -1130,6 +1313,9 @@ class AnnotatorWindow(QMainWindow):
         self.current = first_new
         self._refresh_all()
         self.clip.setFocus()
+        if skipped:
+            names = ", ".join(Path(v).name for v in skipped)
+            self.statusBar().showMessage(f"skipped (no usable pose windows): {names}", 8000)
 
     def _center_in_labelled_zone(self, clip: ProposedClip) -> bool:
         """Is this clip's centre already labelled *for this clip's animal*?
@@ -1189,7 +1375,7 @@ class AnnotatorWindow(QMainWindow):
             # Writing here would truncate a file we could not read, throwing
             # away whatever labelling it holds.
             self._saved_video = None
-            self._save_failure = None
+            self._save_failures.pop(video, None)
             self._refresh_save_indicator()
             return True
         store = self.stores[video]
@@ -1198,11 +1384,11 @@ class AnnotatorWindow(QMainWindow):
             store.save_csv(ann_path)
         except OSError as e:
             self._saved_video = None
-            self._save_failure = str(e)
+            self._save_failures[video] = str(e)
             ok = False
         else:
             self._saved_video = video
-            self._save_failure = None
+            self._save_failures.pop(video, None)
             ok = True
         self._refresh_save_indicator()
         return ok
@@ -1213,7 +1399,14 @@ class AnnotatorWindow(QMainWindow):
             "Annotations not saved",
             f"Some annotation files could not be written, so {', '.join(names)} "
             "stay in the vocabulary (files on disk may still use them). "
-            f"Fix the problem and try again.\n\n{self._save_failure or ''}",
+            f"Fix the problem and try again.\n\n{self._save_failure_text()}",
+        )
+
+    def _save_failure_text(self) -> str:
+        """Every video whose labels are not on disk, with its error."""
+        return "\n".join(
+            f"{self.videos_meta[video].name}: {reason}"
+            for video, reason in sorted(self._save_failures.items())
         )
 
     def _refresh_save_indicator(self) -> None:
@@ -1230,16 +1423,22 @@ class AnnotatorWindow(QMainWindow):
         if ann_path is None:
             self.save_indicator.setText("")
             return
-        if self._save_failure and self._saved_video is None:
-            self.save_indicator.setText(f"save failed: {self._save_failure}")
+        if video in self._save_failures:
+            text = f"save failed: {self._save_failures[video]}"
         elif video in self.load_errors:
-            self.save_indicator.setText(f"not saved · {ann_path.name} is unreadable")
+            text = f"not saved · {ann_path.name} is unreadable"
         elif self._saved_video == video:
             # Keep the confirmation while we are still in the session it
             # applies to; context is not worth losing "it saved" for.
-            self.save_indicator.setText(f"saved · {ann_path.name}")
+            text = f"saved · {ann_path.name}"
         else:
-            self.save_indicator.setText(f"· {ann_path.name}")
+            text = f"· {ann_path.name}"
+        # Another video's unwritten labels stay on screen wherever you go:
+        # they are lost on close otherwise, and nothing else says so.
+        others = len(self._save_failures) - (video in self._save_failures)
+        if others:
+            text += f" · {others} other video(s) not saved"
+        self.save_indicator.setText(text)
 
     def _save_annotations_for(self, clip: ProposedClip) -> bool:
         return self._save_annotations_for_video(Path(clip.video_path))
@@ -1254,7 +1453,9 @@ class AnnotatorWindow(QMainWindow):
         try:
             self.vocab.save(self.vocab_path)
         except OSError as e:
-            self.statusBar().showMessage(f"vocab save failed: {e}", 4000)
+            self.statusBar().showMessage(
+                f"Could not save the vocabulary ({e}); check the folder is writable", 8000
+            )
 
     def _open_vocab_dialog(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -1266,7 +1467,15 @@ class AnnotatorWindow(QMainWindow):
             self.vocab = Vocabulary.load(path)
             self.vocab_path = Path(path)
         except Exception as e:  # noqa: BLE001
-            QMessageBox.critical(self, "Couldn't load vocabulary", str(e))
+            QMessageBox.critical(
+                self,
+                "Couldn't load vocabulary",
+                describe_failure(
+                    f"Could not load {Path(path).name}",
+                    e,
+                    next_step="Pick a behaviors .yaml file saved by the annotator.",
+                ),
+            )
             return
         self._rebuild_behavior_shortcuts()
         self._refresh_all()
@@ -1374,7 +1583,7 @@ class AnnotatorWindow(QMainWindow):
         if not self.clips or self.current >= len(self.clips):
             return
         in_f, out_f = self.trim_bar.bounds()
-        span_ms = int((out_f - in_f) / self.fps * 1000)
+        span_ms = int((out_f - in_f) / self._clip_rate(self._current_video_path()) * 1000)
         current_label = self._label_for_index(self.current) or "(unlabeled)"
         self.caption_label.setText(
             f"clip {self.current + 1} of {len(self.clips)}  ·  "
@@ -1397,15 +1606,32 @@ class AnnotatorWindow(QMainWindow):
         # Configure the trim editor for this clip: a padded seekable window,
         # the proposed region shaded, and IN/OUT defaulting to the saved
         # zone (if already labeled) or the whole proposed clip.
-        win_start, win_end = compute_window(clip.start_frame, clip.end_frame, self._trim_pad_frames)
-        self.trim_bar.set_window(win_start, win_end)
-        self.trim_bar.set_clip_region(clip.start_frame, clip.end_frame)
+        pad = int(round(TRIM_PAD_SECONDS * self._clip_rate(Path(clip.video_path))))
+        win_start, win_end = compute_window(clip.start_frame, clip.end_frame, pad)
         prior = self._clip_zone.get(self.current)
         if prior is not None:
-            self.trim_bar.set_bounds(prior.start_frame, prior.end_frame)
-        else:
-            self.trim_bar.set_bounds(clip.start_frame, clip.end_frame)
+            # A saved zone can outrun the padded window (a long bout that the
+            # short proposed clip only overlaps). Widen the window to the zone
+            # rather than letting set_bounds clamp the zone to the window:
+            # the clamped span is what would be shown, played and -- on the
+            # next navigation -- saved over the real one.
+            win_start = min(win_start, prior.start_frame)
+            win_end = max(win_end, prior.end_frame)
+        self.trim_bar.set_window(win_start, win_end)
+        self.trim_bar.set_clip_region(clip.start_frame, clip.end_frame)
+        # Silenced: bounds_changed would loop the player over these frames
+        # while it still holds the *previous* clip's video -- a wasted seek
+        # there, with this clip's pose drawn on that video's frame. Everything
+        # _on_trim_changed does is done below, after set_clip.
+        with QSignalBlocker(self.trim_bar):
+            if prior is not None:
+                self.trim_bar.set_bounds(prior.start_frame, prior.end_frame)
+            else:
+                self.trim_bar.set_bounds(clip.start_frame, clip.end_frame)
         in_f, out_f = self.trim_bar.bounds()
+        # What the bar showed on load. _persist_current_trim writes only when
+        # the bounds have moved from this, i.e. when the user edited them.
+        self._loaded_bounds = (in_f, out_f)
         self._update_caption()
         # Speed for this clip's video: start the load if this is the first
         # clip from it, then point the trace at the window either way.
@@ -1416,10 +1642,12 @@ class AnnotatorWindow(QMainWindow):
             video_path=clip.video_path,
             start_frame=in_f,
             end_frame=out_f,
-            fps=self.fps,
+            fps=self._clip_rate(Path(clip.video_path)),
         )
         if not ok:
-            self.statusBar().showMessage(f"clip player failed to open {clip.video_path}", 3000)
+            self.statusBar().showMessage(
+                f"Could not open {clip.video_path}; check the video is still there", 5000
+            )
 
     def _on_trim_changed(self, in_frame: int, out_frame: int) -> None:
         """Handle bar drags/nudges: loop the new span so the preview tracks
@@ -1455,13 +1683,13 @@ class AnnotatorWindow(QMainWindow):
         try:
             self.clip.release()
         except Exception:
-            pass
+            logger.debug("Clip player release failed during close", exc_info=True)
         # And close every cache-owned capture.
         if self._capture_cache is not None:
             try:
                 self._capture_cache.close_all()
             except Exception:
-                pass
+                logger.debug("Capture cache close failed during close", exc_info=True)
         super().closeEvent(event)
 
 

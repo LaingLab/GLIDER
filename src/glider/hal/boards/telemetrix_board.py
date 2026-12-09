@@ -411,7 +411,8 @@ class TelemetrixBoard(BaseBoard):
                 # Import telemetrix here to allow graceful failure if not installed
                 try:
                     from telemetrix_aio import telemetrix_aio
-                except ImportError:
+                except ImportError as e:
+                    self._last_error = e
                     logger.error(
                         "telemetrix-aio not installed. Install with: pip install telemetrix-aio"
                     )
@@ -455,11 +456,15 @@ class TelemetrixBoard(BaseBoard):
             # Disable analog reporting before shutdown to prevent KeyError
             # in telemetrix's _analog_message when callbacks are torn down
             if self._telemetrix_thread is not None:
-                for _actual_pin, analog_pin in self._analog_map.items():
+                with self._pin_values_lock:
+                    analog_pins = list(self._analog_map.values())
+                for analog_pin in analog_pins:
                     try:
                         self._call_telemetrix("disable_analog_reporting", analog_pin)
                     except Exception:
-                        pass
+                        logger.debug(
+                            "Could not disable analog reporting on A%s", analog_pin, exc_info=True
+                        )
 
             if self._telemetrix_thread is not None:
                 try:
@@ -484,10 +489,12 @@ class TelemetrixBoard(BaseBoard):
         the Arduino resets when the serial port reopens, making every cached
         value/mode wrong.
         """
-        self._analog_map.clear()
         self._pin_modes.clear()
         self._pwm_pins_forced_low.clear()
+        # _analog_map under the lock too: _analog_callback reads it on the
+        # telemetrix thread.
         with self._pin_values_lock:
+            self._analog_map.clear()
             self._pin_values.clear()
 
     def _call_telemetrix(self, method_name: str, *args, **kwargs) -> Any:
@@ -526,9 +533,10 @@ class TelemetrixBoard(BaseBoard):
 
             elif pin_type == PinType.ANALOG:
                 analog_pin = self._analog_channel(pin)
-                self._analog_map[pin] = analog_pin
-                # Initialize pin value to 0 to prevent None values
+                # Initialize pin value to 0 to prevent None values. The map is
+                # written under the same lock _analog_callback reads it under.
                 with self._pin_values_lock:
+                    self._analog_map[pin] = analog_pin
                     self._pin_values[pin] = 0
 
                 try:
@@ -720,23 +728,28 @@ class TelemetrixBoard(BaseBoard):
             value = int(data[2])
             value = max(0, min(1023, value))
 
-            # Map analog pin back to actual pin number
-            for actual_pin, analog_pin in self._analog_map.items():
-                if analog_pin == pin:
-                    with self._pin_values_lock:
-                        self._pin_values[actual_pin] = value
-                    # Marshal callback notification to main event loop
-                    if self._main_loop is not None and not self._main_loop.is_closed():
-                        self._main_loop.call_soon_threadsafe(
-                            self._notify_callbacks, actual_pin, value
-                        )
-                    else:
-                        logger.warning(
-                            "Analog callback fired with no main loop available; "
-                            "notification skipped for pin %s",
-                            actual_pin,
-                        )
-                    break
+            # Map analog pin back to actual pin number. Under the lock: this
+            # runs on the telemetrix thread while set_pin_mode / the cache clear
+            # mutate the map on the loop thread, and iterating a dict that
+            # changes size raises -- dropping the sample, or the whole callback.
+            with self._pin_values_lock:
+                actual_pin = next(
+                    (actual for actual, analog in self._analog_map.items() if analog == pin),
+                    None,
+                )
+                if actual_pin is not None:
+                    self._pin_values[actual_pin] = value
+            if actual_pin is None:
+                return
+            # Marshal callback notification to main event loop
+            if self._main_loop is not None and not self._main_loop.is_closed():
+                self._main_loop.call_soon_threadsafe(self._notify_callbacks, actual_pin, value)
+            else:
+                logger.warning(
+                    "Analog callback fired with no main loop available; "
+                    "notification skipped for pin %s",
+                    actual_pin,
+                )
         except Exception as e:
             logger.error(f"Error in analog callback: {e}, data={data}", exc_info=True)
 

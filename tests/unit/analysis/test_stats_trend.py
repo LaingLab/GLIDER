@@ -199,6 +199,58 @@ class TestCompareTrend:
         assert "partial bin" in r.warnings[0]
         assert r.groups["all"].slope_test.p > 0.05  # steady, as it was
 
+    def test_frame_jitter_on_bin_edges_does_not_make_a_full_bin_partial(self):
+        """LL-79: edges read off frame timestamps sit within a frame of nominal.
+
+        The export clips the first bin to the first frame and the last to the
+        end of the last frame, so a full 10 s bin can come out a few ms short.
+        That is less than one frame interval (33 ms at 30 fps) and must not
+        drop the bin; a 0.999 width fraction (10 ms) did.
+        """
+        rng = np.random.default_rng(79)
+        rows = []
+        for i, animal in enumerate(DECLINE):
+            for b, value in enumerate(animal):
+                start = 10.0 * b
+                end = 10.0 * (b + 1)
+                # The 30 fps frame grid plus timestamp jitter, as the export
+                # takes it from the first and last frames.
+                if b == 0:
+                    start += 1 / 30
+                if b == len(animal) - 1:
+                    end -= 0.020
+                rows.append(
+                    {
+                        "session": f"all{i:02d}",
+                        "group": "all",
+                        "bin": f"{10 * b}-{10 * (b + 1)} s",
+                        "bin_start_s": start + rng.normal(0, 0.002),
+                        "bin_end_s": end + rng.normal(0, 0.002),
+                        "dist": value,
+                    }
+                )
+        r = compare_trend(pd.DataFrame(rows), "dist")
+        assert r.excluded_bins == []
+        assert len(r.bins) == 6
+        assert r.groups["all"].anova.n["0-10 s"] == 12
+
+    def test_a_short_final_bin_of_short_bins_is_still_partial(self):
+        """Frame slack must not swallow a genuinely short bin: 9 s of a 10 s bin."""
+        rows = [
+            {
+                "session": f"all{i:02d}",
+                "group": "all",
+                "bin": f"bin{b}",
+                "bin_start_s": 10.0 * b,
+                "bin_end_s": 10.0 * b + (9.0 if b == 5 else 10.0),
+                "dist": value,
+            }
+            for i, animal in enumerate(DECLINE)
+            for b, value in enumerate(animal)
+        ]
+        r = compare_trend(pd.DataFrame(rows), "dist")
+        assert r.excluded_bins == ["bin5"]
+
     def test_an_animal_with_too_few_bins_is_named(self):
         tidy = _tidy({"all": DECLINE})
         short = tidy["session"].eq("all03") & tidy["bin_start_s"].ge(120)

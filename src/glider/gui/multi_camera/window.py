@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -44,6 +45,7 @@ from glider.gui.widgets.animal_picker import AnimalPicker
 from glider.gui.widgets.multi_camera_preview import MultiCameraPreviewWidget
 from glider.gui.widgets.tool_ui import Card, apply_tool_theme, hint, set_button_role
 from glider.vision.camera_manager import CameraSettings
+from glider.vision.video_recorder import RecordingState
 
 if TYPE_CHECKING:
     from glider.vision.multi_camera_manager import MultiCameraManager
@@ -83,8 +85,9 @@ class MultiCameraWindow(QMainWindow):
 
     #: Frames arrive on each camera's capture thread. Qt widgets may only be
     #: touched from the GUI thread, so they cross on a signal rather than being
-    #: painted where they land - the same hop CameraPanel makes.
-    _frame_received = Signal(str, object)
+    #: painted where they land - the same hop CameraPanel makes. The signal
+    #: carries only the camera id; the frame waits in ``_latest``.
+    _frame_received = Signal(str)
 
     def __init__(
         self,
@@ -117,13 +120,20 @@ class MultiCameraWindow(QMainWindow):
         #: needs to be connected again, since the manager forgets it entirely.
         self._known: dict[str, int | None] = {}
         self._discovered = False
+        #: Newest frame per camera not yet painted. One slot per camera, so a
+        #: GUI thread slower than the cameras skips frames instead of queueing
+        #: a full copy of every one (unbounded memory growth on a big rig).
+        self._latest: dict[str, np.ndarray] = {}
+        self._latest_lock = threading.Lock()
+        #: Closed: frames are not painted (a run may keep cameras streaming).
+        self._closed = False
 
         self.setWindowTitle("Multi-Camera Recording")
         self.resize(1400, 900)
         self._build_ui()
         apply_tool_theme(self)
 
-        self._frame_received.connect(self._show_frame)
+        self._frame_received.connect(self._show_latest)
         self.preview.primary_changed.connect(self.select_camera)
         self.preview.rename_requested.connect(self.rename_camera)
         # Queued: switching a camera rebuilds the table, which would delete
@@ -389,7 +399,9 @@ class MultiCameraWindow(QMainWindow):
                         logger.exception("MultiCameraWindow: could not start %s", camera_id)
                 else:
                     self.statusBar().showMessage(
-                        f"{self._labels.display_name(camera_id)} would not connect", 5000
+                        f"{self._labels.display_name(camera_id)} would not connect. Check it "
+                        "is plugged in and not in use by another program, then try again.",
+                        8000,
                     )
         else:
             # The manager drops its callbacks with the camera, so connecting it
@@ -402,9 +414,14 @@ class MultiCameraWindow(QMainWindow):
         self.refresh_cameras()
 
     def _subscribe(self, camera_id: str) -> None:
-        """Register the frame callback once per camera."""
-        if camera_id in self._subscribed:
-            return
+        """Register the frame callback once per camera.
+
+        Remove-then-add rather than trusting ``_subscribed``: the camera
+        panel's Stop Preview removes every camera from the shared manager,
+        dropping this callback with it, and a remembered id then left the
+        re-added camera's tile black.
+        """
+        self._manager.remove_frame_callback(camera_id, self._on_camera_frame)
         self._manager.on_frame(camera_id, self._on_camera_frame)
         self._subscribed.add(camera_id)
 
@@ -414,10 +431,23 @@ class MultiCameraWindow(QMainWindow):
         The copy matters: the capture loop reuses its buffer, so painting the
         original from another thread races the next grab.
         """
+        if self._closed:
+            return
         try:
-            self._frame_received.emit(camera_id, frame.copy())
+            with self._latest_lock:
+                pending = camera_id in self._latest
+                self._latest[camera_id] = frame.copy()
+            if not pending:
+                self._frame_received.emit(camera_id)
         except Exception:
             logger.exception("MultiCameraWindow: dropping a frame from %s", camera_id)
+
+    def _show_latest(self, camera_id: str) -> None:
+        """Paint the newest frame waiting for *camera_id*, if any."""
+        with self._latest_lock:
+            frame = self._latest.pop(camera_id, None)
+        if frame is not None:
+            self._show_frame(camera_id, frame)
 
     def _show_frame(self, camera_id: str, frame: np.ndarray) -> None:
         """GUI-thread half of the hop. Unknown cameras are ignored."""
@@ -503,8 +533,18 @@ class MultiCameraWindow(QMainWindow):
         camera = self._manager.get_camera(camera_id)
         if camera is None:
             return
+        # Exposure and the like may change mid-take; anything that restarts
+        # the stream may not (a new size makes the open writer reject every
+        # later frame), so the camera refuses those while it is recording.
+        recording = camera_id in self._recording_ids() | self._saving_ids()
         try:
-            camera.apply_settings(settings)
+            refused = camera.apply_settings(settings, allow_restart=not recording)
+            if refused:
+                self.statusBar().showMessage(
+                    f"Stop recording {self._labels.display_name(camera_id)} to change "
+                    f"{', '.join(sorted(refused))}",
+                    5000,
+                )
         except Exception:
             logger.exception("MultiCameraWindow: could not apply settings to %s", camera_id)
 
@@ -515,6 +555,12 @@ class MultiCameraWindow(QMainWindow):
     @property
     def is_recording(self) -> bool:
         return bool(self._recorder is not None and getattr(self._recorder, "is_recording", False))
+
+    @property
+    def _finalizing(self) -> bool:
+        """The recorder is still finishing the last run's files."""
+        state = getattr(self._recorder, "state", None) if self._recorder is not None else None
+        return state == RecordingState.FINALIZING
 
     @property
     def _experiment_name(self) -> str:
@@ -618,11 +664,22 @@ class MultiCameraWindow(QMainWindow):
         that time did nothing.
         """
         try:
-            task.result()
+            result = task.result()
         except asyncio.CancelledError:
-            pass
-        except Exception:
+            pass  # cancelled at shutdown; nothing to report
+        except Exception as e:
             logger.exception("MultiCameraWindow: %s", description)
+            # The log alone reached nobody: the operator saw a button do nothing.
+            self.statusBar().showMessage(
+                f"Recording: {description} ({e}). Check the camera and output folder, "
+                "then try again.",
+                10000,
+            )
+        else:
+            # start_camera answers a refusal (still saving, recorder busy or
+            # errored, no such camera) with None rather than raising.
+            if result is None and description.startswith("could not start"):
+                self.statusBar().showMessage(f"Recording: {description} (see log)", 10000)
         self._poll_status()
 
     @staticmethod
@@ -657,7 +714,11 @@ class MultiCameraWindow(QMainWindow):
         recording = self._recording_ids()
         # During a run, Record All stays live while any camera that is on is
         # not part of it yet.
-        if self.is_recording:
+        if self._finalizing:
+            # The recorder refuses to start while it finishes the last run's
+            # files; a live button only produced a refusal in the log.
+            self.record_button.setEnabled(False)
+        elif self.is_recording:
             self.record_button.setEnabled(any(c not in recording for c in ids))
         else:
             self.record_button.setEnabled(bool(ids))
@@ -684,7 +745,7 @@ class MultiCameraWindow(QMainWindow):
                 try:
                     fps = float(self._manager.get_camera_fps(camera_id) or 0.0)
                 except Exception:
-                    pass
+                    logger.debug("Could not read FPS for camera %s", camera_id, exc_info=True)
                 self.status_table.update_status(
                     camera_id,
                     fps=fps,
@@ -736,6 +797,7 @@ class MultiCameraWindow(QMainWindow):
         so a ``show()`` on an already-open window costs nothing.
         """
         super().showEvent(event)
+        self._closed = False
         self._timer.start(_POLL_MS)
         self.connect_cameras()
         if self.animal_picker is not None:
@@ -756,6 +818,11 @@ class MultiCameraWindow(QMainWindow):
         nothing on close in the first place.
         """
         self._timer.stop()
+        # A run keeps the cameras streaming after close; painting hidden tiles
+        # for it would only cost the GUI thread.
+        self._closed = True
+        with self._latest_lock:
+            self._latest.clear()
         self._release_cameras()
         super().closeEvent(event)
 

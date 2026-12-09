@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QPoint, QSettings, Qt, Signal
+from PySide6.QtCore import QPoint, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPixmap, QResizeEvent
 from PySide6.QtWidgets import (
     QBoxLayout,
@@ -121,6 +121,18 @@ def _draw_outline(frame: np.ndarray, zone: Zone, color, thickness: int) -> None:
         cv2.polylines(frame, [np.array(pts, dtype=np.int32)], True, color, thickness)
 
 
+def _remap(pos: QPoint, old_rect, new_rect) -> QPoint:
+    """``pos`` in a widget showing the frame in ``old_rect``, moved to ``new_rect``.
+
+    Both rectangles are ``(x, y, w, h)`` of the scaled frame within the widget.
+    """
+    ox, oy, ow, oh = old_rect
+    nx, ny, nw, nh = new_rect
+    fx = (pos.x() - ox) / ow if ow else 0.0
+    fy = (pos.y() - oy) / oh if oh else 0.0
+    return QPoint(round(nx + fx * nw), round(ny + fy * nh))
+
+
 class ZonePreviewWidget(QLabel):
     """
     Widget for drawing zones on camera preview.
@@ -174,17 +186,29 @@ class ZonePreviewWidget(QLabel):
 
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
 
-        #: Re-fit the frame to the widget whenever it is resized. Off: the
-        #: frame is scaled once, to the size the widget has when it is set,
-        #: which is what the desktop window always did. The embedded compact
-        #: editor turns it on -- it is built before layout gives the preview
-        #: its real, much smaller, size, and would otherwise show a crop.
-        self.refit_on_resize = False
+        #: Kept for callers that set it; the frame is now always re-fitted on
+        #: resize. Scaling it only once left the pixmap at its old size while
+        #: clicks were mapped against a stale rectangle, so a zone drawn after
+        #: maximising landed away from the cursor.
+        self.refit_on_resize = True
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
-        if self.refit_on_resize:
-            self._update_display()
+        if self._frame is None:
+            return
+        # Points of a shape being drawn are widget positions, mapped through
+        # the image rectangle. Carry them to the new rectangle so they stay on
+        # the same image pixels.
+        old_rect = self._image_rect
+        self._update_display()
+        new_rect = self._image_rect
+        if old_rect is None or new_rect is None or old_rect == new_rect:
+            return
+        self._points = [_remap(p, old_rect, new_rect) for p in self._points]
+        if self._current_point is not None:
+            self._current_point = _remap(self._current_point, old_rect, new_rect)
+        if self._points:
+            self._draw_preview()
 
     def set_frame(self, frame: np.ndarray) -> None:
         """Set the current frame to display."""
@@ -669,6 +693,8 @@ class ZoneDialog(QDialog):
         self._custom_color: tuple[int, int, int] | None = None
         self._pending_zone: Zone | None = None
         self._compact = False  # set by embed(compact=True)
+        self._embedded = False  # set by embed(); see reject()
+        self._name_return = False  # see _on_name_return()
 
         self._setup_ui()
         self._load_size_settings()
@@ -803,6 +829,8 @@ class ZoneDialog(QDialog):
 
         self._name_edit = QLineEdit()
         self._name_edit.setPlaceholderText("e.g., 'Feeding Area'")
+        # Typing a name and pressing Enter adds the zone (see keyPressEvent).
+        self._name_edit.returnPressed.connect(self._on_name_return)
         new_zone_layout.addRow("Name:", self._name_edit)
 
         color_layout = QHBoxLayout()
@@ -1320,7 +1348,16 @@ class ZoneDialog(QDialog):
             self, "Load Zone Configuration", "", "JSON Files (*.json);;All Files (*)"
         )
         if path:
+            size = (self._zone_config.config_width, self._zone_config.config_height)
             if self._zone_config.load(Path(path)):
+                # The zones are shown on, and scored against, this rig's frame:
+                # the file's own size (another camera's, or 0 in an old file)
+                # would make scoring normalise pixels by the wrong resolution.
+                frame = self._preview._frame
+                if frame is not None:
+                    size = (frame.shape[1], frame.shape[0])
+                if size[0] > 0 and size[1] > 0:
+                    self._zone_config.config_width, self._zone_config.config_height = size
                 self._update_table()
                 self._preview.set_zone_configuration(self._zone_config)
                 self._preview._update_display()
@@ -1329,7 +1366,12 @@ class ZoneDialog(QDialog):
                     self, "Loaded", f"Loaded {len(self._zone_config.zones)} zones"
                 )
             else:
-                QMessageBox.warning(self, "Error", "Failed to load zone configuration file")
+                QMessageBox.warning(
+                    self,
+                    "Load Zones",
+                    "Could not load that zone configuration file. It may be damaged or "
+                    "not a zone file; pick a .json file saved by the zone editor.",
+                )
 
     def _clear_zones(self) -> None:
         """Clear all zones."""
@@ -1369,6 +1411,7 @@ class ZoneDialog(QDialog):
         :attr:`zones_changed` instead, and a button labelled Cancel that
         silently kept your edits would be a lie.
         """
+        self._embedded = True
         self.setWindowFlags(Qt.WindowType.Widget)
         self._ok_btn.hide()
         self._cancel_dialog_btn.hide()
@@ -1389,6 +1432,59 @@ class ZoneDialog(QDialog):
                 row.setDirection(QBoxLayout.Direction.TopToBottom)
             self._update_table()  # rows built in __init__ have the desktop delete button
         return self
+
+    def _on_name_return(self) -> None:
+        # The same key press then reaches keyPressEvent (QLineEdit ignores it
+        # after emitting), by which time adding has hidden the name box and
+        # moved focus -- so it is recognised by this flag, not by focus.
+        self._name_return = True
+        QTimer.singleShot(0, self._clear_name_return)
+        self._add_pending_zone()
+
+    def _clear_name_return(self) -> None:
+        self._name_return = False
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: D102
+        # Return in the name box has added the zone through returnPressed. Left
+        # to QDialog it would also press the dialog's default button -- with
+        # none set, the first auto-default one, Draw Zone -- re-arming drawing.
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and (
+            self._name_return or self.focusWidget() is self._name_edit
+        ):
+            self._name_return = False
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def reject(self) -> None:  # noqa: D102
+        # Embedded, Escape still reaches QDialog.keyPressEvent, which rejects
+        # regardless of window flags, and reject() hides the editor out of its
+        # page. There Escape abandons a half-drawn shape and nothing more.
+        if self._embedded:
+            if self._draw_btn.isChecked():
+                self._draw_btn.setChecked(False)
+            return
+        super().reject()
+
+    def accept(self) -> None:  # noqa: D102
+        # A zone drawn but not yet "Add Zone"-ed is not on the canvas, so OK
+        # used to drop it without a word.
+        if self._pending_zone is not None:
+            reply = QMessageBox.question(
+                self,
+                "Unsaved zone",
+                "Add the zone you drew before closing?",
+                QMessageBox.StandardButton.Yes
+                | QMessageBox.StandardButton.No
+                | QMessageBox.StandardButton.Cancel,
+            )
+            if reply == QMessageBox.StandardButton.Cancel:
+                return
+            if reply == QMessageBox.StandardButton.Yes:
+                self._add_pending_zone()
+                if self._pending_zone is not None:  # refused, e.g. a duplicate name
+                    return
+        super().accept()
 
     def get_zone_configuration(self) -> ZoneConfiguration:
         """Get the zone configuration."""

@@ -311,8 +311,11 @@ class SurfaceView(QWidget):
         if self.spine is not None and np.isfinite(self.spine).all():
             path = QPainterPath()
             for k, (gx, gy) in enumerate(self.spine):
-                i, j = int(np.clip(round(gy), 0, n)), int(np.clip(round(gx), 0, n))
-                q, _ = to_screen(gy, gx, float(vz[i, j]) + 0.05)
+                # Spine points are in cell-centre coordinates (cell i centred on i);
+                # the quads above span corners i .. i + 1, so the centre is at i + 0.5.
+                ey, ex = gy + 0.5, gx + 0.5
+                i, j = int(np.clip(round(ey), 0, n)), int(np.clip(round(ex), 0, n))
+                q, _ = to_screen(ey, ex, float(vz[i, j]) + 0.05)
                 path.moveTo(q) if k == 0 else path.lineTo(q)
             p.setPen(QPen(QColor(255, 90, 90), 2))
             p.setBrush(Qt.BrushStyle.NoBrush)
@@ -377,10 +380,10 @@ class SurfacePanel:
         return self._w
 
     def set_session(self, context):
-        self.ctl.set_session(context)
+        _deliver_session(self.ctl, context)
 
     def set_frame(self, frame):
-        self.ctl.set_frame(frame)
+        _deliver_frame(self.ctl, frame)
 
     def _busy(self, on):
         self.bar.setVisible(on)
@@ -471,11 +474,13 @@ class PostureTracePanel:
     def widget(self):
         return self._w
 
+    # Either panel may be the only one shown -- Session Review calls nothing
+    # on a hidden one -- so both feed the shared controller.
     def set_session(self, context):
-        pass  # the side panel's controller already received it
+        _deliver_session(self.ctl, context)
 
     def set_frame(self, frame):
-        pass
+        _deliver_frame(self.ctl, frame)
 
     def _load(self):
         lift = self.ctl.lift
@@ -491,6 +496,22 @@ class PostureTracePanel:
             return
         x = self._w.getPlotItem().vb.mapSceneToView(event.scenePos()).x()
         self.ctl.seek(round(x))
+
+
+def _deliver_session(ctl: _Controller, context) -> None:
+    """Hand *context* to the shared controller once, whichever panel brings it.
+
+    Session Review delivers to each shown panel; a hidden one gets nothing.
+    Fed by the side panel alone, the posture traces shown on their own kept
+    the session before (or none at all) after every switch.
+    """
+    if context is not ctl.context or context is None:
+        ctl.set_session(context)
+
+
+def _deliver_frame(ctl: _Controller, frame: int) -> None:
+    if int(frame) != ctl.frame:
+        ctl.set_frame(frame)
 
 
 def panels():

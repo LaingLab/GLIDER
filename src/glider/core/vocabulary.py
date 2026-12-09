@@ -258,7 +258,7 @@ def save(vocab: Vocabulary, library_dir: Path) -> bool:
         try:
             tmp.unlink(missing_ok=True)
         except OSError:
-            pass
+            pass  # best-effort temp cleanup; the save failure is logged above
         return False
     logger.debug("Saved vocabulary to %s", path)
     return True

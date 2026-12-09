@@ -49,7 +49,9 @@ def _video_fps(video: Path | str) -> float | None:
     if not source.load(video):
         return None
     try:
-        fps = source.fps
+        # Not the source's 30 fps stand-in for a header with no rate: that is
+        # a guess, and callers fall back to something better (or say so).
+        fps = source.fps if source.fps_known else None
     finally:
         source.release()
     return fps if fps and fps > 0 else None
@@ -98,6 +100,20 @@ def _reportable(value):
     if value is None or (isinstance(value, float) and not math.isfinite(value)):
         return None
     return value
+
+
+def _pipeline_error(pipeline) -> str | None:
+    """The first error a stage that feeds the classifier recorded, if any.
+
+    These are the stages whose failure starves the classifier: frames stop,
+    or poses stop, so the ethogram ends wherever they did. Extra frame
+    consumers are left out; they hang off the side and cannot truncate it.
+    """
+    for name in ("producer", "tracker", "lane_worker"):
+        err = getattr(getattr(pipeline, name, None), "error", None)
+        if err:
+            return err
+    return None
 
 
 def find_pose_csv(video: Path | str, search_dir: Path | str | None = None) -> Path | None:
@@ -732,8 +748,7 @@ def classify(
         speed_axis = config.freeze_threshold is not None and config.dart_threshold is not None
         # write_animal_ethograms only uses this to name the directory (see
         # animals_dir): it wants the never-written "primary" path back, not
-        # a per-animal file -- inverting the `<stem>_animals` naming the same
-        # way `gui/pose_batch/export_actions.py`'s `export_target` does.
+        # a per-animal file -- inverting the `<stem>_animals` naming.
         animal_dir = animal_csvs[0].parent
         primary = animal_dir.with_name(animal_dir.name.removesuffix("_animals") + ".csv")
         paths = _batch.write_animal_ethograms(
@@ -810,6 +825,12 @@ def classify(
         # returned is where each animal's ethogram landed.
         return paths
 
+    # Everything below reads "did an ethogram appear" as "the run produced
+    # one". A file left by an earlier run into the same folder would answer
+    # yes for a run that failed before writing a row, and the old run's labels
+    # would be reported as this one's.
+    ethogram_csv.unlink(missing_ok=True)
+
     pipeline = None
     used_batch = False
     if speed_only:
@@ -836,6 +857,12 @@ def classify(
         handover = {"model": model} if model is not None else {}
         pipeline = LiveInferencePipeline(config, **handover)
         pipeline.run()
+        # A stage that fails mid-stream ends the run early but the classifier
+        # still flushes what it had, so the ethogram exists and looks complete.
+        # Checked before the file is, or a truncated run is reported as success.
+        err = _pipeline_error(pipeline)
+        if err:
+            raise RuntimeError(f"classify(): the pipeline failed: {err}")
         if (
             config.freeze_threshold is not None
             and config.dart_threshold is not None
@@ -848,10 +875,9 @@ def classify(
 
     # The classifier threads only write the ethogram CSV once at least one
     # prediction has been buffered. A too-short clip (never fills the feature
-    # history) or a source that failed to open therefore leaves no file. Fail
-    # loudly if the producer/tracker recorded an error; otherwise treat it as
-    # an empty run so callers still get a valid (empty) EthogramResult instead
-    # of an opaque FileNotFoundError.
+    # history) therefore leaves no file. Stage errors were raised above, so
+    # treat it as an empty run and callers still get a valid (empty)
+    # EthogramResult instead of an opaque FileNotFoundError.
     if ethogram_csv.exists():
         with ethogram_csv.open(newline="") as f:
             rows_in = list(csv.DictReader(f))
@@ -864,11 +890,6 @@ def classify(
             _rewrite_ethogram(ethogram_csv, rows_in)
         labels = [row["behavior"] for row in rows_in]
     else:
-        err = getattr(getattr(pipeline, "producer", None), "error", None) or getattr(
-            getattr(pipeline, "tracker", None), "error", None
-        )
-        if err:
-            raise RuntimeError(f"classify(): pipeline produced no ethogram output: {err}")
         labels = []
 
     video_fps = (

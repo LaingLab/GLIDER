@@ -203,3 +203,28 @@ def test_from_dict_drops_animals_without_a_name():
         {"animals": [{"name": "A"}, {"name": "  "}, {"class_name": "pup"}, {"name": "B"}]}
     )
     assert [a["name"] for a in s.animals] == ["A", "B"]
+
+
+def test_stitched_animal_has_no_speed_spike():
+    """A name re-attached after a gap did not cover the gap in one frame.
+
+    Regression (LL-99): the trail kept the stale last-seen point, so the jump
+    to where the animal reappeared was averaged in as one step: 150 px over 11
+    frames was reported as 30 px/frame, enough to trip speed-driven flows.
+    """
+    dets = [[_det(100), _det(300)]]
+    proc = _proc(mode="continuity")
+    proc._detect_yolo = MagicMock(side_effect=lambda *_a, **_k: list(dets[0]))
+    proc.process_frame(_frame(), 0.0)
+    assert proc.seed_identity({"A": (105, 15), "B": (305, 15)}, []) == []
+    t = 0.0
+    for _ in range(10):  # A hidden
+        t += 1 / 30
+        dets[0] = [_det(300)]
+        proc.process_frame(_frame(), t)
+    dets[0] = [_det(100, y=160), _det(300)]  # A reappears 150 px away
+    _, tracked, _ = proc.process_frame(_frame(), t + 1 / 30)
+    a = next(o for o in tracked if o.animal == "A")
+    assert a.identity_flag == "stitched"
+    assert a.velocity == 0.0
+    assert proc._trail_history[a.track_id] == [a.centroid]

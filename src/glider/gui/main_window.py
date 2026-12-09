@@ -41,6 +41,12 @@ from PySide6.QtWidgets import (
 
 from glider.core import presets
 from glider.core.config import get_config
+from glider.core.error_text import (
+    CONNECT_NEXT_STEP,
+    describe_connect_failures,
+    describe_failure,
+)
+from glider.gui import autosave
 from glider.gui.commands import UndoStack
 from glider.gui.device_status import link_status_text, link_strip_state
 from glider.gui.dialogs.camera_settings_dialog import CameraSettingsDialog
@@ -77,6 +83,7 @@ from glider.gui.styles import colors
 from glider.gui.view_manager import ViewManager, ViewMode
 from glider.hal.base_board import BoardConnectionState
 from glider.vision.frame_provider import CameraFrameProvider
+from glider.vision.video_recorder import ACTIVE_STATES
 from glider.vision.zones import ZoneConfiguration
 
 if TYPE_CHECKING:
@@ -91,8 +98,7 @@ _RUN_FOLDER_STATES = ("RUNNING", "PAUSED", "STOPPING")
 # On the Pi these hold the graph locked, and make the header pill a way to Run.
 _PI_LOCKED_STATES = ("RUNNING", "PAUSED", "INITIALIZING", "STOPPING")
 
-# The node graph's floor in the desktop frame. The Pi lowers the height, and
-# Switch to Desktop puts this back.
+# The node graph's floor in the desktop frame. The Pi lowers the height.
 _GRAPH_MIN_SIZE = (400, 300)
 
 # QSettings flag, namespaced alongside the existing first_run/* keys and kept
@@ -108,7 +114,7 @@ GPU_SETUP_OFFERED_KEY = "first_run/gpu_offered"
 #
 # The window's QStackedWidget, by index. The Builder and operator indices are 0
 # and 1 and must stay there: they predate the tab bar, and the switching helpers
-# (switch_to_builder, _enter_dashboard, _switch_to_desktop_mode) and their tests
+# (switch_to_builder, _enter_dashboard) and their tests
 # were written against those numbers. Landing and Experiment were therefore
 # *appended* rather than slotted in at the front, which is why the page order
 # does not match the tab order -- see PAGE_BY_TAB below, which is where the two
@@ -435,6 +441,8 @@ class MainWindow(QMainWindow):
         view_manager: ViewManager | None = None,
         view_mode: ViewMode = ViewMode.AUTO,
         settings: QSettings | None = None,
+        recovery_dir: Path | None = None,
+        autosave_interval_ms: int | None = None,
     ):
         super().__init__()
 
@@ -446,7 +454,7 @@ class MainWindow(QMainWindow):
             from glider.assets import get_app_icon
 
             self.setWindowIcon(get_app_icon())
-        except Exception:  # pragma: no cover — cosmetic fallback
+        except Exception:  # noqa: S110  # pragma: no cover — cosmetic fallback
             pass
 
         self._core = core
@@ -462,6 +470,22 @@ class MainWindow(QMainWindow):
 
         # Undo/Redo stack
         self._undo_stack = UndoStack()
+
+        # Crash recovery (LL-44): the open experiment is copied to a recovery
+        # file while it is dirty; see glider.gui.autosave. Built before the UI
+        # because _watch_session, reached from _connect_signals, talks to it.
+        self._autosave = autosave.Autosaver(
+            core,
+            recovery_dir=recovery_dir,
+            interval_ms=(
+                autosave_interval_ms
+                if autosave_interval_ms is not None
+                else autosave.DEFAULT_INTERVAL_MS
+            ),
+            is_live=self._run_is_live,
+            enabled=lambda: not self._view_manager.is_runner_mode,
+            parent=self,
+        )
 
         # Async task tracking
         self._pending_tasks: set = set()
@@ -491,12 +515,25 @@ class MainWindow(QMainWindow):
         self._pi_header: QWidget | None = None
         self._gear_button: QToolButton | None = None
         self._notice_bar: NoticeBar | None = None
+        # The Pi kiosk (LL-67/68): the "last run was cut off" banner under the
+        # notice bar, the persistent state behind it, and the USB stick
+        # watcher. All stay None until start_kiosk(), which only the runner
+        # launch calls, so tests and the desktop never touch ~/.glider/kiosk.
+        self._cut_off_bar = None  # CutOffBar
+        self._kiosk = None  # glider.kiosk.KioskState
+        self._usb_roots: list[Path] = []
+        self._usb_watcher = None  # UsbWatcher
+        self._usb_picker = None  # UsbPicker, while one is open
+        # A stick came in mid-run; offer it once the run is over.
+        self._usb_offer_pending = False
+        # The live-run marker is on disk (begin_run without end_run yet).
+        self._kiosk_run_marked = False
         # Built in runner mode only: stack page 0, the graph over the Builder's
-        # panels as tabs. Switch to Desktop takes those widgets back into
-        # _builder_view and drops this off the stack, but the attribute stays
-        # set -- test is_runner_mode, not this, for "on the Pi".
+        # panels as tabs. Runner mode has no way into the desktop editor
+        # (LL-71), so on the Pi this is page 0 for the life of the window.
         self._pi_dashboard: PiDashboard | None = None
         self._finger_scroll: FingerScroll | None = None  # runner mode
+        self._pi_pin_dialog = None  # the open PinPickerDialog, runner mode
         # The editor behind the Metadata and Animals sections, and the two pages
         # it was split into. Both are rebuilt per session; see
         # _experiment_detail_pages.
@@ -573,19 +610,23 @@ class MainWindow(QMainWindow):
         # Operator (non-Builder) view. Exactly ONE of these is built, chosen by
         # startup mode: the Pi Run page in runner mode (Pi touchscreen), the
         # camera-cockpit DashboardView in desktop mode. The other stays None, so
-        # every site that touches a mode-specific widget must guard on it. The
-        # Pi page stays page 1 after Switch to Desktop.
+        # every site that touches a mode-specific widget must guard on it.
         self._dashboard_view = None  # DashboardView (desktop mode)
         self._pi_run_page: PiRunPage | None = None  # runner mode
         self._run_control_panel = None  # RunControlPanel (either view)
         self._run_header = None  # RunHeader (either view)
         # The current run's numbered folder, shown while it records (preset runs).
         self._live_run_folder: Path | None = None
+        # A Start is between making its run folder and the core settling.
+        self._start_in_flight = False
         # A run went live since the last reset; READY/IDLE then resets run values.
         self._run_was_live = False
         # Rehearse is starting the experiment / started the one now running.
         self._rehearsal_starting = False
         self._rehearsal_started_run = False
+        # The no-hardware demo is playing; its run opens in Session Review.
+        self._demo_run_pending = False
+        self._demo_run_folder: Path | None = None
 
         # Experiment dialog
         self._experiment_dialog: ExperimentDialog | None = None
@@ -621,6 +662,10 @@ class MainWindow(QMainWindow):
         # nothing would ever ask them, and they are the people who reported not
         # being able to find these fields in the first place.
         QTimer.singleShot(0, self.offer_lab_setup_once)
+
+        self._autosave.start()
+        # After the window is up, like the offer above.
+        QTimer.singleShot(0, self.offer_crash_recovery)
 
     # --- Properties ---
 
@@ -690,6 +735,12 @@ class MainWindow(QMainWindow):
             column.addWidget(self._pi_header)
             self._notice_bar = NoticeBar(container)
             column.addWidget(self._notice_bar)
+            from glider.gui.runner.cut_off_bar import CutOffBar
+
+            self._cut_off_bar = CutOffBar(container)
+            self._cut_off_bar.dismissed.connect(self._on_cut_off_dismissed)
+            self._cut_off_bar.yield_to(self._notice_bar)
+            column.addWidget(self._cut_off_bar)
         else:
             column.addWidget(self._build_chrome_row(container))
 
@@ -712,8 +763,9 @@ class MainWindow(QMainWindow):
 
         if self._view_manager.is_runner_mode:
             # Built after the runner view, whose hardware, camera and manual
-            # control widgets it hosts. The desktop frame stays built but off
-            # the stack, for Switch to Desktop.
+            # control widgets it hosts. The desktop frame is still constructed
+            # (the strip and the node editor are wired through it) but never
+            # goes on the stack: the kiosk has no way into the desktop editor.
             self._pi_dashboard = self._build_pi_dashboard()
         self._stack.addWidget(self._pi_dashboard or self._builder_view)  # Index 0 -- PAGE_BUILDER
         # Index 1 is the operator view: the Pi Run page (runner) or DashboardView
@@ -817,6 +869,14 @@ class MainWindow(QMainWindow):
         self._status_strip.set_touch_mode(True)
         top.addWidget(self._status_strip, 1)
 
+        # The kiosk's Emergency Stop: in the header so it is on every tab and
+        # in every state; the same handler as the desktop's Run menu action.
+        from glider.gui.runner.estop import EmergencyStopButton
+
+        self._pi_estop_button = EmergencyStopButton(header)
+        self._pi_estop_button.clicked.connect(self._on_emergency_stop)
+        top.addWidget(self._pi_estop_button)
+
         self._gear_button = QToolButton(header)
         self._gear_button.setObjectName("piGearButton")
         self._gear_button.setText("⚙")
@@ -833,7 +893,6 @@ class MainWindow(QMainWindow):
             ("Connect boards…", self._on_pi_connect_boards),
             None,
             ("Help", self._on_help),
-            ("Switch to Desktop", self._switch_to_desktop_mode),
             ("Exit", self.close),
         ):
             if entry is None:
@@ -848,25 +907,6 @@ class MainWindow(QMainWindow):
         self._tab_bar.set_touch_mode(True)
         rows.addWidget(self._tab_bar)
         return header
-
-    def _install_desktop_chrome(self) -> None:
-        """Put the Pi header's strip and tabs back in the desktop chrome row.
-
-        The same two widgets, out of touch mode, in the row ``_build_chrome_row``
-        builds; the row takes the header's place in the column. The header,
-        holding only the gear now, and the notice bar are hidden, not deleted.
-        """
-        self._status_strip.set_touch_mode(False)
-        self._tab_bar.set_touch_mode(False)
-        header = self._pi_header
-        container = header.parentWidget()
-        row = self._build_chrome_row(container)
-        container.layout().replaceWidget(header, row)
-        # A child added to a shown parent is otherwise shown a pass later.
-        row.show()
-        header.hide()
-        self._notice_bar.hide()
-        self._on_page_changed(self._stack.currentIndex())
 
     def _has_open_experiment(self) -> bool:
         """Whether something was already opened before the window was built.
@@ -947,6 +987,21 @@ class MainWindow(QMainWindow):
             self._experiment_page.reset()
         self._experiment_details = None
         self._experiment_detail_widgets = None
+        # The embedded zone editor went with the page (deleteLater); a kept
+        # reference made the next camera-arena change call into a deleted
+        # widget, raise, and skip saving the arena. Cleared before the refresh
+        # below, which may build a new editor and assign it.
+        self._zone_editor = None
+        # On show (Ctrl+O, a preset switch, an outside reload while on this
+        # tab): rebuild now against the new session, or the tab stays blank
+        # with its rail item still checked until something is clicked.
+        stack = getattr(self, "_stack", None)
+        if (
+            self._experiment_page is not None
+            and stack is not None
+            and stack.currentIndex() == PAGE_EXPERIMENT
+        ):
+            self._experiment_page.refresh()
 
     def _build_zones_section(self) -> QWidget:
         """The zone editor, embedded and propagating as you draw.
@@ -1161,7 +1216,7 @@ class MainWindow(QMainWindow):
         A restart rather than a live re-probe: the availability probes are
         memoized, and the tool windows import their stacks once.
         """
-        from glider.plugins.installer import install_extra
+        from glider.plugins.installer import InstallResult, install_extra
 
         def _status(message: str, busy: bool) -> None:
             for page in self._tool_pages():
@@ -1170,10 +1225,16 @@ class MainWindow(QMainWindow):
         _status(f"Installing the {extra} extra…", True)
 
         async def _install() -> None:
-            result = await install_extra(
-                extra,
-                on_output=lambda line: _status(line[-120:], True),
-            )
+            try:
+                result = await install_extra(
+                    extra,
+                    on_output=lambda line: _status(line[-120:], True),
+                )
+            except Exception as exc:  # noqa: BLE001 - report it; never leave the card busy
+                # Unreported, the card's Install button stayed disabled on
+                # "Installing…" for the rest of the session.
+                logger.exception("Installing the %s extra failed", extra)
+                result = InstallResult(ok=False, message=f"The install could not run: {exc}")
             # The dialogs run a nested event loop, and the restart closes the
             # window; inside this task both deadlock qasync ("Cannot enter into
             # task"), so they run on the next turn of the Qt loop instead.
@@ -1187,9 +1248,13 @@ class MainWindow(QMainWindow):
         if not result.ok:
             for page in pages:
                 page.set_install_status(extra, f"Install failed: {result.message}", busy=False)
-            box = QMessageBox(
-                QMessageBox.Icon.Warning, "Install failed", result.message, parent=self
+            text = describe_failure(
+                f"Could not install {extra}",
+                result.message,
+                next_step="Check the internet connection, then try again. "
+                "Show Details has the installer's output.",
             )
+            box = QMessageBox(QMessageBox.Icon.Warning, "Install failed", text, parent=self)
             box.setDetailedText(result.output[-8000:])
             box.exec()
             return
@@ -1254,6 +1319,7 @@ class MainWindow(QMainWindow):
         self._landing_page.new_requested.connect(self._on_landing_new)
         self._landing_page.open_requested.connect(self._on_landing_open)
         self._landing_page.recent_requested.connect(self._on_landing_recent)
+        self._landing_page.demo_requested.connect(self._on_landing_demo)
 
     def _wire_tab_bar(self) -> None:
         """Connect the tabs to the stack, in both directions.
@@ -1354,8 +1420,9 @@ class MainWindow(QMainWindow):
             self._show_experiment_tab()
 
     def _on_landing_new(self) -> None:
-        self._on_new()
-        self._leave_landing()
+        # Stays put when New was refused or its save prompt cancelled, as Open does.
+        if self._on_new():
+            self._leave_landing()
 
     def _on_landing_open(self) -> None:
         """*Open Experiment...* from the landing page.
@@ -1375,6 +1442,74 @@ class MainWindow(QMainWindow):
         if self._load_experiment_path(path):
             self._leave_landing()
 
+    def _on_landing_demo(self) -> None:
+        """*Try the Demo*: open the no-hardware demo and run it once.
+
+        Builds on what is already here rather than a demo-only path: the
+        experiment is an ordinary ``.glider`` (a mock board, a Zone Input
+        node, an LED), loaded the way *Open* loads one, and the bundled clip
+        is played by the rehearsal mechanism -- the same one Rehearse uses --
+        so what the demo shows is how a real run behaves. When the clip ends
+        the run stops and :meth:`_finish_demo` opens it in Session Review.
+        """
+        from glider import demo
+        from glider.first_run import default_data_dir
+
+        video = demo.demo_video_path()
+        if not video.is_file():
+            QMessageBox.warning(
+                self,
+                "Demo",
+                f"The demo video is missing from this install:\n{video}\n\n"
+                "Reinstall GLIDER, or open the demo from a source checkout.",
+            )
+            return
+        if not self._check_save():
+            return
+        folder = default_data_dir() / "Demo"
+        try:
+            path = demo.write_demo_experiment(folder, recording_directory=folder / "runs")
+        except OSError as e:
+            QMessageBox.critical(self, "Demo", f"Could not write the demo to {folder}: {e}")
+            return
+        if not self._load_experiment_path(str(path)):
+            return
+        # The Dashboard: the camera view, run controls and the LED in one place.
+        self.switch_to_runner()
+        if self._camera_panel is None:
+            return
+        self._demo_run_pending = True
+        if not self._camera_panel.rehearse(str(video), show_tracking=True):
+            self._demo_run_pending = False
+            self._show_status_message("The demo could not start tracking", 6000)
+
+    def _finish_demo(self, folder: Path | None) -> None:
+        """Open the demo's run in Session Review, with the clip beside it."""
+        from glider import demo
+
+        if folder is None or not folder.is_dir():
+            return
+        try:
+            demo.adopt_demo_video(folder)
+        except OSError:
+            # Review still opens on the tracking and events; only the picture
+            # is missing.
+            logger.warning("Could not copy the demo video into %s", folder, exc_info=True)
+        from glider.gui.behavior.availability import behavior_available
+
+        if not behavior_available():
+            # Session Review needs the behavior extra; say where the run is.
+            self._notify_user(
+                "Demo finished",
+                f"The run is saved in {folder}. Install glider[behavior] to open it "
+                "in Session Review.",
+                level="info",
+            )
+            return
+        self._open_session_review()
+        self._session_review_window.open_path(folder)
+        self._show_status_message(f"Demo run saved to {folder}", 8000)
+
     def _build_help_button(self) -> QToolButton:
         """The round "?" in the menu bar's right corner.
 
@@ -1391,9 +1526,58 @@ class MainWindow(QMainWindow):
         menu = QMenu(button)
         menu.addAction("User Guide", self._on_landing_guide)
         menu.addAction("Set up your lab…", self._on_lab_setup)
+        menu.addAction("Report a problem…", lambda: self._on_report_problem())
         button.setMenu(menu)
         self._help_button = button
         return button
+
+    def _on_report_problem(self, summary: str | None = None) -> None:
+        """Help -> Report a Problem: build the report and show it for review."""
+        from glider.gui.dialogs.report_problem_dialog import show_report_problem
+
+        title = f"Unexpected error: {summary}" if summary else ""
+        self._report_dialog = show_report_problem(self, summary=summary, title=title[:120])
+
+    def _on_show_logs(self) -> None:
+        """Help -> Show Logs: open the log folder in the file manager."""
+        from glider.gui.dialogs.report_problem_dialog import open_log_folder
+
+        if not open_log_folder():
+            from glider.log_files import log_dir
+
+            self._notify_user("Show logs", f"Could not open {log_dir()}", level="info")
+
+    def show_unexpected_error_notice(
+        self, title: str, message: str, summary: str | None = None
+    ) -> None:
+        """The session's one unexpected-error notice (gui/error_notice.py).
+
+        Non-modal and never stops anything (LL-42). On the desktop it carries
+        "Report a problem…" and "Show logs" (LL-43/48); the touch runner has
+        no room for dialogs and gets the notice bar, like any other warning.
+        """
+        if self._view_manager.is_runner_mode:
+            self._notify_user(title, message, level="warning")
+            return
+        logger.warning("%s: %s", title, message)
+
+        def _show() -> None:
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Icon.Warning)
+            box.setWindowTitle(title)
+            box.setText(message)
+            report = box.addButton("Report a problem…", QMessageBox.ButtonRole.ActionRole)
+            logs = box.addButton("Show logs", QMessageBox.ButtonRole.ActionRole)
+            box.addButton(QMessageBox.StandardButton.Close)
+            # ActionRole buttons close the box too; act on the one pressed.
+            report.clicked.connect(lambda: self._on_report_problem(summary))
+            logs.clicked.connect(self._on_show_logs)
+            box.setWindowModality(Qt.WindowModality.NonModal)
+            box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            self._error_notice_box = box
+            box.show()
+
+        QTimer.singleShot(0, _show)
 
     def _on_landing_guide(self) -> None:
         from PySide6.QtGui import QDesktopServices
@@ -1432,6 +1616,7 @@ class MainWindow(QMainWindow):
         """
         self._graph_view = NodeGraphView()
         self._graph_view.setMinimumSize(*_GRAPH_MIN_SIZE)
+        self._graph_view.dry_run_requested.connect(self._on_dry_run_clicked)
 
         # Create node editor controller
         self._node_editor = NodeEditorController(
@@ -1449,7 +1634,7 @@ class MainWindow(QMainWindow):
         self._node_editor.undo_redo_changed.connect(self._update_undo_redo_actions)
 
         # In runner mode the graph goes to the Pi dashboard, so the frame gets a
-        # placeholder centre; Switch to Desktop hands the graph back.
+        # placeholder centre.
         centre = None if self._view_manager.is_runner_mode else self._graph_view
         self._builder_view = AppShell(centre=centre, strip=self._status_strip)
         self._builder_view.strip.palette_requested.connect(self._on_palette_requested)
@@ -1507,6 +1692,13 @@ class MainWindow(QMainWindow):
             self._create_pi_run_view()
         else:
             self._create_dashboard_view()
+        # The run box's Stop doubles as the emergency stop whenever outputs may
+        # be live outside RUNNING / PAUSED (see RunControlPanel), including
+        # while a Control-tab function runs with the session still IDLE.
+        self._run_control_panel.emergency_stop_requested.connect(self._on_emergency_stop)
+        self._runner_device_controls.function_running_changed.connect(
+            self._run_control_panel.set_function_busy
+        )
 
     def _create_dashboard_view(self) -> None:
         """Create the desktop Run page: the camera cockpit.
@@ -1623,8 +1815,7 @@ class MainWindow(QMainWindow):
         slot for the desktop camera stage, so the session, run-info and camera
         wiring the desktop uses applies unchanged. Also builds the shared
         HardwarePanel, CameraPanel and RunnerDeviceControls; the Pi dashboard
-        hosts them, and Switch to Desktop re-hosts the first two in the desktop
-        frame (no duplicates).
+        hosts them (no duplicates).
         """
         from glider.gui.runner.device_controls import RunnerDeviceControls
         from glider.gui.runner.run_page import PiRunPage
@@ -1637,6 +1828,9 @@ class MainWindow(QMainWindow):
         page.resume_requested.connect(self._on_resume_clicked)
         page.header.run_values_changed.connect(self._refresh_run_info)
         page.control.elapsed_updated.connect(self._on_pi_elapsed)
+        page.device_tapped.connect(self._on_pi_device_tapped)
+        # A run that ended says DONE until the next one, or another experiment.
+        self.session_changed.connect(page.header.clear_done)
         self._run_header = page.header
         self._run_control_panel = page.control
         self._camera_slot = page.camera_slot
@@ -1707,6 +1901,111 @@ class MainWindow(QMainWindow):
         state = getattr(self, "_last_session_state", None)
         if self._view_manager.is_runner_mode and state in _PI_LOCKED_STATES:
             self._enter_dashboard()
+
+    # --- Pin editing on the kiosk (LL-70) ---
+
+    def _pi_pins_locked(self) -> bool:
+        """Whether a run holds the pins: from Start until it has fully ended."""
+        state = getattr(self, "_last_session_state", None)
+        return state in _PI_LOCKED_STATES or self._run_is_live()
+
+    def _on_pi_device_tapped(self, device_id: str) -> None:
+        """A home-screen tile was tapped: offer its pins, unless a run is live."""
+        from glider.gui.runner import pin_edit
+        from glider.gui.runner.pin_picker import PinPickerDialog
+
+        device = self._core.hardware_manager.get_device(device_id)
+        if device is None:
+            return
+        name = getattr(device, "name", None) or device_id
+        if self._pi_pins_locked():
+            self._notify_user(
+                "Pins are locked",
+                f"Stop the run to change {name}'s pin.",
+                level="info",
+            )
+            return
+        if not pin_edit.can_edit_pins(device):
+            self._notify_user(
+                "No pin to change",
+                f"{name} has no pin that can be changed on this screen.",
+                level="info",
+            )
+            return
+        session = self._core.session
+        config = session.get_device(device_id) if session is not None else None
+        roles = dict(config.pins if config is not None else device.pins)
+        dialog = PinPickerDialog(
+            name,
+            roles,
+            pin_edit.valid_pins(device),
+            pin_edit.pin_owners(self._core.hardware_manager, session, device),
+            kind=pin_edit.pin_kind(device),
+            parent=self,
+        )
+        # Over the whole kiosk: a finger needs the room, and nothing else on
+        # the screen should be pressed while a pin is half-chosen.
+        dialog.setWindowFlags(dialog.windowFlags() | Qt.WindowType.FramelessWindowHint)
+        dialog.setGeometry(self.geometry())
+        dialog.accepted.connect(lambda: self._apply_pi_pin_change(device_id, dialog.new_pins()))
+        dialog.finished.connect(dialog.deleteLater)
+        self._pi_pin_dialog = dialog
+        dialog.open()
+
+    def _apply_pi_pin_change(self, device_id: str, new_pins: dict[str, int]) -> bool:
+        """Move ``device_id`` to ``new_pins`` and save that to the open file.
+
+        Checked again here, not only in the picker: a run may have started, or
+        another device taken the pin, while the picker was up. True if the
+        change was applied (saved or not).
+        """
+        from glider.gui.runner import pin_edit
+
+        manager = self._core.hardware_manager
+        session = self._core.session
+        device = manager.get_device(device_id)
+        if device is None or session is None:
+            return False
+        name = getattr(device, "name", None) or device_id
+        if self._pi_pins_locked():
+            self._notify_user("Pins are locked", f"Stop the run to change {name}'s pin.")
+            return False
+        config = session.get_device(device_id)
+        old_pins = dict(config.pins if config is not None else device.pins)
+        if new_pins == old_pins:
+            return False
+        problem = pin_edit.pins_problem(manager, session, device, new_pins)
+        if problem:
+            self._notify_user("Pin not changed", problem)
+            return False
+
+        # Provenance first: the first edit hashes the file as it was loaded.
+        pin_edit.record_pin_edit(session, device_id, old_pins, new_pins)
+        session.update_device(device_id, pins=dict(new_pins))
+        # The live device follows: its old pin driven safe, then re-claimed.
+        self._run_async(self._hardware_panel.move_device_pins(device_id, dict(new_pins)))
+        self._pi_run_page.devices.update_states()
+
+        pins = ", ".join(str(p) for p in new_pins.values())
+        if not session.file_path:
+            self._notify_user(
+                "Pin changed, not saved",
+                f"{name} is on pin {pins} until GLIDER closes: this experiment has no file.",
+            )
+            return True
+        try:
+            self._core.save_session()
+        except Exception as e:
+            logger.exception("Could not save a pin change")
+            self._notify_user(
+                "Pin changed, not saved",
+                f"{name} is on pin {pins} until GLIDER closes. Saving failed: {e}",
+            )
+            return True
+        self._watch_open_experiment()
+        self._refresh_strip_experiment()
+        self._notify_user("Pin saved", f"{name} is now on pin {pins}.", level="info")
+        return True
 
     def _build_camera_panel(self) -> CameraPanel:
         """Construct and fully configure a CameraPanel.
@@ -1788,7 +2087,7 @@ class MainWindow(QMainWindow):
 
         The node library, the properties host, the hardware panel (unless the
         runner view built it) and the camera tab slot. Idempotent: the Pi builds
-        these at startup, and Switch to Desktop only re-hosts them.
+        these at startup, and a second call does nothing.
         """
         if self._node_library_panel is not None:
             return
@@ -1937,8 +2236,7 @@ class MainWindow(QMainWindow):
         dashboard.tabs().currentChanged.connect(_on_tab_changed)
 
         # Finger scrolling: a drag on the content scrolls it, and the thin bars
-        # are only indicators. (Control scrolls this way already.) Kept, so the
-        # desktop switch can release it from the panels it re-hosts.
+        # are only indicators. (Control scrolls this way already.)
         self._finger_scroll = FingerScroll()
         self._finger_scroll.add(
             self._node_library_panel,
@@ -1963,8 +2261,11 @@ class MainWindow(QMainWindow):
 
         The board dialog only edits the port each board uses, and START waits
         for a connected board, so this is the Pi's one tap path to connecting.
-        Not while a run is live: connecting sets the hardware up again.
+        Not while a run is live: connecting sets the hardware up again, and the
+        modal port dialog would cover Stop. Refused before the dialog opens.
         """
+        if self._refuse_while_running("connect the boards"):
+            return
         self._hardware_panel.show_board_settings_dialog()
         if not self._run_is_live():
             self._on_connect_hardware()
@@ -2307,6 +2608,12 @@ class MainWindow(QMainWindow):
         stop_action.triggered.connect(self._on_stop_clicked)
         run_menu.addAction(stop_action)
 
+        # Walks the flow on the Dashboard's canvas without running it (LL-59).
+        self._dry_run_action = QAction("&Dry Run", self)
+        self._dry_run_action.setShortcut(QKeySequence("Ctrl+F5"))
+        self._dry_run_action.triggered.connect(self._on_dry_run_clicked)
+        run_menu.addAction(self._dry_run_action)
+
         run_menu.addSeparator()
 
         emergency_action = QAction("&Emergency Stop", self)
@@ -2421,6 +2728,20 @@ class MainWindow(QMainWindow):
         check_updates_action = QAction("Check for &Updates…", self)
         check_updates_action.triggered.connect(lambda: self.check_for_updates(silent=False))
         help_menu.addAction(check_updates_action)
+
+        help_menu.addSeparator()
+
+        # Review-then-open: nothing leaves the machine until the user confirms
+        # in the dialog, and GitHub shows it once more before filing (LL-48).
+        report_action = QAction("&Report a Problem…", self)
+        report_action.setStatusTip("Open a pre-filled GitHub issue, after you review it")
+        report_action.triggered.connect(lambda: self._on_report_problem())
+        help_menu.addAction(report_action)
+
+        show_logs_action = QAction("Show &Logs", self)
+        show_logs_action.setStatusTip("Open the folder holding GLIDER's log files")
+        show_logs_action.triggered.connect(self._on_show_logs)
+        help_menu.addAction(show_logs_action)
 
         help_menu.addSeparator()
 
@@ -2685,6 +3006,12 @@ class MainWindow(QMainWindow):
         if self._view_manager.is_runner_mode:
             # No modal dialogs on the touch dashboard, and no status bar: the
             # notice bar under the header carries it.
+            if getattr(self, "_cut_off_bar", None) is not None:
+                # Before the notice shows, not on its Show event: showing it
+                # lays the window out at once, and with both rows up the
+                # landscape kiosk grows past 480 px and never shrinks back.
+                # The banner comes back when the notice is dismissed.
+                self._cut_off_bar.hide()
             self._notice_bar.show_notice(title, message, level)
             return
 
@@ -2764,6 +3091,9 @@ class MainWindow(QMainWindow):
         self._last_experiment_type: str | None = None
         self._session_dirtied.connect(self._broadcast_experiment_type)
         self.session_changed.connect(self._broadcast_experiment_type)
+        # Node subtitles name the device each node drives; a device renamed or
+        # removed on the Hardware panel dirties the session, so follow that.
+        self._session_dirtied.connect(self._refresh_node_subtitles)
         # A new or newly-opened session is a *new rig*: both paths call
         # ``hardware_manager.clear()``, and File -> Open then registers the
         # boards the file names. Nothing about that is a board changing state,
@@ -2793,9 +3123,20 @@ class MainWindow(QMainWindow):
         """
         if session is None or session is self._watched_session:
             return
+        replaced = self._watched_session is not None
         self._watched_session = session
+        if replaced and getattr(self, "_autosave", None) is not None:
+            # The old experiment was saved or its changes dropped (New, Open,
+            # Don't Save); either way its recovery copy is no longer wanted.
+            self._autosave.discard()
         session.on_change(self._session_dirtied.emit)
         self._refresh_strip_experiment()
+        # The new session starts IDLE without a state transition, so the
+        # toolbar, strip and state label would keep reading the old one's
+        # READY or ERROR until the next change. Say its state now.
+        last = getattr(self, "_last_session_state", None)
+        if replaced and last is not None and last != session.state.name:
+            self._on_core_state_change(session.state)
 
     @Slot(object)
     def _on_core_state_change(self, state) -> None:
@@ -2822,7 +3163,6 @@ class MainWindow(QMainWindow):
                 state_name, recording=bool(self._core.data_recorder.is_recording)
             )
         if self._pi_run_page is not None:
-            # Still page 1 after Switch to Desktop, so not gated on the mode.
             self._pi_run_page.update_state(state_name)
             self._pi_run_page.set_camera_visible(self._core.camera_manager.is_streaming)
         if self._view_manager.is_runner_mode:
@@ -2838,6 +3178,11 @@ class MainWindow(QMainWindow):
                 graph.set_lock_enabled(True)
 
         self._refresh_strip_run_state(state_name)
+        # Connect / Disconnect on a board mid-run re-initialise or drop the
+        # outputs under the flow; the hardware tree withholds them meanwhile.
+        for panel in (self._hardware_panel, self._dash_hardware_panel):
+            if panel is not None:
+                panel.set_run_live(state_name in _PI_LOCKED_STATES)
 
         # The stop path is RUNNING -> STOPPING -> READY (or -> ERROR). Reset the
         # run values once the run has fully ended; after an ERROR keep them so
@@ -2854,10 +3199,19 @@ class MainWindow(QMainWindow):
                     self._run_header.refresh()
         if prev_state in _RUN_FOLDER_STATES and state_name not in _RUN_FOLDER_STATES:
             self._live_run_folder = None
+        if state_name not in _PI_LOCKED_STATES and not getattr(self, "_start_in_flight", False):
+            self._kiosk_run_over()
         self._refresh_run_info()
 
-        if self._pending_external_change and not self._run_is_live():
-            self._apply_external_change()
+        if self._pending_external_change:
+            if self._run_is_live():
+                # READY is set while the stop still holds the experiment lock
+                # (is_experiment_busy), and no state callback follows it, so a
+                # check made only here would drop the change. Look again once
+                # the lock is released.
+                self._schedule_external_change_retry()
+            else:
+                self._apply_external_change()
 
         # Update toolbar status indicator
         if self._toolbar_status is not None:
@@ -2873,7 +3227,10 @@ class MainWindow(QMainWindow):
 
         # Surface unsafe-state modal on transition INTO ERROR. Skip if we
         # were already in ERROR (e.g., repeat callback fired by a listener).
-        if state_name == "ERROR" and prev_state != "ERROR":
+        # Only out of a run or a stop: a failed connect (INITIALIZING -> ERROR)
+        # drove nothing, and on the Pi this critical notice would swallow the
+        # "Failed to connect: <board>" warning that says what actually failed.
+        if state_name == "ERROR" and prev_state in ("RUNNING", "PAUSED", "STOPPING"):
             self._notify_user(
                 "UNSAFE STATE — Hardware may still be active",
                 "The experiment session entered an ERROR state.\n\n"
@@ -2900,7 +3257,11 @@ class MainWindow(QMainWindow):
         # escalates to critical when the session actually enters ERROR.
         self._notify_user(
             f"GLIDER error: {source}",
-            str(error),
+            describe_failure(
+                f"{source} reported an error",
+                error,
+                next_step="Check the rig is doing what you expect; stop the run if not.",
+            ),
             level="warning",
         )
 
@@ -2936,13 +3297,14 @@ class MainWindow(QMainWindow):
             return
 
         logger.warning(f"Board {board_id} disconnected during experiment! Pausing...")
-        self._run_async(self._core.pause())
+        self._run_async(self._core.pause_experiment())
         self._show_hardware_disconnection_dialog(board_id, state)
 
-    @Slot(str, object)
+    @Slot(str, bool)
     def _on_node_active_changed(self, node_id: str, active: bool) -> None:
         self._graph_view.set_node_active(node_id, active)
 
+    @Slot(str, object)
     def _on_device_link_change(self, device_id: str, state) -> None:
         """A peripheral's own link moved.
 
@@ -3150,7 +3512,7 @@ class MainWindow(QMainWindow):
                 f"Max retries reached for {board_id}. Stopping experiment.", 5000
             )
             self._reconnect_retries.pop(board_id, None)
-            self._run_async(self._core.stop())
+            self._run_async(self._core.stop_experiment())
             return
 
         self._show_status_message(
@@ -3163,14 +3525,18 @@ class MainWindow(QMainWindow):
                 if success:
                     self._reconnect_retries.pop(board_id, None)
                     self._show_status_message(f"Reconnected to {board_id}. Resuming...", 3000)
-                    await self._core.resume()
+                    await self._core.resume_experiment()
                 else:
-                    self._show_status_message(f"Failed to reconnect to {board_id}", 5000)
+                    self._show_status_message(
+                        f"Could not reconnect to {board_id}; check its cable and port", 5000
+                    )
                     self._show_hardware_disconnection_dialog(
                         board_id, BoardConnectionState.DISCONNECTED
                     )
             except Exception as e:
-                self._show_status_message(f"Error: {e}", 5000)
+                self._show_status_message(
+                    f"Reconnecting {board_id} failed ({e}); check its cable and port", 5000
+                )
                 self._show_hardware_disconnection_dialog(board_id, BoardConnectionState.ERROR)
 
         self._run_async(retry_connection())
@@ -3185,11 +3551,11 @@ class MainWindow(QMainWindow):
             QMessageBox.StandardButton.No,
         )
         if reply == QMessageBox.StandardButton.Yes:
-            self._run_async(self._core.resume())
+            self._run_async(self._core.resume_experiment())
 
     def _handle_disconnection_stop(self, dialog: QDialog) -> None:
         dialog.accept()
-        self._run_async(self._core.stop())
+        self._run_async(self._core.stop_experiment())
         self._show_status_message("Experiment stopped", 3000)
 
     # --- View switching ---
@@ -3304,52 +3670,6 @@ class MainWindow(QMainWindow):
 
         self._show_status_message("Default layout restored", 2000)
 
-    def _switch_to_desktop_mode(self) -> None:
-        """Switch from runner to desktop mode.
-
-        The Pi dashboard's widgets move into the desktop frame, which takes
-        stack page 0 back, and the desktop chrome row replaces the Pi header.
-        Nothing is rebuilt. Refused while a run is live, before anything moves.
-        """
-        if self._refuse_while_running("switch to the desktop layout"):
-            return
-        self._view_manager.mode = ViewMode.DESKTOP
-
-        dashboard = self._pi_dashboard
-        if dashboard is not None and self._stack.widget(PAGE_BUILDER) is dashboard:
-            graph = self._graph_view
-            # Off the stack, the dashboard must not follow selections any more.
-            graph.node_selected.disconnect(dashboard._on_node_selected)
-            graph.set_locked(False)
-            graph.set_touch_mode(False)
-            graph.setMinimumSize(*_GRAPH_MIN_SIZE)
-            # A scroller swallows the mouse moves that desktop drags need.
-            self._finger_scroll.release()
-            self._experiment_page.release_finger_scrolling()
-            self._builder_view.set_centre(graph)
-            self._stack.removeWidget(dashboard)
-            self._stack.insertWidget(PAGE_BUILDER, self._builder_view)
-            self._host_builder_panels_in_shell()
-            self._install_desktop_chrome()
-
-        self.setWindowFlags(Qt.WindowType.Window)
-        self.showNormal()
-
-        self._stack.setCurrentIndex(PAGE_BUILDER)
-        self._restore_analysis_dock()
-
-        # Ensure the single reparented CameraPanel lands in the Builder's Camera
-        # tab: on a repeat invocation the camera is still in the operator view
-        # from switch_to_runner, so this explicit move prevents an empty Camera
-        # tab. Mirrors switch_to_builder().
-        self._move_camera_to_builder()
-
-        screen_size = self._view_manager.screen_size
-        if screen_size.width() <= 800:
-            self.showMaximized()
-        else:
-            self.resize(1400, 900)
-
     # --- File operations ---
 
     def _refuse_while_running(self, action: str) -> bool:
@@ -3384,12 +3704,25 @@ class MainWindow(QMainWindow):
         self._file_watcher.watch(session.file_path if session is not None else None)
         self._pending_external_change = False
         self._external_change_bar.hide()
+        kiosk = getattr(self, "_kiosk", None)  # tests build windows without __init__
+        if kiosk is not None and session is not None and session.file_path:
+            # Whatever the kiosk last opened or saved is what the next boot loads.
+            kiosk.remember(session.file_path)
+        # Every save comes through here; a clean session needs no recovery copy.
+        if getattr(self, "_autosave", None) is not None and not (
+            session is not None and session.is_dirty
+        ):
+            self._autosave.discard()
 
     def _run_is_live(self) -> bool:
         from glider.core.experiment_session import SessionState
 
-        return self._core.state in (SessionState.RUNNING, SessionState.PAUSED) or bool(
-            self._core.is_experiment_busy
+        # A Control-tab function run drives hardware with the session IDLE;
+        # New/Open, or reconnecting the boards, under it is the same hazard.
+        return (
+            self._core.state in (SessionState.RUNNING, SessionState.PAUSED)
+            or bool(self._core.is_experiment_busy)
+            or getattr(self, "_manual_run_busy", False)
         )
 
     def _on_experiment_changed_externally(self, _path: str) -> None:
@@ -3399,16 +3732,47 @@ class MainWindow(QMainWindow):
             self._show_status_message(
                 "The experiment file changed outside GLIDER; it will update when the run ends."
             )
+            # A start/stop mid-flight or a Control-tab function run ends with
+            # no state change to pick the change up; see _retry_external_change.
+            self._schedule_external_change_retry(500)
             return
         self._apply_external_change()
 
     def _apply_external_change(self) -> None:
+        if QApplication.activeModalWidget() is not None:
+            # A dialog that captured session objects before exec() (preset
+            # fields, Save Changes?, …) would write into the session a reload
+            # just replaced. Hold the change until the dialog is gone.
+            self._pending_external_change = True
+            self._schedule_external_change_retry(500)
+            return
         self._pending_external_change = False
         session = self._core.session
         if session is not None and session.is_dirty:
             self._external_change_bar.show()
             return
         self._on_reload_external_change()
+
+    def _schedule_external_change_retry(self, delay_ms: int = 0) -> None:
+        """Look at a pending outside change again after *delay_ms* (one timer at a time)."""
+        if not getattr(self, "_external_change_retry", False):
+            self._external_change_retry = True
+            QTimer.singleShot(delay_ms, self._retry_external_change)
+
+    def _retry_external_change(self) -> None:
+        from glider.core.experiment_session import SessionState
+
+        self._external_change_retry = False
+        if not self._pending_external_change:
+            return
+        if not self._run_is_live():
+            self._apply_external_change()
+        elif self._core.state not in (SessionState.RUNNING, SessionState.PAUSED):
+            # Live only for a moment: a start/stop holding the experiment lock,
+            # or a function run. Neither ends with a state callback that would
+            # apply the change, so keep looking. A real run is picked up by the
+            # state callback when it ends.
+            self._schedule_external_change_retry(500)
 
     def _on_reload_external_change(self) -> None:
         path = self._file_watcher.path
@@ -3419,16 +3783,225 @@ class MainWindow(QMainWindow):
         self._file_watcher.acknowledge()
         self._external_change_bar.hide()
 
+    # --- Pi kiosk: last experiment, cut-off runs, USB sticks (LL-67/68) ---
+
+    def start_kiosk(self, kiosk, usb_roots: list[Path], *, watch: bool = True) -> None:
+        """Turn on the Pi appliance behaviour. Called once, by the runner launch.
+
+        Says if the previous run was cut off, loads the last experiment (unless
+        ``--file`` already opened one) and starts watching for USB sticks. It
+        never starts a run: after a power cut the experiment loads and waits
+        for Start. *kiosk* is a :class:`glider.kiosk.KioskState`; it and
+        *usb_roots* are parameters so tests can point both at a temp folder.
+        """
+        from glider.gui.runner.usb import UsbWatcher
+
+        self._kiosk = kiosk
+        self._usb_roots = list(usb_roots)
+        run = kiosk.recover_interrupted()
+        if run is not None and self._cut_off_bar is not None:
+            self._cut_off_bar.show_run(run)
+        if self._has_open_experiment():
+            kiosk.remember(self._core.session.file_path)  # --file named one
+        else:
+            last = kiosk.last_experiment()
+            if last is not None:
+                self._load_kiosk_experiment(last)
+        self._usb_watcher = UsbWatcher(self._usb_roots, self)
+        self._usb_watcher.files_found.connect(self._on_usb_files)
+        self._usb_watcher.poll()  # a stick already in at power-on counts
+        if watch:
+            self._usb_watcher.start()
+
+    def _on_cut_off_dismissed(self) -> None:
+        if self._kiosk is not None:
+            self._kiosk.dismiss_interrupted()
+
+    def _load_kiosk_experiment(self, path: Path) -> bool:
+        """Open a file the kiosk holds, saying so on the notice bar if it cannot.
+
+        Checked before :meth:`_load_experiment_path`, whose failure path is a
+        modal box -- which at power-on would sit on the kiosk with nobody to
+        tap it, and nothing loaded behind it.
+        """
+        try:
+            self._zone_config_from_session(self._core.read_session_file(path))
+        except Exception as e:  # noqa: BLE001 - any parse failure is the file's
+            logger.warning("Could not open the kiosk's experiment %s: %s", path, e)
+            self._notify_user(
+                "Experiment not loaded",
+                f"{path.stem} could not be opened ({e}). Load one from a USB stick.",
+                level="warning",
+            )
+            return False
+        if not self._load_experiment_path(str(path)):
+            return False
+        self._kiosk_fix_recording_dir()
+        return True
+
+    def _kiosk_fix_recording_dir(self) -> None:
+        """Send runs to the Pi's data folder when the file's folder is not usable here."""
+        from glider.kiosk import recording_dir_unusable
+
+        session = self._core.session
+        if session is None:
+            return
+        rec_dir = session.metadata.recording_directory
+        if recording_dir_unusable(rec_dir, self._usb_roots):
+            logger.info("Recording folder %r is not usable on this Pi; using the default", rec_dir)
+            # In memory only, and deliberately not marking the session dirty:
+            # the file keeps the folder its author chose for their own PC.
+            session.metadata.recording_directory = ""
+            self._refresh_run_info()
+
+    def _current_experiment_name(self) -> str:
+        session = self._core.session
+        if session is None:
+            return ""
+        if session.metadata.name:
+            return session.metadata.name
+        return Path(session.file_path).stem if session.file_path else ""
+
+    def _on_usb_files(self, files: list) -> None:
+        """A stick with experiments on it went in."""
+        if not files:
+            return
+        state = getattr(self, "_last_session_state", None)
+        if self._run_is_live() or state in _PI_LOCKED_STATES:
+            # Never interrupt a run; offer the stick when it is over.
+            self._usb_offer_pending = True
+            self._notify_user(
+                "USB stick",
+                "Experiments found. You can load one when this run ends.",
+                level="info",
+            )
+            return
+        self._offer_usb(files, auto=True)
+
+    def _offer_usb(self, files: list, *, auto: bool) -> None:
+        """Load the only file straight away, or let the operator pick.
+
+        *auto* is an insertion with nothing running: one file then loads with no
+        question, unless there are unsaved changes it would throw away, or it is
+        the very file already loaded (a stick left in across a reboot).
+        """
+        from glider.gui.runner.usb import UsbPicker
+
+        session = self._core.session
+        dirty = bool(session is not None and session.is_dirty)
+        if auto and len(files) == 1 and not dirty:
+            only = Path(files[0])
+            try:
+                if self._kiosk is not None and self._kiosk.matches_last(only.read_bytes()):
+                    logger.info("USB stick holds the experiment already loaded: %s", only)
+                    return
+            except OSError:
+                pass  # _load_from_usb reports the read failure
+            self._load_from_usb(only)
+            return
+        if self._usb_picker is not None:
+            self._usb_picker.close()
+        note = "Unsaved changes to the current experiment will be lost." if dirty else ""
+        picker = self._usb_picker = UsbPicker(
+            [Path(f) for f in files], self._usb_roots, note=note, parent=self
+        )
+        picker.chosen.connect(self._load_from_usb)
+        picker.finished.connect(self._on_usb_picker_closed)
+        picker.open()
+
+    def _on_usb_picker_closed(self, _result: int = 0) -> None:
+        self._usb_picker = None
+
+    def _load_from_usb(self, path: Path) -> bool:
+        """Copy *path* onto the Pi and open the copy; it becomes the last experiment.
+
+        A file that cannot be read or opened leaves the current experiment
+        loaded and says why on the notice bar.
+        """
+        path = Path(path)
+        kept = self._current_experiment_name() or "nothing"
+        if self._run_is_live():
+            self._usb_offer_pending = True
+            self._notify_user("Experiment running", "Load it after this run.", level="info")
+            return False
+        try:
+            data = path.read_bytes()
+        except OSError as e:
+            self._notify_user(
+                "USB stick",
+                f"Could not read {path.name} ({e.strerror or e}). Still loaded: {kept}.",
+                level="warning",
+            )
+            return False
+        if self._kiosk is None:
+            return self._load_experiment_path(str(path))
+        try:
+            staged = self._kiosk.stage(data)
+        except OSError as e:
+            self._notify_user(
+                "USB stick",
+                f"Could not copy {path.name} onto the Pi ({e}). Still loaded: {kept}.",
+                level="warning",
+            )
+            return False
+        try:
+            self._zone_config_from_session(self._core.read_session_file(staged))
+        except Exception as e:  # noqa: BLE001 - any parse failure is the file's
+            staged.unlink(missing_ok=True)
+            logger.warning("USB file %s is not loadable: %s", path, e)
+            self._notify_user(
+                "Not loaded",
+                f"{path.name} is not an experiment GLIDER can open ({e}). Still loaded: {kept}.",
+                level="warning",
+            )
+            return False
+        target = self._kiosk.promote(staged, path.name, path)
+        if not self._load_experiment_path(str(target)):
+            return False
+        self._kiosk_fix_recording_dir()
+        self._notify_user(
+            "Loaded from USB",
+            f"{path.stem} is loaded and kept on the Pi. You can take the stick out.",
+            level="info",
+        )
+        return True
+
+    def _kiosk_begin_run(self, folder: Path | None) -> None:
+        if getattr(self, "_kiosk", None) is None:  # tests build windows without __init__
+            return
+        session = self._core.session
+        self._kiosk.begin_run(folder, session.file_path if session is not None else None)
+        self._kiosk_run_marked = True
+
+    def _kiosk_run_over(self) -> None:
+        """The run ended on GLIDER's own terms: clear the marker, offer a waiting stick."""
+        if getattr(self, "_kiosk", None) is None:  # tests build windows without __init__
+            return
+        if self._kiosk_run_marked:
+            self._kiosk_run_marked = False
+            self._kiosk.end_run()
+        if self._usb_offer_pending and not self._run_is_live():
+            self._usb_offer_pending = False
+            files = self._usb_watcher.files() if self._usb_watcher is not None else []
+            if files:
+                QTimer.singleShot(0, lambda: self._offer_usb(files, auto=False))
+
     def _on_new(self) -> bool:
         """Create new experiment. True when a new session was created."""
         if self._refuse_while_running("start a new experiment"):
             return False
         if not self._check_save():
             return False
+        self._start_fresh_session()
+        return True
+
+    def _start_fresh_session(self) -> None:
+        """Replace the experiment with an empty one, and every view with it."""
         self._core.hardware_manager.clear()
         self._core.new_session()
         self._watch_open_experiment()
         self._graph_view.clear_graph()
+        self._clear_properties_panel()
         self._reset_undo_history()
         self._zone_config = ZoneConfiguration()
         self._apply_zone_config()
@@ -3446,7 +4019,6 @@ class MainWindow(QMainWindow):
         # thrown away.
         self._reset_experiment_page()
         self._fit_pi_graph()
-        return True
 
     def _on_open(self) -> None:
         """Open experiment file."""
@@ -3471,7 +4043,7 @@ class MainWindow(QMainWindow):
         if file_path:
             self._load_experiment_path(file_path)
 
-    def _load_experiment_path(self, file_path: str) -> bool:
+    def _load_experiment_path(self, file_path: str | None, session=None) -> bool:
         """Load ``file_path`` into the window, and report whether it worked.
 
         Split out of :meth:`_on_open` so the landing page's recent rows can
@@ -3479,15 +4051,41 @@ class MainWindow(QMainWindow):
         knows. The boolean is what the landing page needs: it stays put on a
         failure rather than dropping the user onto an empty Builder and calling
         that "opened".
+
+        *session*, when given, is shown instead of reading *file_path*; crash
+        recovery passes the recovered session, with *file_path* its original
+        file (None for one that was never saved).
         """
         if self._refuse_while_running("open another experiment"):
             return False
+        # Everything that can reject the file is checked before it replaces
+        # the open experiment: a bad zone used to raise after the core had
+        # switched, leaving a half-replaced window reported as "Failed".
         try:
-            self._core.load_session(file_path)
+            if session is None:
+                session = self._core.read_session_file(file_path)
+            zone_config = self._zone_config_from_session(session)
+        except Exception as e:
+            logger.exception(f"Failed to open file: {e}")
+            QMessageBox.critical(
+                self,
+                "Open Experiment",
+                describe_failure(
+                    f"Could not open {Path(file_path).name}",
+                    e,
+                    next_step="Check it is a GLIDER experiment file and not damaged, "
+                    "then open it again.",
+                ),
+            )
+            return False
+        try:
+            self._core.adopt_session(session, file_path or "recovered experiment")
             self._reset_undo_history()
+            self._clear_properties_panel()
             self._populate_hardware_from_session()
             self._populate_graph_from_session()
-            self._load_zones_from_session()
+            self._zone_config = zone_config
+            self._apply_zone_config()
             self.session_changed.emit()
             if self._hardware_panel:
                 self._hardware_panel.refresh_tree()
@@ -3501,7 +4099,8 @@ class MainWindow(QMainWindow):
             rec_dir = self._core.session.metadata.recording_directory
             if rec_dir:
                 self._core.set_recording_directory(Path(rec_dir))
-            self._remember_current_experiment(file_path)
+            if file_path:
+                self._remember_current_experiment(file_path)
             # The Experiment tab's sections are bound to the session and zone
             # config this load just replaced. Dropping them is what stops the
             # tab editing objects nothing reads any more.
@@ -3511,8 +4110,21 @@ class MainWindow(QMainWindow):
             self._show_status_message(f"Opened: {file_path}")
             return True
         except Exception as e:
+            # The core already holds the new file, so the window cannot go
+            # back to the old experiment; an empty one at least leaves every
+            # view describing what the core holds. Nothing on disk changed.
             logger.exception(f"Failed to open file: {e}")
-            QMessageBox.critical(self, "Error", f"Failed to open file: {e}")
+            self._start_fresh_session()
+            QMessageBox.critical(
+                self,
+                "Open Experiment",
+                describe_failure(
+                    f"Could not open {Path(file_path).name}",
+                    e,
+                    next_step="A new, empty experiment is open instead. Nothing on disk "
+                    "changed; check the file, then open it again.",
+                ),
+            )
             return False
 
     def _remember_current_experiment(self, file_path: str) -> None:
@@ -3541,6 +4153,10 @@ class MainWindow(QMainWindow):
             return
 
         self._core.populate_hardware_from_session()
+
+    def _refresh_node_subtitles(self) -> None:
+        if self._node_editor is not None:
+            self._node_editor.refresh_node_subtitles()
 
     def _populate_graph_from_session(self) -> None:
         """Populate graph view from session flow configuration."""
@@ -3590,6 +4206,8 @@ class MainWindow(QMainWindow):
             except Exception as e:
                 logger.error(f"Failed to load connection {conn_config.id}: {e}")
 
+        self._node_editor.refresh_node_subtitles()
+
         logger.info(
             f"Loaded {len(self._core.session.flow.nodes)} nodes and "
             f"{len(self._core.session.flow.connections)} connections from session"
@@ -3605,7 +4223,15 @@ class MainWindow(QMainWindow):
                 self._show_status_message("Saved")
                 return True
             except Exception as e:
-                QMessageBox.critical(self, "Error", f"Failed to save: {e}")
+                QMessageBox.critical(
+                    self,
+                    "Save Experiment",
+                    describe_failure(
+                        "Could not save the experiment",
+                        e,
+                        next_step="Use File > Save As to save it somewhere else.",
+                    ),
+                )
                 return False
         return self._on_save_as()
 
@@ -3623,6 +4249,10 @@ class MainWindow(QMainWindow):
             self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
             self.showFullScreen()
 
+        if file_path and not Path(file_path).suffix:
+            # Qt's own dialog (the Pi's) does not append the filter's
+            # extension, and a bare "exp1" is then hidden by Open's filter.
+            file_path += ".glider"
         if file_path:
             try:
                 self._core.save_session(file_path)
@@ -3632,7 +4262,15 @@ class MainWindow(QMainWindow):
                 self._show_status_message(f"Saved: {file_path}")
                 return True
             except Exception as e:
-                QMessageBox.critical(self, "Error", f"Failed to save: {e}")
+                QMessageBox.critical(
+                    self,
+                    "Save Experiment",
+                    describe_failure(
+                        f"Could not save to {file_path}",
+                        e,
+                        next_step="Choose another folder and save again.",
+                    ),
+                )
         return False
 
     # --- Presets ---
@@ -3664,6 +4302,9 @@ class MainWindow(QMainWindow):
         path = session.file_path
         if path and Path(path).resolve().parent == presets.presets_dir().resolve():
             session.detach_file()
+            # Stop watching the preset: an outside edit to it is no longer a
+            # change to this experiment, and Reload would load it back over.
+            self._watch_open_experiment()
             self._show_status_message(
                 f"{name} applied. Your preset {Path(path).name} is unchanged; Save asks where."
             )
@@ -3685,6 +4326,8 @@ class MainWindow(QMainWindow):
         md.run_fields = fields
         md.reset_run_values()
         path = presets.save_preset(self._core.session, name)
+        # The session now has a file; watch it as an open or a save would.
+        self._watch_open_experiment()
         self._remember_current_experiment(str(path))
         self.session_changed.emit()
         self.switch_to_builder()
@@ -3761,9 +4404,61 @@ class MainWindow(QMainWindow):
 
         return True
 
+    # --- Crash recovery (LL-44; see glider.gui.autosave) ---
+
+    def offer_crash_recovery(self) -> bool:
+        """Offer the recovery copies a crashed GLIDER left behind. True if one was restored.
+
+        Newest first. Discard deletes a copy and moves to the next; Not Now
+        keeps the rest for the next launch. Not on the Pi kiosk, where nothing
+        is edited and a modal question has no place.
+        """
+        if self._view_manager.is_runner_mode:
+            return False
+        for rec in self._autosave.pending():
+            choice = self._ask_restore(rec)
+            if choice == autosave.RESTORE:
+                return self._restore_recovery(rec)
+            if choice == autosave.DISCARD:
+                rec.discard()
+                continue
+            return False
+        return False
+
+    def _ask_restore(self, rec: autosave.RecoveryFile) -> str:
+        return autosave.ask_restore(self, rec)
+
+    def _restore_recovery(self, rec: autosave.RecoveryFile) -> bool:
+        """Open *rec* as unsaved work on its original file. Never writes that file."""
+        try:
+            session = rec.load_session()
+        except Exception as e:
+            logger.exception("Could not read recovery file %s", rec.path)
+            QMessageBox.critical(self, "Error", f"Could not read the recovery copy: {e}")
+            return False
+        if not self._check_save():
+            return False
+        if not self._load_experiment_path(rec.original_path, session=session):
+            return False
+        # Unsaved, so Save is the user's call and closing asks first.
+        self._core.session.mark_dirty()
+        # The copy stays until this work is saved or dropped; a second crash
+        # before the next autosave tick must not lose it.
+        self._autosave.adopt(rec.path)
+        if self.is_on_landing():
+            self._leave_landing()
+        self._show_status_message("Restored unsaved work from a recovery copy. Save to keep it.")
+        return True
+
     # --- Hardware operations ---
 
     def _on_connect_hardware(self) -> None:
+        # Hardware > Connect All, the toolbar's Connect and the palette reach
+        # here at any time. Connecting sets every board and device up again,
+        # under the flow; the core refuses a recorded run on its own, but not
+        # a Control-tab function, which runs with the session IDLE.
+        if self._refuse_while_running("connect the hardware"):
+            return
         self._run_async(self._connect_hardware_async())
 
     async def _connect_hardware_async(self) -> None:
@@ -3780,15 +4475,27 @@ class MainWindow(QMainWindow):
                 # coroutine freeze the event loop (especially bad in runner
                 # mode on a Pi). _notify_user schedules the dialog for the
                 # next tick or routes to the status bar on the runner.
+                boards = self._core.hardware_manager.boards
                 self._notify_user(
                     "Connection Warning",
-                    f"Failed to connect: {', '.join(failed)}",
+                    describe_connect_failures(
+                        {k: getattr(boards.get(k), "last_error", None) for k in failed}
+                    ),
                     level="warning",
                 )
         except Exception as e:
-            self._notify_user("Connection Error", str(e), level="critical")
+            self._notify_user(
+                "Connection Error",
+                describe_failure("Could not connect the hardware", e, next_step=CONNECT_NEXT_STEP),
+                level="critical",
+            )
 
     def _on_disconnect_hardware(self) -> None:
+        # Drops every board out from under a live run; the hardware tree already
+        # withholds its per-board Disconnect then. Emergency Stop is the way to
+        # cut the outputs mid-run.
+        if self._refuse_while_running("disconnect the hardware"):
+            return
         self._run_async(self._core.hardware_manager.disconnect_all())
 
     # --- Camera operations ---
@@ -3805,6 +4512,7 @@ class MainWindow(QMainWindow):
         # replace() suffices for CameraSettings (every field is an immutable
         # scalar or tuple); CVSettings needs .copy() because keypoint_names is
         # a list a shallow copy would share.
+        cv_before = self._core.cv_processor.settings.to_dict()
         dialog = CameraSettingsDialog(
             camera_settings=replace(self._core.camera_manager.settings),
             cv_settings=self._core.cv_processor.settings.copy(),
@@ -3819,18 +4527,50 @@ class MainWindow(QMainWindow):
 
         if dialog.exec() == QDialog.DialogCode.Accepted:
             camera_settings = dialog.get_camera_settings()
-            self._core.camera_manager.apply_settings(camera_settings)
+            # Mid-recording, a new resolution made the writer reject every
+            # later frame and a new rate put two rates in one file: the camera
+            # keeps its stream settings until the recording ends.
+            recorders = (self._core.video_recorder, self._core.multi_video_recorder)
+            recording = any(r.state in ACTIVE_STATES for r in recorders)
+            refused = self._core.camera_manager.apply_settings(
+                camera_settings, allow_restart=not recording
+            )
+            if refused:
+                QMessageBox.warning(
+                    self,
+                    "Camera Settings",
+                    "A recording is running, so these were not changed: "
+                    f"{', '.join(sorted(refused))}. Stop the run and set them again.",
+                )
             cv_settings = dialog.get_cv_settings()
             try:
                 self._core.cv_processor.update_settings(cv_settings)
                 if self._camera_panel is not None:
                     self._camera_panel.sync_identity_settings()
+                # The vision block is part of the .glider file. Until now it
+                # reached the session only at save time, so a change here left
+                # the experiment "clean": lost without a prompt on New/Open/
+                # quit, and overwritten by an outside-edit reload.
+                # Only a real change counts: OK on an untouched dialog must
+                # not make a fresh experiment (empty vision block) "unsaved".
+                session = self._core.session
+                chosen = self._core.cv_processor.settings.to_dict()
+                if session is not None and chosen != cv_before and session.vision != chosen:
+                    session.set_vision(chosen)
             except Exception as exc:
-                # A pose model that will not load raises its own error, and
-                # GLIDER installs no excepthook: escaping this slot aborted the
-                # app and lost the unsaved experiment.
+                # A pose model that will not load raises its own error; say
+                # which here rather than leave it to the generic unexpected-
+                # error notice.
                 logger.exception("Could not apply the Computer Vision settings")
-                QMessageBox.warning(self, "Computer Vision", str(exc))
+                QMessageBox.warning(
+                    self,
+                    "Computer Vision",
+                    describe_failure(
+                        "Could not apply the Computer Vision settings",
+                        exc,
+                        next_step="Check the model file and settings, then apply them again.",
+                    ),
+                )
 
     #: QSettings key for the live camera's arena. The rig's camera stays put
     #: between sessions, so its arena should too.
@@ -3851,10 +4591,10 @@ class MainWindow(QMainWindow):
             dialog.set_arena(self._core.calibration)
         try:
             if dialog.exec() == QDialog.DialogCode.Accepted and dialog.calibration():
+                # Persisted before the views hear of it, so a view that fails
+                # to update cannot cost the rig its saved arena.
+                self._settings.setValue(self._ARENA_KEY, json.dumps(dialog.calibration().to_dict()))
                 self._set_camera_arena(dialog.calibration())
-                self._settings.setValue(
-                    self._ARENA_KEY, json.dumps(self._core.calibration.to_dict())
-                )
                 logger.info("Camera arena set: %.2f px/mm", self._core.calibration.pixels_per_mm)
         finally:
             dialog.deleteLater()
@@ -4005,7 +4745,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(
                 self,
                 "Plugins",
-                f"The Plugins window could not be opened:\n\n{exc}",
+                describe_failure("The Plugins window could not be opened", exc),
             )
             return
 
@@ -4042,18 +4782,25 @@ class MainWindow(QMainWindow):
         if not self._analysis_panel.load_recording(Path(directory)):
             from PySide6.QtWidgets import QMessageBox
 
-            QMessageBox.warning(self, "Analysis", f"No GLIDER recording found in:\n{directory}")
+            QMessageBox.warning(
+                self,
+                "Analysis",
+                f"No GLIDER recording was found in:\n{directory}\n\n"
+                "Pick the run folder that holds the recording's CSV files.",
+            )
             return
 
         self._analysis_dock.show()
         self._analysis_dock.raise_()
 
     def _on_experiment_metadata_changed(self) -> None:
-        self._core.session._dirty = True
-        self._refresh_strip_experiment()
-        # The form sets ``_dirty`` directly, so no ``on_change`` callback fires.
-        # ``sender()`` is the form that was typed in (None if called directly).
+        # The other forms first, sparing the one being typed in: ``sender()``
+        # is that form (None if called directly). Then mark it dirty through
+        # the session, so the unsaved marker hears about it; by then the type
+        # is already broadcast and the change signal's own broadcast is a no-op.
         self._broadcast_experiment_type(origin=self.sender())
+        self._core.session.mark_dirty()
+        self._refresh_strip_experiment()
 
     def _experiment_type(self) -> str:
         """The open experiment's type: the one value every window shares."""
@@ -4110,32 +4857,42 @@ class MainWindow(QMainWindow):
                 for i, s in enumerate(metadata.subjects):
                     if s.id == new_subject.id:
                         metadata.subjects[i] = new_subject
-                        self._core.session._dirty = True
                         break
             else:
                 self._core.session.metadata.add_subject(new_subject)
-                self._core.session._dirty = True
+            self._core.session.mark_dirty()
 
-            if self._experiment_dialog:
-                self._experiment_dialog.refresh()
+            # Every view of the subject list, not only Experiment > Settings:
+            # the Animals page on the Experiment tab is a separate editor, and
+            # refreshing just the menu dialog is why a subject added there
+            # was saved but never appeared (LL-59).
+            for view in (self._experiment_details, self._experiment_dialog):
+                if view is not None:
+                    view.refresh()
 
     def _load_zones_from_session(self) -> None:
         if not self._core.session:
             return
-
-        session_zones = self._core.session.zones
-        if session_zones.zones:
-            from glider.vision.zones import Zone
-
-            self._zone_config.zones.clear()
-            for zone_dict in session_zones.zones:
-                zone = Zone.from_dict(zone_dict)
-                self._zone_config.zones.append(zone)
-            self._zone_config.config_width = session_zones.config_width
-            self._zone_config.config_height = session_zones.config_height
-        else:
-            self._zone_config = ZoneConfiguration()
+        self._zone_config = self._zone_config_from_session(self._core.session)
         self._apply_zone_config()
+
+    @staticmethod
+    def _zone_config_from_session(session) -> ZoneConfiguration:
+        """Build a fresh zone configuration from *session*'s zones block.
+
+        Raises on a zone it cannot read (an unknown shape, say), without
+        touching the configuration in use; :meth:`_apply_zone_config` hands the
+        new object to every reader.
+        """
+        from glider.vision.zones import Zone
+
+        config = ZoneConfiguration()
+        session_zones = session.zones
+        if session_zones.zones:
+            config.zones = [Zone.from_dict(zone_dict) for zone_dict in session_zones.zones]
+            config.config_width = session_zones.config_width
+            config.config_height = session_zones.config_height
+        return config
 
     def _save_zones_to_session(self) -> None:
         if not self._core.session:
@@ -4151,6 +4908,60 @@ class MainWindow(QMainWindow):
     @Slot()
     def _on_start_clicked(self) -> None:
         self._run_async(self._start_async())
+
+    # --- Dry run ---
+
+    def _on_dry_run_clicked(self) -> None:
+        """Start a dry run of the flow on the canvas, or stop the one going."""
+        running = getattr(self, "_dry_run", None)
+        if running is not None and running.running:
+            running.stop()
+            return
+        if self._core.state.name not in ("IDLE", "READY"):
+            self._show_status_message("Dry run is for a stopped experiment", 4000)
+            return
+        if getattr(self, "_graph_view", None) is None or self._core.session is None:
+            return
+
+        from glider.gui.node_graph.dry_run import DryRun, plan_walk
+
+        session = self._core.session
+
+        def function_name(node_id: str) -> str:
+            config = session.get_node(node_id)
+            return ((config.state or {}).get("function_name") or "") if config else ""
+
+        order = plan_walk(self._graph_view.nodes, self._graph_view.connections, function_name)
+        if not order:
+            self._show_status_message(
+                "Nothing to walk: add a Start Experiment node and wire it up", 5000
+            )
+            return
+
+        self.switch_to_builder()  # the walk is on the Dashboard's canvas
+        dry_run = DryRun(self._graph_view, order, parent=self)
+        dry_run.stepped.connect(self._on_dry_run_step)
+        dry_run.finished.connect(self._on_dry_run_finished)
+        self._dry_run = dry_run
+        self._set_dry_running(True)
+        dry_run.start()
+
+    def _on_dry_run_step(self, index: int, total: int, node_id: str) -> None:
+        item = self._graph_view.nodes.get(node_id) if self._graph_view else None
+        name = item.title if item is not None else node_id
+        self._show_status_message(f"Dry run {index}/{total}: {name}", 0)
+
+    def _on_dry_run_finished(self) -> None:
+        self._set_dry_running(False)
+        self._show_status_message("Dry run finished", 3000)
+
+    def _set_dry_running(self, running: bool) -> None:
+        action = getattr(self, "_dry_run_action", None)
+        if action is not None:
+            action.setText("Stop &Dry Run" if running else "&Dry Run")
+        view = getattr(self, "_graph_view", None)
+        if view is not None:
+            view.set_dry_running(running)
 
     @Slot()
     def _on_pause_clicked(self) -> None:
@@ -4262,6 +5073,16 @@ class MainWindow(QMainWindow):
             return
         if self._core.state.name not in ("IDLE", "READY"):
             return  # already live: must not make a folder or move the recorders
+        if getattr(self, "_start_in_flight", False) or self._core.is_experiment_busy:
+            # A start (or stop) is mid-flight: the state stays IDLE/READY while
+            # the first Start connects hardware, so a double tap or a second F5
+            # got this far, made a second run folder, pointed the recorders at
+            # it and then failed on the lock -- clearing the live folder and
+            # splitting one run's files across two. The window's own flag
+            # covers the moment before the core takes its lock, which with the
+            # flow loop on its own thread happens a hop later.
+            self._show_status_message("The experiment is already starting", 3000)
+            return
         readiness = compute_readiness(self._core)
         if readiness.missing_field:
             self._notify_user(
@@ -4272,8 +5093,10 @@ class MainWindow(QMainWindow):
             self._notify_user("Animals", readiness.identity_message, level="warning")
             return
         folder = None
+        self._start_in_flight = True
         try:
             folder = self._apply_recording_directory()
+            self._kiosk_begin_run(folder)
             await self._core.start_experiment()
         except Exception as e:
             self._live_run_folder = None
@@ -4281,9 +5104,22 @@ class MainWindow(QMainWindow):
                 try:
                     folder.rmdir()  # a failed start must not use up a run number
                 except OSError:
-                    pass
+                    pass  # not empty or already gone; leaving it is harmless
             # Non-blocking: avoid freezing the qasync loop during start.
-            self._notify_user("Start Error", str(e), level="critical")
+            self._notify_user(
+                "Start Error",
+                describe_failure(
+                    "The experiment could not start",
+                    e,
+                    next_step="Check the hardware is connected in the Hardware panel, "
+                    "then press Start again.",
+                ),
+                level="critical",
+            )
+        finally:
+            self._start_in_flight = False
+            if self._core.state.name not in _PI_LOCKED_STATES:
+                self._kiosk_run_over()  # the start failed, or the run already ended
 
     async def _rehearse_async(self, path: str) -> None:
         """Start the experiment if it is not running, then play *path* through it.
@@ -4297,9 +5133,18 @@ class MainWindow(QMainWindow):
         try:
             started_here = self._core.state.name in ("IDLE", "READY")
             if self._core.state.name != "RUNNING":
-                await self._start_async()  # resumes a paused run; says why on failure
+                # The video stands in for the camera, so record its tracking
+                # even with no camera connected.
+                self._core.rehearsal_feed = True
+                try:
+                    await self._start_async()  # resumes a paused run; says why on failure
+                finally:
+                    self._core.rehearsal_feed = False
             if self._core.state.name != "RUNNING":
+                self._demo_run_pending = False
                 return
+            if getattr(self, "_demo_run_pending", False):
+                self._demo_run_folder = self._live_run_folder
             self._rehearsal_started_run = started_here
             # Node start()s run as tasks the flow engine just scheduled; let
             # them subscribe before the first frame arrives.
@@ -4314,6 +5159,10 @@ class MainWindow(QMainWindow):
         started_here, self._rehearsal_started_run = self._rehearsal_started_run, False
         if started_here and self._core.state.name == "RUNNING":
             await self._stop_async()
+        if getattr(self, "_demo_run_pending", False):  # tests build windows without __init__
+            self._demo_run_pending = False
+            folder, self._demo_run_folder = self._demo_run_folder, None
+            self._finish_demo(folder)
 
     @Slot()
     def _on_stop_clicked(self) -> None:
@@ -4324,7 +5173,16 @@ class MainWindow(QMainWindow):
             await self._core.stop_experiment()
         except Exception as e:
             # Non-blocking: avoid freezing the qasync loop during stop.
-            self._notify_user("Stop Error", str(e), level="critical")
+            self._notify_user(
+                "Stop Error",
+                describe_failure(
+                    "The experiment did not stop cleanly",
+                    e,
+                    next_step="Check every output device is off (use Emergency Stop if "
+                    "not) before touching the rig.",
+                ),
+                level="critical",
+            )
 
     @Slot()
     def _on_emergency_stop(self) -> None:
@@ -4340,14 +5198,16 @@ class MainWindow(QMainWindow):
         dev = self._core.hardware_manager.get_device(dev_id)
         if dev is None:
             self._runner_device_controls.on_action_failed(
-                dev_id, action, f"{dev_id} is no longer available"
+                dev_id, action, f"{dev_id} is no longer available; reload the experiment"
             )
             return
         try:
             await dev.execute_action(action, *value)
             self._runner_device_controls.on_action_succeeded(dev_id, action, *value)
         except Exception as e:  # noqa: BLE001
-            self._runner_device_controls.on_action_failed(dev_id, action, f"{action} failed: {e}")
+            self._runner_device_controls.on_action_failed(
+                dev_id, action, f"{action} failed ({e}); check {dev_id} is connected"
+            )
 
     def _surface_load_warnings(self) -> None:
         """Show out-of-range-at-load warnings (D11) on the runner status strip."""
@@ -4368,12 +5228,14 @@ class MainWindow(QMainWindow):
             value = await dev.execute_action(action)
             self._runner_device_controls.set_read_value(dev_id, action, str(value))
         except Exception as e:  # noqa: BLE001
-            self._runner_device_controls.show_status(f"Read failed: {e}")
+            self._runner_device_controls.show_status(
+                f"Could not read {dev_id} ({e}); check it is connected"
+            )
 
     async def _run_function_async(self, start_node_id: str) -> None:
         """Run a graph function from a Runner Functions button.
 
-        Lazily instantiates the graph if the engine is idle, optionally prompts
+        Rebuilds the graph from the session, optionally prompts
         for a parameter (e.g. N revolutions), then runs the function through the
         flow engine's shared single-in-flight runner. Exec-flow propagation is
         gated on ``FlowState.RUNNING``, so the engine is briefly forced RUNNING
@@ -4381,7 +5243,6 @@ class MainWindow(QMainWindow):
         experiment or change session state.
         """
         from glider.core.experiment_session import SessionState
-        from glider.core.flow_engine import FlowState
         from glider.core.flow_loop import post_to_loop
         from glider.core.graph_functions import find_run_param
 
@@ -4404,9 +5265,10 @@ class MainWindow(QMainWindow):
         self._manual_run_busy = True
         engine = self._core.flow_engine
         try:
-            # Lazy load: instantiate the graph if idle (engine cleared on load).
-            if not engine.nodes:
-                self._core.setup_flow()
+            # Rebuild from the session every time: an engine graph left over
+            # from the last load/Start would run the function as it was then,
+            # not as edited since. Nothing is running (checked above).
+            self._core.setup_flow()
             if engine.get_node(start_node_id) is None:
                 self._runner_device_controls.show_status("That function is no longer in the graph")
                 return
@@ -4417,29 +5279,29 @@ class MainWindow(QMainWindow):
             if param is not None and not self._prompt_run_param(engine, param):
                 return  # operator cancelled the prompt
 
-            prev_state = engine.state
-            engine.state = FlowState.RUNNING
             self._runner_device_controls.set_function_running(start_node_id, True)
             try:
-                runner = engine.get_function_runner(start_node_id)
-                # execute() may run on the flow loop thread (core/flow_loop.py),
-                # so the timeout callback posts its widget update back here.
+                # run_function() flips the engine to RUNNING and back on the
+                # flow loop thread when that is on (core/flow_loop.py), so the
+                # timeout callback posts its widget update back here.
                 gui_loop = asyncio.get_running_loop()
-                completed = await runner.execute(
+                completed = await engine.run_function(
+                    start_node_id,
                     on_timeout=lambda: post_to_loop(
                         gui_loop,
                         lambda: self._runner_device_controls.show_status(
                             "Function is unresponsive — cancelled", level="warn"
                         ),
-                    )
+                    ),
                 )
                 if completed:
                     self._runner_device_controls.clear_status()
             finally:
                 self._runner_device_controls.set_function_running(start_node_id, False)
-                engine.state = prev_state
         except Exception as e:  # noqa: BLE001
-            self._runner_device_controls.show_status(f"Function failed: {e}")
+            self._runner_device_controls.show_status(
+                f"The function stopped with an error ({e}); check the devices it uses"
+            )
         finally:
             self._manual_run_busy = False
 
@@ -4483,19 +5345,24 @@ class MainWindow(QMainWindow):
         built); the tour renders those steps centered with no spotlight rather
         than failing.
         """
-        start_btn: QWidget | None = None
-        toolbar = getattr(self, "_toolbar", None)
-        start_action = getattr(self, "_start_action", None)
-        if toolbar is not None and start_action is not None:
-            start_btn = toolbar.widgetForAction(start_action)
+        # The canvas's Dry run button. This used to be the toolbar's Start, but
+        # that toolbar is never built any more, so the step spotlit nothing.
+        graph = getattr(self, "_graph_view", None)
+        dry_run_btn = graph._overlay.dry_run_btn if graph is not None else None
+        landing = getattr(self, "_landing_page", None)
         return {
+            "landing": landing.findChild(QFrame, "landingCard") if landing is not None else None,
+            "experiment_page": getattr(self, "_experiment_page", None),
+            "tab_bar": getattr(self, "_tab_bar", None),
+            "run_page": getattr(self, "_operator_view", None),
+            "tools_page": getattr(self, "_tools_page", None),
             "node_library": self._node_library_panel,
             "dock_tabs": self._panel_tab_strip("left"),
             "canvas": getattr(self, "_graph_view", None),
             "hardware": self._hardware_panel,
             "properties": self._properties_host,
             "camera": self._camera_panel,
-            "run": start_btn,
+            "run": dry_run_btn,
         }
 
     def _panel_tab_strip(self, side: str) -> QWidget | None:
@@ -4514,6 +5381,18 @@ class MainWindow(QMainWindow):
         """Launch the interactive walkthrough (Help ▸ Replay Tutorial)."""
         from glider.gui.onboarding import start_tour
 
+        # The overlay covers the whole window, Stop included, until Skip / Esc.
+        # (No core yet means nothing can be running: first-run can get here early.)
+        if getattr(self, "_core", None) is not None and self._refuse_while_running(
+            "replay the tutorial"
+        ):
+            return
+        # The walkthrough moves through every page; put the person back on the
+        # one they were on when it ends, rather than stranding them on Tools.
+        # A replay started mid-tour keeps the page the first one started from.
+        stack = getattr(self, "_stack", None)
+        if getattr(self, "_active_tour", None) is None and stack is not None:
+            self._page_before_tour = stack.currentIndex()
         tour = start_tour(self)
         # Lab Setup follows the walkthrough rather than racing it. Gating on the
         # flag alone would never fire: nothing else asks after the tour resolves,
@@ -4521,11 +5400,28 @@ class MainWindow(QMainWindow):
         tour.finished.connect(self._on_tour_finished)
 
     def _on_tour_finished(self) -> None:
-        """Offer the one-time lab setup now the walkthrough has resolved."""
+        """Return to the starting page and offer the one-time lab setup."""
+        # Deferred: a replay started mid-tour finishes this one before it
+        # registers itself, and must not have the page yanked out from under it.
+        QTimer.singleShot(0, self._restore_page_after_tour)
         # Deferred a tick: the overlay is deleteLater'd, and a replay started
         # from the Tutorial button finishes the previous tour before registering
         # itself, so an immediate offer could land on top of the new one.
         QTimer.singleShot(0, self.offer_lab_setup_once)
+
+    def _restore_page_after_tour(self) -> None:
+        """Go back to the page the walkthrough started from, once none is running."""
+        if getattr(self, "_active_tour", None) is not None:
+            return  # a replay took over; it restores at its own end
+        page = getattr(self, "_page_before_tour", None)
+        self._page_before_tour = None
+        stack = getattr(self, "_stack", None)
+        if page is None or stack is None:
+            return
+        if page == PAGE_LANDING:
+            self._show_landing()
+        else:
+            stack.setCurrentIndex(page)
 
     def offer_lab_setup_once(self, settings: QSettings | None = None) -> bool:
         """Show the lab setup form the first time, and never again.
@@ -4601,7 +5497,15 @@ class MainWindow(QMainWindow):
         try:
             from glider.vision.pose.device import diagnose, format_gpu_info, resolve_device
         except Exception as e:  # pragma: no cover - only on a broken vision install
-            QMessageBox.warning(self, "Device Check", f"Diagnostics unavailable: {e}")
+            QMessageBox.warning(
+                self,
+                "Device Check",
+                describe_failure(
+                    "GPU diagnostics are unavailable",
+                    e,
+                    next_step='The vision install looks broken: run pip install "glider[vision]".',
+                ),
+            )
             return
 
         marks = {"ok": "✓", "warn": "⚠", "fail": "✗", "info": "·"}
@@ -4699,7 +5603,18 @@ class MainWindow(QMainWindow):
         """Install the CUDA torch build in the background, then offer a restart."""
         from PySide6.QtWidgets import QProgressDialog
 
+        from glider.plugins.installer import InstallResult
         from glider.vision.gpu_setup import install_cuda_torch
+
+        # The progress window is not modal, so Device Check, the Tools card and
+        # the menu stay live under it. A second click would start a second pip
+        # swapping the same torch at the same time.
+        if getattr(self, "_gpu_install_running", False):
+            QMessageBox.information(
+                self, "Install GPU Support", "GPU support is already being installed."
+            )
+            return
+        self._gpu_install_running = True
 
         progress = QProgressDialog("Installing GPU support…", "", 0, 0, self)
         progress.setWindowTitle("Enable GPU Support")
@@ -4710,9 +5625,15 @@ class MainWindow(QMainWindow):
         progress.show()
 
         async def _install() -> None:
-            result = await install_cuda_torch(
-                driver, on_output=lambda line: progress.setLabelText(line[-120:])
-            )
+            try:
+                result = await install_cuda_torch(
+                    driver, on_output=lambda line: progress.setLabelText(line[-120:])
+                )
+            except Exception as exc:  # noqa: BLE001 - report it; never strand the dialog
+                # The progress window has no Cancel button, so an exception
+                # left here would leave it up for good.
+                logger.exception("Installing GPU support failed")
+                result = InstallResult(ok=False, message=f"The install could not run: {exc}")
             # Dialogs and the restart cannot run inside this task (see
             # _on_install_extra), so they wait for the next turn of the loop.
             QTimer.singleShot(0, lambda: self._after_cuda_torch(progress, result))
@@ -4720,10 +5641,17 @@ class MainWindow(QMainWindow):
         self._run_async(_install())
 
     def _after_cuda_torch(self, progress, result) -> None:
+        self._gpu_install_running = False
         progress.close()
         if not result.ok:
+            text = describe_failure(
+                "Could not install GPU support",
+                result.message,
+                next_step="Check the internet connection, then try again. "
+                "Show Details has the installer's output.",
+            )
             box = QMessageBox(
-                QMessageBox.Icon.Warning, "GPU support not installed", result.message, parent=self
+                QMessageBox.Icon.Warning, "GPU support not installed", text, parent=self
             )
             if result.output:
                 box.setDetailedText(result.output[-8000:])
@@ -4756,14 +5684,26 @@ class MainWindow(QMainWindow):
     def _on_undo(self) -> None:
         command = self._undo_stack.undo()
         if command:
+            self._sync_properties_panel()
             self._show_status_message(f"Undo: {command.description()}", 2000)
             self._update_undo_redo_actions()
 
     def _on_redo(self) -> None:
         command = self._undo_stack.redo()
         if command:
+            self._sync_properties_panel()
             self._show_status_message(f"Redo: {command.description()}", 2000)
             self._update_undo_redo_actions()
+
+    def _sync_properties_panel(self) -> None:
+        """Keep the properties form describing a node that is still there."""
+        if self._node_editor is not None:
+            self._node_editor.sync_properties_panel()
+
+    def _clear_properties_panel(self) -> None:
+        """Drop the properties form: its node belonged to the replaced graph."""
+        if self._node_editor is not None:
+            self._node_editor.clear_properties_panel()
 
     def _update_undo_redo_actions(self) -> None:
         if hasattr(self, "_undo_action"):
@@ -4823,6 +5763,10 @@ class MainWindow(QMainWindow):
         if not self._check_save():
             event.ignore()
             return
+        # Saved, or the user chose Don't Save: a clean exit leaves no recovery.
+        if getattr(self, "_autosave", None) is not None:
+            self._autosave.stop()
+            self._autosave.discard()
 
         if self._device_control_panel:
             self._device_control_panel.stop_polling()
@@ -4846,7 +5790,7 @@ class MainWindow(QMainWindow):
             try:
                 self._camera_panel.close()
             except Exception:
-                pass
+                logger.debug("Camera panel close failed during shutdown", exc_info=True)
 
         async def _drain_and_shutdown() -> None:
             pending = [t for t in self._pending_tasks if not t.done()]

@@ -3,15 +3,22 @@
 #
 #   irm https://raw.githubusercontent.com/LaingLab/glider/main/install.ps1 | iex
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/LaingLab/glider/main/install.ps1))) -Extra vision,behavior
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/LaingLab/glider/main/install.ps1))) -Channel dev
 #
 # It goes in ~\glider unless $env:GLIDER_DIR says otherwise. Run it again to
 # update; pass every -Extra you want each time, since extras not named are removed.
+# -Channel dev installs the dev preview (default: main). Run again without
+# -Channel to update whichever branch the install is on; GLIDER's own updater
+# follows that branch too.
 # GLIDER starts once it is installed; set $env:GLIDER_NO_LAUNCH=1 to skip that.
-param([string[]]$Extra = @())
+param(
+    [string[]]$Extra = @(),
+    [ValidateSet("main", "dev")][string]$Channel
+)
 
 # Everything happens inside a function: `irm | iex` runs a script in the
 # caller's own session, and the settings below must not leak into it.
-function Install-Glider([string[]]$Extra) {
+function Install-Glider([string[]]$Extra, [string]$Channel) {
     $ErrorActionPreference = "Stop"
     $repo = "https://github.com/LaingLab/glider.git"
     $dir = if ($env:GLIDER_DIR) { $env:GLIDER_DIR } else { Join-Path $HOME "glider" }
@@ -47,14 +54,33 @@ function Install-Glider([string[]]$Extra) {
         Update-Path
     }
 
-    if (Test-Path (Join-Path $dir ".git")) {
+    if ((Test-Path (Join-Path $dir ".git")) -and $Channel) {
+        Say "Updating $dir on $Channel"
+        # A single-branch clone fetches only its own branch, and will not track
+        # one outside its fetch refspec, so add the channel to it.
+        $fetch = (& git -C $dir config --get-all remote.origin.fetch) -join "`n"
+        if (-not ($fetch.Contains("refs/heads/*:") -or $fetch.Contains("refs/heads/${Channel}:"))) {
+            Run git -C $dir remote set-branches --add origin $Channel
+        }
+        Run git -C $dir fetch origin
+        & git -C $dir show-ref --verify -q "refs/heads/$Channel"
+        if ($LASTEXITCODE -eq 0) {
+            Run git -C $dir checkout -q $Channel
+            Run git -C $dir branch -q "--set-upstream-to=origin/$Channel"
+        } else {
+            Run git -C $dir checkout -q -b $Channel --track "origin/$Channel"
+        }
+        Run git -C $dir pull --ff-only origin $Channel
+    } elseif (Test-Path (Join-Path $dir ".git")) {
+        # No -Channel: stay on whichever branch the install is on.
         Say "Updating $dir"
         Run git -C $dir pull --ff-only
     } elseif (Test-Path $dir) {
         throw "$dir already exists and is not a GLIDER checkout. Set `$env:GLIDER_DIR to install somewhere else."
     } else {
         Say "Downloading GLIDER into $dir"
-        Run git clone $repo $dir
+        $branch = if ($Channel) { $Channel } else { "main" }
+        Run git clone --branch $branch $repo $dir
     }
 
     Say "Installing GLIDER's Python packages"
@@ -69,19 +95,26 @@ function Install-Glider([string[]]$Extra) {
 
     Say "Checking the install"
     & uv run --directory $dir glider doctor
-    $healthy = $LASTEXITCODE -eq 0
-    if ($healthy) {
+    # doctor: 0 all good, 1 an optional extra is broken (GLIDER still runs),
+    # 2 GLIDER itself cannot start.
+    $doctor = $LASTEXITCODE
+    $canStart = $doctor -eq 0 -or $doctor -eq 1
+    if ($doctor -eq 0) {
         Say "Done. Start GLIDER with:"
+    } elseif ($canStart) {
+        Say "Installed. doctor found problems (above) in optional features; GLIDER runs without them. Start it with:"
     } else {
-        Say "Installed, but doctor found problems (above). Once they are fixed, start GLIDER with:"
+        Say "Installed, but GLIDER cannot start until the problems above are fixed. Then start it with:"
     }
     Write-Host "    cd $dir; uv run glider"
     Write-Host "or search for GLIDER in the Start Menu."
 
     # Open it, so the install ends in the app rather than in a terminal (#219).
     # pythonw, as the Start Menu shortcut uses: no console window behind it.
-    # Not when doctor failed, since it would only fail again, out of sight.
-    if ($healthy -and $env:GLIDER_NO_LAUNCH -ne "1") {
+    # Also when doctor only found a broken extra or no FFmpeg (LL-58): those
+    # leave GLIDER usable. Not when the core is broken, since it would only
+    # fail again, out of sight.
+    if ($canStart -and $env:GLIDER_NO_LAUNCH -ne "1") {
         $pythonw = Join-Path $dir ".venv\Scripts\pythonw.exe"
         if (Test-Path $pythonw) {
             Say "Starting GLIDER"
@@ -90,4 +123,5 @@ function Install-Glider([string[]]$Extra) {
     }
 }
 
-Install-Glider $Extra
+# ValidateSet ignores case, and a git branch name does not.
+Install-Glider $Extra ("$Channel".ToLower())

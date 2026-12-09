@@ -114,3 +114,17 @@ async def test_the_cv_processors_zone_updates_reach_the_bus():
         callback(states)
 
     assert seen == [states]
+
+
+async def test_enter_decided_before_stop_does_not_fire_after_it():
+    """The update arrives on the CV thread; stop() runs on the flow loop
+    before the posted On Enter gets its turn."""
+    bus = LiveSignalBus()
+    node = await _started(bus)
+
+    # Decided and posted, but the loop has not run it yet when stop() does.
+    node.update_zone_state(True, 1)
+    await node.stop()
+    await _settle()
+
+    assert node.fired == []

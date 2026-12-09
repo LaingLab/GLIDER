@@ -46,7 +46,7 @@ if sys.argv[1:2] == ["_splash"]:
 if sys.platform == "win32" and os.environ.get("GLIDER_SKIP_TORCH_PRELOAD") != "1":
     try:
         import torch  # noqa: F401  (imported for its DLL-load side effect)
-    except Exception:
+    except Exception:  # noqa: S110 - torch is optional; this import only fixes DLL load order
         pass
 
 # `glider doctor` is dispatched here: after the torch preload, so it loads
@@ -265,6 +265,20 @@ async def init_glider(
     return core
 
 
+def _start_kiosk(window: "MainWindow") -> None:
+    """Runner mode is the Pi appliance: last experiment, cut-off runs, USB sticks.
+
+    Best-effort, like the rest of start-up: a kiosk folder that cannot be read
+    must not keep the runner from coming up.
+    """
+    try:
+        from glider.kiosk import KioskState, default_usb_roots
+
+        window.start_kiosk(KioskState(), default_usb_roots())
+    except Exception:
+        logger.warning("Kiosk start-up failed", exc_info=True)
+
+
 def create_main_window(
     app: QApplication,
     core: "GliderCore",
@@ -305,6 +319,7 @@ def create_main_window(
     if is_runner:
         stylesheet = get_touch_stylesheet()
         window.switch_to_runner()
+        _start_kiosk(window)
         logger.info("Starting in Runner mode")
     else:
         stylesheet = get_desktop_stylesheet()
@@ -395,8 +410,13 @@ def main() -> int:
 
     # Setup logging
     setup_logging(args.debug)
+    # One file per launch under ~/.glider/logs (LL-43): stdout is a console
+    # nobody has open in a packaged build.
+    from glider.log_files import start_session_log
 
-    logger.info("Starting GLIDER...")
+    log_path = start_session_log()
+
+    logger.info("Starting GLIDER... (log file: %s)", log_path)
 
     # Tell Windows we're GLIDER, not python.exe. Must come before QApplication
     # is constructed so the taskbar entry is tagged correctly on first paint.
@@ -468,6 +488,18 @@ def main() -> int:
                     force_mode = "runner"
 
                 window = create_main_window(app, core, force_mode)
+
+                # A slot or task exception is logged and shown once instead of
+                # printed to a console nobody reads. It stops nothing.
+                from glider.gui.error_notice import UnexpectedErrorNotice
+
+                error_notice = UnexpectedErrorNotice(
+                    lambda title, text: window.show_unexpected_error_notice(
+                        title, text, summary=error_notice.summary
+                    ),
+                    parent=app,
+                )
+                error_notice.install(asyncio.get_running_loop())
 
                 def _after_window_shown() -> None:
                     """Packaging phase-1 wiring, run once the window is up.
@@ -596,6 +628,7 @@ def run_sync_fallback(app: QApplication, args: argparse.Namespace) -> int:
     if is_runner:
         app.setStyleSheet(get_touch_stylesheet())
         window.switch_to_runner()
+        _start_kiosk(window)
     else:
         app.setStyleSheet(get_desktop_stylesheet())
         if not window.is_on_landing():  # see create_main_window

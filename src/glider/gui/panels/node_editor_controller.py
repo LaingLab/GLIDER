@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QSpinBox,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -115,6 +116,9 @@ class NodeEditorController(QObject):
 
         # Properties dock reference (set by MainWindow)
         self._properties_dock = None
+        # The node whose form is on show, so it can be dropped when that node
+        # goes away rather than keep writing to whatever now has its id.
+        self._shown_node_id: str | None = None
 
     @property
     def _session(self):
@@ -138,6 +142,42 @@ class NodeEditorController(QObject):
     def set_zone_configuration(self, config: "ZoneConfiguration") -> None:
         """Set the zone configuration."""
         self._zone_config = config
+
+    @property
+    def shown_node_id(self) -> str | None:
+        """The node whose properties form is on show, if any."""
+        return self._shown_node_id
+
+    def clear_properties_panel(self) -> None:
+        """Put the "select a node" placeholder back in the properties panel.
+
+        For whenever the node on show is gone: a form left up keeps writing
+        ``update_node_state`` calls by id, which land on a same-id node in a
+        newly opened file, or nowhere.
+        """
+        self._shown_node_id = None
+        if self._properties_dock is None:
+            return
+        placeholder = QWidget()
+        layout = QVBoxLayout(placeholder)
+        layout.addWidget(QLabel("Select a node to view properties"))
+        layout.addStretch()
+        self._properties_dock.setWidget(placeholder)
+
+    def sync_properties_panel(self) -> None:
+        """Rebuild the form on show from the session, or clear it if its node went.
+
+        After an undo/redo the node may be gone, or back with a different
+        config than the one the form was built from.
+        """
+        node_id = self._shown_node_id
+        if node_id is None:
+            return
+        session = self._session
+        if node_id in self._graph_view.nodes and session and session.get_node(node_id):
+            self._update_properties_panel(node_id)
+        else:
+            self.clear_properties_panel()
 
     def setup_node_ports(self, node_item, node_type: str) -> None:
         """Set up input/output ports for a node based on its type."""
@@ -189,6 +229,95 @@ class NodeEditorController(QObject):
                 node_item.add_output_port(port_name[1:], PortType.EXEC)
             else:
                 node_item.add_output_port(port_name, PortType.DATA)
+
+        # Hovering a port says what it carries, from the node's own definition.
+        # A row of bare names like Active / Behavior / Visible otherwise reads
+        # as settings rather than values you can wire onward (LL-59).
+        ins, outs = NodeEditorController._port_descriptions(nt)
+        for port in getattr(node_item, "input_ports", ()):
+            if ins.get(port.name):
+                port.setToolTip(ins[port.name])
+        for port in getattr(node_item, "output_ports", ()):
+            if outs.get(port.name):
+                port.setToolTip(outs[port.name])
+
+    @staticmethod
+    def _port_descriptions(node_type: str) -> tuple[dict[str, str], dict[str, str]]:
+        """``{port name: description}`` for inputs and outputs, if defined."""
+        from glider.core.flow_engine import FlowEngine
+
+        node_class = FlowEngine.get_node_class(node_type)
+        definition = getattr(node_class, "definition", None) if node_class else None
+        if definition is None:
+            return {}, {}
+
+        def _map(ports):
+            out = {}
+            for p in ports:
+                text = getattr(p, "description", "") or ""
+                kind = "exec" if p.port_type.name == "EXEC" else "value"
+                out[p.name] = f"{p.name} ({kind}): {text}" if text else ""
+            return out
+
+        return _map(definition.inputs), _map(definition.outputs)
+
+    # --- What each node is bound to, shown on its face ---
+
+    def subtitle_for(self, config) -> tuple[str, bool]:
+        """The line under a node's title, and whether it flags a problem.
+
+        * a bound device: its name, so a graph says which LED or pump each
+          node drives without clicking through them;
+        * a node that needs a device and has none: "No device", as a warning;
+        * Behavior Input: which behaviour (and animal) it watches.
+        """
+        session = self._session
+        state = config.state or {}
+        if config.device_id:
+            device = session.get_device(config.device_id) if session else None
+            if device is None:
+                hw = getattr(self, "_hardware_manager", None)
+                device = hw.get_device(config.device_id) if hw is not None else None
+            if device is None:
+                return f"{config.device_id} (missing)", True
+            return getattr(device, "name", "") or config.device_id, False
+        if config.node_type == "BehaviorInput":
+            behavior = (state.get("target_behavior") or "").strip()
+            if not behavior:
+                return "No behavior set", True
+            animal = (state.get("animal") or "").strip()
+            return (f"Watches: {behavior} · {animal}" if animal else f"Watches: {behavior}"), False
+        if self._takes_device(config.node_type):
+            return "No device", True
+        return "", False
+
+    def refresh_node_subtitles(self, node_id: str | None = None) -> None:
+        """Update the subtitle on one node, or on every node in the graph."""
+        session = self._session
+        graph = getattr(self, "_graph_view", None)
+        if session is None or graph is None:
+            return
+        items = getattr(graph, "nodes", {})
+        ids = [node_id] if node_id else list(items)
+        for nid in ids:
+            item = items.get(nid)
+            config = session.get_node(nid)
+            if item is None or config is None or not hasattr(item, "set_subtitle"):
+                continue
+            before = item.subtitle
+            text, warn = self.subtitle_for(config)
+            item.set_subtitle(text, warn=warn)
+            if item.subtitle != before and hasattr(graph, "refresh_wires"):
+                graph.refresh_wires(nid)
+
+    #: Built-ins that take a device but predate the REQUIRES_DEVICE flag.
+    DEVICE_NODE_TYPES = frozenset(
+        {"Output", "Input", "WaitForInput", "MotorGovernor", "DeviceAction"}
+    )
+
+    def _takes_device(self, node_type: str) -> bool:
+        """Whether this node type is offered a device selector."""
+        return node_type in self.DEVICE_NODE_TYPES or self._node_requires_device(node_type)
 
     @staticmethod
     def _node_requires_device(node_type: str) -> bool:
@@ -249,6 +378,7 @@ class NodeEditorController(QObject):
                 continue  # the other end is gone too; its own undo restores it
             if session:
                 session.add_connection(copy.deepcopy(conn))
+        self.refresh_node_subtitles(config.id)
         self.flow_functions_changed.emit()
 
     # --- Node graph event handlers ---
@@ -318,6 +448,7 @@ class NodeEditorController(QObject):
         )
         if session:
             session.add_node(node_config)
+        self.refresh_node_subtitles(node_id)
 
         command = CreateNodeCommand(self, node_config, display_name)
         self._undo_stack.push(command)
@@ -344,6 +475,8 @@ class NodeEditorController(QObject):
             command = DeleteNodeCommand(self, node_config, node_item.node_type, connections)
             self._undo_stack.push(command)
             self.undo_redo_changed.emit()
+        if node_id == self._shown_node_id:
+            self.clear_properties_panel()
 
         self.status_message.emit(f"Deleted node: {node_id}", 2000)
 
@@ -468,9 +601,7 @@ class NodeEditorController(QObject):
         # class says so. The list is the built-ins that predate the flag;
         # anything else -- including every plugin node -- declares
         # REQUIRES_DEVICE and is offered the same selector.
-        if node_type in ["Output", "Input", "WaitForInput", "MotorGovernor", "DeviceAction"] or (
-            self._node_requires_device(node_type)
-        ):
+        if self._takes_device(node_type):
             self._add_section_header(props_layout, "DEVICE")
             device_combo = QComboBox()
             device_combo.addItem("-- Select Device --", None)
@@ -504,12 +635,19 @@ class NodeEditorController(QObject):
                         try:
                             action_combo.addItems(list(dev.actions.keys()))
                         except Exception:
-                            pass
+                            logger.debug(
+                                "Could not list actions for device %s", bound_id, exc_info=True
+                            )
                 saved_action = ""
                 if node_config and node_config.state:
                     saved_action = node_config.state.get("action_name", "")
                 if saved_action:
                     action_combo.setCurrentText(saved_action)
+                else:
+                    # addItems selected the device's first action, which the
+                    # node does not have: it runs "No action specified". Show
+                    # the empty action the node actually holds.
+                    action_combo.setCurrentIndex(-1)
                 action_combo.currentTextChanged.connect(
                     lambda txt, nid=node_id: self._on_node_property_changed(nid, "action_name", txt)
                 )
@@ -719,9 +857,10 @@ class NodeEditorController(QObject):
                 pwm_spin.setRange(lo, hi)
                 if spec is not None:
                     pwm_spin.setSingleStep(max(1, spec.step))
-                saved_value = 0
+                # With nothing saved the node writes its own default (1), not 0.
+                saved_value = 1
                 if node_config and node_config.state:
-                    saved_value = node_config.state.get("value", 0)
+                    saved_value = node_config.state.get("value", 1)
                 pwm_spin.setValue(int(saved_value))
                 pwm_spin.valueChanged.connect(
                     lambda val, nid=node_id: self._on_node_property_changed(nid, "value", val)
@@ -1326,6 +1465,7 @@ class NodeEditorController(QObject):
             self._render_node_schema(node_id, node_type, node_config, props_layout)
 
         self._properties_dock.setWidget(props_widget)
+        self._shown_node_id = node_id
 
     def _on_node_device_changed(self, node_id: str, device_id: str) -> None:
         """Handle device selection change for a node."""
@@ -1354,6 +1494,7 @@ class NodeEditorController(QObject):
                         runtime_node.unbind_device()
                         logger.info(f"Unbound device from runtime node {node_id}")
 
+                self.refresh_node_subtitles(node_id)
                 self._update_properties_panel(node_id)
 
     def _render_node_schema(self, node_id, node_type, node_config, props_layout) -> None:
@@ -1439,6 +1580,7 @@ class NodeEditorController(QObject):
         if session:
             session.update_node_state(node_id, {prop_name: value})
             logger.info(f"Node {node_id} property '{prop_name}' changed to: {value}")
+            self.refresh_node_subtitles(node_id)
 
             if prop_name == "function_name":
                 self.flow_functions_changed.emit()

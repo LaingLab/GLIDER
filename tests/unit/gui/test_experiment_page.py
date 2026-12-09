@@ -184,12 +184,15 @@ def test_new_experiment_drops_the_shared_editor_too(qtbot, main_window_factory):
     window = main_window_factory(desktop_mode=True)
     window.show()
     window._show_experiment_tab()
-    assert window._experiment_details is not None
+    old = window._experiment_details
+    assert old is not None
 
     window._on_new()
 
-    assert window._experiment_details is None
-    assert window._experiment_detail_widgets is None
+    # Still on the tab, so it is rebuilt at once (LL-107) -- but around a new
+    # editor bound to the new session, never the old one.
+    assert window._experiment_details is not old
+    assert window._experiment_details._session is window.core.session
 
 
 def test_every_rail_entry_has_its_own_glyph(qtbot):
@@ -220,11 +223,15 @@ def test_new_experiment_resets_the_tab(qtbot, main_window_factory):
     window.show()
     window.switch_to_builder()
     window._show_experiment_tab()
-    assert window._experiment_page.built_sections()
+    before = dict(window._experiment_page.built_sections())
+    assert before
 
     window._on_new()
 
-    assert window._experiment_page.built_sections() == {}
+    # The old sections are gone; the tab, still on show, rebuilt its current
+    # one rather than going blank (LL-107).
+    after = window._experiment_page.built_sections()
+    assert after and not any(after[k] is before.get(k) for k in after)
 
 
 # ------------------------------------------------------------ plugins section

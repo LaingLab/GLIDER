@@ -49,6 +49,7 @@ from glider.analysis import (
     plot_velocity,
     plot_zone_dwell,
 )
+from glider.core.error_text import describe_failure
 from glider.gui.panels.analysis.plot_widgets import MplCanvas
 
 logger = logging.getLogger(__name__)
@@ -89,7 +90,11 @@ class AnalysisPanel(QWidget):
             QMessageBox.warning(
                 self,
                 "Load failed",
-                f"Could not load recording from:\n{directory}\n\n{type(e).__name__}: {e}",
+                describe_failure(
+                    f"Could not load the recording in {directory}",
+                    e,
+                    next_step="Pick the run folder that holds the recording's CSV files.",
+                ),
             )
             return False
 

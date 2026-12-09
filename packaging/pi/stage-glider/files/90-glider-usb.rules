@@ -1,0 +1,24 @@
+# /etc/udev/rules.d/90-glider-usb.rules  (GLIDER OS, LL-68)
+#
+# Mount every filesystem on a USB stick read-only at
+# /media/glider-usb/<kernel name> (sda1, sdb, ...), readable by the glider
+# user, so the kiosk can load .glider files from it. Read-only means pulling
+# the stick out at any moment cannot corrupt it.
+#
+# The mount itself is done by PID 1 through systemd-mount (see
+# glider-usb-mount): udev's own mount namespace is private on bookworm, and a
+# mount made there would be invisible to everyone else. The mount unit is bound
+# to the device, so unplugging the stick unmounts it.
+#
+# UDISKS_IGNORE keeps udisks2 (and the desktop's automounter on top of it) away
+# from these devices: otherwise it would mount the stick a second time,
+# read-write, and pop a "removable medium inserted" window over the kiosk.
+
+SUBSYSTEM!="block", GOTO="glider_usb_end"
+ENV{ID_BUS}!="usb", GOTO="glider_usb_end"
+
+ACTION=="add", ENV{ID_FS_USAGE}=="filesystem", ENV{UDISKS_IGNORE}="1", \
+    RUN{program}+="/usr/local/sbin/glider-usb-mount add %k"
+ACTION=="remove", RUN{program}+="/usr/local/sbin/glider-usb-mount remove %k"
+
+LABEL="glider_usb_end"

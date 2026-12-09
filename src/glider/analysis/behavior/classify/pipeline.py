@@ -22,6 +22,7 @@ Press ``q`` or ``ESC`` in the display window to stop early.
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 from dataclasses import dataclass, field
@@ -40,6 +41,8 @@ from glider.analysis.behavior.classify.threads import (
 )
 from glider.analysis.behavior.model import BehaviorModel
 
+logger = logging.getLogger(__name__)
+
 
 def _is_hybrid_bundle(path) -> bool:
     """Whether ``path`` is a HybridModel save rather than a plain bundle."""
@@ -50,6 +53,15 @@ def _is_hybrid_bundle(path) -> bool:
     except Exception:
         return False
     return isinstance(payload, dict) and payload.get("kind") == "hybrid"
+
+
+def _is_torch_archive(path) -> bool:
+    import zipfile
+
+    try:
+        return zipfile.is_zipfile(path)
+    except OSError:
+        return False
 
 
 def _load_behavior_model(path):
@@ -69,8 +81,14 @@ def _load_behavior_model(path):
         from glider.analysis.behavior.sequence import SequenceModel
 
         return SequenceModel.load(path)
-    except Exception:
-        pass
+    except Exception as e:
+        # A torch save that is a CNN bundle but would not load (torch/numpy
+        # version skew, a truncated file) is reported as itself. Falling
+        # through would show only the joblib loader's complaint about a file
+        # that was never a joblib bundle. torch saves are zip archives and
+        # joblib ones are not, which is what tells the two apart.
+        if _is_torch_archive(path) and "is not a CNN sequence bundle" not in str(e):
+            raise ValueError(f"could not load the CNN sequence bundle {path}: {e}") from e
     try:
         return BehaviorModel.load(path)
     except Exception:
@@ -564,7 +582,9 @@ class LiveInferencePipeline:
             for t in threads:
                 t.join(timeout=2.0)
             # Surface any per-thread errors so the user knows what
-            # broke instead of staring at a silent exit.
+            # broke instead of staring at a silent exit. Logged, not
+            # printed: in the GUI stdout is a console nobody reads, and
+            # the log file is where a bug report looks (LL-43).
             for t in (
                 self.producer,
                 self.tracker,
@@ -573,7 +593,7 @@ class LiveInferencePipeline:
             ):
                 err = getattr(t, "error", None)
                 if err:
-                    print(f"[{t.name}] error: {err}")
+                    logger.error("Live inference thread %s failed: %s", t.name, err)
 
     def stop(self) -> None:
         """Signal all threads to exit cleanly. Safe to call from any thread."""
@@ -608,6 +628,6 @@ def _probe_display() -> tuple[bool, str]:
     except Exception as e:  # noqa: BLE001 - cv2.error or anything else
         try:
             cv2.destroyAllWindows()
-        except Exception:
+        except Exception:  # noqa: S110 - best-effort cleanup; the original error is returned below
             pass
         return False, str(e)

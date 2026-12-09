@@ -33,6 +33,7 @@ DLC ignore the extra file.
 from __future__ import annotations
 
 import json
+import os
 import warnings
 from pathlib import Path
 from typing import Any
@@ -40,6 +41,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from glider.core.fileio import atomic_write_bytes
 from glider.vision.pose.core import PoseData
 from glider.vision.pose.tracks import PoseTracks
 
@@ -126,6 +128,16 @@ def write_pose_meta(pose: PoseData, csv_path: str | Path) -> Path:
     size = pose.metadata.get("body_size") if pose.metadata else None
     if size:
         payload["body_size"] = size
+    # Which model file produced it. Every GLIDER-trained model is best.pt or
+    # model.onnx, so the CSV's name cannot tell two of them apart; batch
+    # resume reads this to notice an output tracked with a different model.
+    model = pose.metadata.get("model") if pose.metadata else None
+    if model:
+        payload["model"] = model
+    # A video that stopped decoding early: why the CSV is short.
+    decode = pose.metadata.get("decode_warning") if pose.metadata else None
+    if decode:
+        payload["decode_warning"] = decode
     return _write_meta_payload(payload, csv_path)
 
 
@@ -229,8 +241,11 @@ def _build_dataframe(pose: PoseData) -> pd.DataFrame:
 #: pose data to analyse. Lives here because two separate discovery paths need
 #: it and they drifted apart once already: find_pose_csv excluded _raw while
 #: the cohort collector did not, so every session was pooled twice and each
-#: animal's weight in the percentiles was silently halved.
-NOT_POSE_SUFFIXES = ("_raw", "_annotations", "_ungated", "_identity")
+#: animal's weight in the percentiles was silently halved. ``_all_animals`` is
+#: the multi-animal export (``gui/pose_batch/export_actions.py``): it is every
+#: animal at once, so a reader expecting one animal's pose must not find it.
+MULTI_ANIMAL_EXPORT_SUFFIX = "_all_animals"
+NOT_POSE_SUFFIXES = ("_raw", "_annotations", "_ungated", "_identity", MULTI_ANIMAL_EXPORT_SUFFIX)
 
 
 def to_dlc_csv(pose: PoseData, path: str | Path, *, write_meta: bool = True) -> Path:
@@ -241,11 +256,20 @@ def to_dlc_csv(pose: PoseData, path: str | Path, *, write_meta: bool = True) -> 
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    df = _build_dataframe(pose)
-    df.to_csv(path)
+    _write_csv_atomic(_build_dataframe(pose), path)
     if write_meta:
         write_pose_meta(pose, path)
     return path
+
+
+def _write_csv_atomic(df: pd.DataFrame, path: Path) -> None:
+    """``df.to_csv(path)``, but never leaving a truncated file behind.
+
+    Written in place, a full disk, a dropped share or a killed app left half a
+    CSV that batch resume then skipped as finished and ``from_dlc_csv`` loaded
+    without complaint. The bytes are the same: pandas writes ``os.linesep``.
+    """
+    atomic_write_bytes(path, df.to_csv(lineterminator=os.linesep).encode("utf-8"))
 
 
 def to_dlc_h5(pose: PoseData, path: str | Path, *, key: str = "df_with_missing") -> Path:
@@ -432,7 +456,7 @@ def to_dlc_csv_multi(tracks: PoseTracks, path: str | Path, *, write_meta: bool =
     """Write N animals as one DeepLabCut CSV, plus its sidecar."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    _build_dataframe_multi(tracks).to_csv(path)
+    _write_csv_atomic(_build_dataframe_multi(tracks), path)
     if write_meta:
         write_tracks_meta(tracks, path)
     return path

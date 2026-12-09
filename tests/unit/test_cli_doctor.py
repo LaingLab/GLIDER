@@ -85,7 +85,8 @@ def test_a_package_missing_its_own_dependency_is_broken_not_absent(capsys, monke
 def test_core_missing_is_a_failure_not_an_option(capsys, monkeypatch):
     missing = ModuleNotFoundError("No module named 'PySide6'", name="PySide6")
     monkeypatch.setattr("importlib.import_module", _imports_except({"PySide6.QtWidgets": missing}))
-    assert run_doctor() == 1
+    # 2, not 1: the installers open GLIDER on 1 and must not on this.
+    assert run_doctor() == 2
     out = capsys.readouterr().out
     assert "[FAIL] Core" in out
     assert "PySide6.QtWidgets is not installed" in out
@@ -180,7 +181,7 @@ def test_it_runs_when_qt_will_not_load(argv):
     )
     assert "[FAIL] Core" in result.stdout, result.stderr
     assert "PySide6" in result.stdout
-    assert result.returncode == 1
+    assert result.returncode == 2
 
 
 # ---------------------------------------------------------------------------
@@ -212,3 +213,19 @@ def test_core_lists_only_what_glider_itself_requires():
 def test_every_stack_is_well_formed(label, extra, modules):
     assert label.strip()
     assert modules, f"{label} lists no modules"
+
+
+def test_a_broken_extra_still_lets_glider_start(capsys, monkeypatch):
+    """1, not 2: a broken optional stack must not stop the installer opening GLIDER."""
+    broken = ImportError("DLL load failed while importing _sounddevice")
+    monkeypatch.setattr("importlib.import_module", _imports_except({"sounddevice": broken}))
+    assert run_doctor() == 1
+    assert "[FAIL] Audio" in capsys.readouterr().out
+
+
+def test_the_report_names_the_log_folder(capsys, monkeypatch, tmp_path):
+    """LL-43: where to find the log, for anyone reading a pasted report."""
+    monkeypatch.setattr("importlib.import_module", lambda name: object())
+    monkeypatch.setattr("glider.log_files.log_dir", lambda: tmp_path / "logs")
+    run_doctor()
+    assert f"Logs: {tmp_path / 'logs'}" in capsys.readouterr().out

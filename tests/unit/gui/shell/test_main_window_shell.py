@@ -212,21 +212,6 @@ def test_the_analysis_dock_does_not_linger_over_the_operator_view(
     assert dock.isVisible()
 
 
-def test_switch_to_desktop_mode_brings_the_analysis_dock_back_too(
-    qtbot, main_window_factory, monkeypatch, tmp_path
-):
-    """The dashboard's own "switch to desktop" button bypasses
-    switch_to_builder, exactly as it does for the camera."""
-    window = _builder(main_window_factory)
-    dock = _open_analysis_dock(window, monkeypatch, tmp_path)
-
-    window._toggle_view()
-    assert not dock.isVisible()
-
-    window._switch_to_desktop_mode()
-    assert dock.isVisible()
-
-
 def test_an_analysis_dock_the_user_closed_stays_closed(
     qtbot, main_window_factory, monkeypatch, tmp_path
 ):
@@ -265,18 +250,6 @@ def test_nothing_lingers_over_the_operator_view(qtbot, main_window_factory):
     assert window._properties_host.isVisible()  # the right panel's first tab
 
 
-def test_switch_to_desktop_mode_leaves_the_builder_showing(qtbot, main_window_factory):
-    """The dashboard's own "switch to desktop" button bypasses switch_to_builder."""
-    window = _builder(main_window_factory)
-    window._toggle_view()  # F11 into the dashboard
-    assert not window._builder_view.isVisible()
-
-    window._switch_to_desktop_mode()
-    assert window._stack.currentIndex() == 0
-    assert window._builder_view.isVisible()
-    assert window._node_library_panel.isVisible()
-
-
 # ---------------------------------------------------------------- the camera
 
 
@@ -300,23 +273,6 @@ def test_camera_survives_builder_dashboard_builder(qtbot, main_window_factory):
 
     shell.right.set_current("camera")
     assert camera.isVisible()
-
-
-def test_camera_returns_to_the_builder_from_runner_mode(qtbot, main_window_factory):
-    """Runner -> desktop must land the single panel in the shell, twice over."""
-    window = main_window_factory(desktop_mode=False)  # runner: no builder panels yet
-    window.show()
-    camera = window._camera_panel
-
-    window._switch_to_desktop_mode()  # first: builds the panels
-    assert _is_descendant(camera, window._builder_view.right)
-
-    window.switch_to_runner()
-    assert _is_descendant(camera, window._pi_run_page.camera_slot)
-
-    window._switch_to_desktop_mode()  # repeat: panels exist, camera must still move
-    assert _is_descendant(camera, window._builder_view.right)
-    assert window._camera_panel is camera
 
 
 # ------------------------------------------------------------ the View menu
@@ -979,12 +935,26 @@ def test_the_builder_layout_survives_a_restart(qtbot, main_window_factory, tmp_p
     assert second._builder_view.right.current_key() == "camera"
 
 
-def test_board_drop_dialog_does_not_spin_a_nested_event_loop(qtbot, main_window_factory):
+def test_board_drop_dialog_does_not_spin_a_nested_event_loop(
+    qtbot, main_window_factory, monkeypatch
+):
     """It is reached from inside an asyncio task step (a board write noticing
     the drop). exec() there makes asyncio refuse to step every other task --
-    the flow, the pause, the recorder -- which is the reported unplug "crash".
-    Returning at all proves no nested loop: exec() would block this test."""
+    the flow, the pause, the recorder -- which is the reported unplug "crash"."""
+    from PySide6 import QtWidgets
     from PySide6.QtWidgets import QDialog
+
+    # A regression must fail, not hang the suite in a modal loop nobody
+    # closes. PySide6 ignores exec patched onto the class itself (see
+    # capture_menu_exec), so the module's QDialog becomes a subclass whose
+    # exec refuses; the method imports QDialog locally and picks it up.
+    class _NoExecDialog(QDialog):
+        def exec(self):
+            raise AssertionError("the board-drop dialog ran a nested exec() loop")
+
+        exec_ = exec
+
+    monkeypatch.setattr(QtWidgets, "QDialog", _NoExecDialog)
 
     window = _builder(main_window_factory)
     window._show_hardware_disconnection_dialog("a", BoardConnectionState.DISCONNECTED)

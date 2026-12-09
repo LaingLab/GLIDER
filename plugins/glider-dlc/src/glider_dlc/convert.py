@@ -111,8 +111,44 @@ def find_dlc_config(folder: Path | str) -> Path | None:
     Path-only, so GLIDER can ask about a folder without importing anything.
     Searched at the top level first and then downwards, because a researcher
     may point at either the ``train`` folder itself or the project above it.
+
+    A project folder can hold several training runs (shuffles, iterations).
+    The one with the most recently written snapshot wins: it is the run the
+    researcher last trained, where the alphabetically first path would quietly
+    convert ``shuffle1`` over a newer ``shuffle2``. A config in *folder* itself
+    always wins -- pointing at a ``train`` folder is choosing that run.
     """
-    return next(_walk(Path(folder), "pytorch_config.yaml"), None)
+    folder = Path(folder)
+    configs = list(_walk(folder, "pytorch_config.yaml"))
+    if not configs:
+        return None
+    if configs[0].parent == folder or len(configs) == 1:
+        return configs[0]
+
+    def newest_snapshot(config: Path) -> float:
+        times = [p.stat().st_mtime for p in _snapshots_in(config.parent)]
+        return max(times, default=float("-inf"))
+
+    # max() keeps the first of equals, and _walk yields in a stable order.
+    return max(configs, key=newest_snapshot)
+
+
+def _snapshots_in(root: Path) -> list[Path]:
+    """The pose-model snapshots in *root*.
+
+    A top-down DeepLabCut run keeps its detector's weights beside the pose
+    model's as ``snapshot-detector-*.pt``. Those belong to a different network,
+    and loading one into the pose model is exactly the shape-happens-to-match
+    pairing :func:`find_dlc_snapshot` exists to prevent.
+    """
+    return [
+        p for p in sorted(root.glob("snapshot-*.pt")) if p.is_file() and "detector" not in p.stem
+    ]
+
+
+def _epoch(path: Path) -> tuple[int, str]:
+    digits = "".join(c for c in path.stem if c.isdigit())
+    return (int(digits) if digits else -1, path.name)
 
 
 def find_dlc_snapshot(folder: Path | str) -> Path | None:
@@ -134,19 +170,14 @@ def find_dlc_snapshot(folder: Path | str) -> Path | None:
     config = find_dlc_config(folder)
     root = config.parent if config is not None else Path(folder)
 
-    snapshots = [p for p in sorted(root.glob("snapshot-*.pt")) if p.is_file()]
+    snapshots = _snapshots_in(root)
     if not snapshots:
         return None
 
+    # Two `best` files means DLC improved on its pick later in training; the
+    # later epoch is the current best, not whichever name sorts first.
     best = [p for p in snapshots if "best" in p.stem]
-    if best:
-        return best[0]
-
-    def epoch(path: Path) -> tuple[int, str]:
-        digits = "".join(c for c in path.stem if c.isdigit())
-        return (int(digits) if digits else -1, path.name)
-
-    return max(snapshots, key=epoch)
+    return max(best or snapshots, key=_epoch)
 
 
 def is_dlc_folder(folder: Path | str) -> bool:
@@ -320,7 +351,11 @@ def build_sidecar(cfg: dict, cfg_path: Path, *, onnx_name: str, label: str, stri
         "input_layout": "NCHW",
         "color_mode": "rgb",
         "pad_to_stride": _pad_to_stride(cfg),
-        "apply_sigmoid": bool(predictor.get("apply_sigmoid", False)),
+        # DeepLabCut's HeatmapPredictor defaults to applying the sigmoid, and
+        # the exported head stops before the predictor. Defaulting to False
+        # would leave confidences as raw logits, on which every likelihood
+        # threshold acts on the wrong scale.
+        "apply_sigmoid": bool(predictor.get("apply_sigmoid", True)),
     }
     sidecar.update(_normalisation(cfg, cfg_path))
     return sidecar

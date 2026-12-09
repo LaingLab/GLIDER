@@ -9,11 +9,13 @@ Includes FFmpeg fallback for cameras that OpenCV cannot handle
 """
 
 import os
+import re
 
 # Suppress OpenCV warnings before importing cv2
 os.environ["OPENCV_LOG_LEVEL"] = "ERROR"
 
 import contextlib
+import dataclasses
 import io
 import logging
 import subprocess
@@ -72,7 +74,15 @@ class FFmpegCapture:
     cameras with problematic formats like Y800 (grayscale).
     """
 
-    def __init__(self, device_name: str, width: int = 640, height: int = 480, fps: int = 30):
+    def __init__(
+        self,
+        device_name: str,
+        width: int = 640,
+        height: int = 480,
+        fps: int = 30,
+        *,
+        device_number: int = 0,
+    ):
         """
         Initialize FFmpeg capture.
 
@@ -81,8 +91,10 @@ class FFmpegCapture:
             width: Frame width
             height: Frame height
             fps: Frames per second
+            device_number: Which of several same-named devices (0 = first).
         """
         self._device_name = device_name
+        self._device_number = device_number
         self._width = width
         self._height = height
         self._fps = fps
@@ -113,6 +125,8 @@ class FFmpegCapture:
                 str(self._fps),
                 "-pixel_format",
                 "gray",  # Request grayscale input (Y800)
+                "-video_device_number",
+                str(self._device_number),
                 "-i",
                 f"video={self._device_name}",
                 "-f",
@@ -150,7 +164,7 @@ class FFmpegCapture:
                 try:
                     self._process.stderr.close()
                 except Exception:
-                    pass
+                    logger.debug("Could not close FFmpeg stderr pipe", exc_info=True)
 
             self._is_open = True
             logger.info("FFmpeg capture started successfully")
@@ -234,7 +248,7 @@ class FFmpegCapture:
                 try:
                     self._process.kill()
                 except Exception:
-                    pass
+                    logger.debug("Could not kill FFmpeg process", exc_info=True)
             self._process = None
             logger.info("FFmpeg capture released")
 
@@ -285,51 +299,82 @@ def _is_raspberry_pi() -> bool:
         return False
 
 
+_DSHOW_DEVICE_LINE = re.compile(r'^\[[^\]]*\]\s+"(?P<name>[^"]*)"(?:\s+\((?P<types>[^)]*)\))?\s*$')
+
+
+def _parse_dshow_video_names(output: str) -> list[str]:
+    """DirectShow video device names, in index order, from ``ffmpeg -list_devices``.
+
+    Two layouts exist. Old FFmpeg prints a "DirectShow video devices" header
+    and bare quoted names. FFmpeg 4.4+ drops the headers and tags each device
+    with its media types -- ``"Cam" (video)``, ``"Mic" (audio)``, and
+    ``"Virtual Cam" (none)`` for a video-category device that reports none --
+    and from 6.x the line prefix is ``[in#0 @ ...]`` rather than
+    ``[dshow @ ...]``. Video-category devices come first in both, in the order
+    OpenCV's DirectShow backend numbers them. "Alternative name" lines never
+    match: their quote does not follow the prefix.
+    """
+    names: list[str] = []
+    in_video_section = False
+    for line in output.splitlines():
+        if "DirectShow video devices" in line:
+            in_video_section = True
+            continue
+        if "DirectShow audio devices" in line:
+            in_video_section = False
+            continue
+        m = _DSHOW_DEVICE_LINE.match(line.strip())
+        if not m:
+            continue
+        types = m.group("types")
+        if types is None:
+            if in_video_section:
+                names.append(m.group("name"))
+        elif "video" in types or types.strip() == "none":
+            names.append(m.group("name"))
+    return names
+
+
+def _get_dshow_camera_names() -> list[str]:
+    """DirectShow video device names from FFmpeg, in device-index order.
+
+    Empty when FFmpeg is missing or lists nothing. Only these names are safe
+    to pair with a DirectShow index or to open a device by name.
+    """
+    if sys.platform != "win32":
+        return []
+    ffmpeg = find_executable("ffmpeg") or "ffmpeg"
+    try:
+        result = subprocess.run(
+            [ffmpeg, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        logger.debug(f"FFmpeg DirectShow listing failed: {e}")
+        return []
+    return _parse_dshow_video_names(result.stderr or "")  # ffmpeg writes to stderr
+
+
 def _get_windows_camera_names() -> list[str]:
     """
     Get camera device names on Windows using DirectShow enumeration.
 
+    Falls back to WMI when FFmpeg is unavailable. The WMI list is neither in
+    DirectShow order nor limited to DirectShow devices, so it serves as labels
+    only; never open a device by a name from here (use
+    :func:`_get_dshow_camera_names`).
+
     Returns:
         List of camera device names in order (index 0, 1, 2, ...)
     """
-    camera_names = []
-
     if sys.platform != "win32":
-        return camera_names
+        return []
 
+    camera_names = _get_dshow_camera_names()
     try:
-        # Use DirectShow device enumeration via ffmpeg/ffprobe if available
-        import subprocess
-
-        # Try ffmpeg device listing (most reliable for DirectShow order)
-        try:
-            result = subprocess.run(
-                ["ffmpeg", "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                creationflags=(
-                    subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0
-                ),
-            )
-            # Parse output - device names appear after "DirectShow video devices"
-            output = result.stderr  # ffmpeg outputs to stderr
-            in_video_section = False
-            for line in output.split("\n"):
-                if "DirectShow video devices" in line:
-                    in_video_section = True
-                    continue
-                if "DirectShow audio devices" in line:
-                    break
-                if in_video_section and ']  "' in line:
-                    # Extract name between quotes
-                    start = line.find('"') + 1
-                    end = line.rfind('"')
-                    if start > 0 and end > start:
-                        camera_names.append(line[start:end])
-        except FileNotFoundError:
-            pass  # ffmpeg not installed
-
         # Fallback: Use PowerShell WMI query
         if not camera_names:
             ps_command = """
@@ -1010,6 +1055,56 @@ class CameraState(Enum):
     ERROR = auto()
 
 
+#: Settings that change the stream itself. Applied by reconnecting, and never
+#: while a recording is taking the frames (see ``CameraManager.apply_settings``).
+STREAM_FIELDS = frozenset(
+    {
+        "camera_index",
+        "resolution",
+        "fps",
+        "force_backend",
+        "pixel_format",
+        "miniscope_mode",
+        "buffer_size",
+    }
+)
+
+#: Miniscope controls a Linux connect sends through v4l2-ctl.
+_MINISCOPE_V4L2_FIELDS = frozenset(
+    {
+        "brightness",
+        "contrast",
+        "saturation",
+        "hue",
+        "gamma",
+        "gain",
+        "sharpness",
+        "exposure_time",
+        "focus",
+        "zoom",
+        "iris",
+        "led_power",
+        "ewl_focus",
+    }
+)
+
+
+def _auto_exposure_values(capture) -> tuple[float, float]:
+    """``(auto, manual)`` values of CAP_PROP_AUTO_EXPOSURE for this capture's backend.
+
+    OpenCV passes the value through to the driver. V4L2's menu is
+    1 = manual, 3 = aperture-priority auto, so the 1 written for "auto"
+    everywhere selected manual exposure there.
+    """
+    try:
+        backend = str(capture.getBackendName()).upper()
+    except Exception:
+        backend = ""
+    if backend == "V4L2":
+        return 3.0, 1.0
+    return 1.0, 0.0
+
+
 class CameraManager:
     """
     Manages camera devices for video capture.
@@ -1050,6 +1145,10 @@ class CameraManager:
         self._fps_timer = time.time()
         self._current_fps = 0.0
         self._target_frame_interval = 1.0 / max(self._settings.fps, 1)
+        self._last_miniscope_kick = float("-inf")
+        self._miniscope_kicker: threading.Thread | None = None
+        #: Handles a stuck capture loop is still reading; it releases them on exit.
+        self._orphaned_handles: list = []
 
     @property
     def state(self) -> CameraState:
@@ -1221,6 +1320,10 @@ class CameraManager:
             # Miniscope on Windows: skip ALL capture.set() calls to avoid native
             # DirectShow crashes (access violations / heap corruption).
             _skip_props = self._settings.miniscope_mode and sys.platform == "win32"
+            # Read by the success log below on both branches; set only in the
+            # first, it raised UnboundLocalError for a Windows miniscope, which
+            # the grab loop swallowed, so this fallback could never succeed.
+            format_to_use = None
 
             if not _skip_props:
                 # Set buffer size (must be set early, before reading frames)
@@ -1286,7 +1389,7 @@ class CameraManager:
                 try:
                     self._capture.release()
                 except Exception:
-                    pass
+                    logger.debug("Capture release failed", exc_info=True)
                 self._capture = None
             return False
 
@@ -1375,7 +1478,7 @@ class CameraManager:
             try:
                 self._capture.release()
             except Exception:
-                pass
+                logger.debug("Capture release failed", exc_info=True)
             self._capture = None
 
     def _try_connect_grayscale_camera(self, backend: int) -> bool:
@@ -1454,7 +1557,8 @@ class CameraManager:
             try:
                 self._capture.set(cv2.CAP_PROP_HW_ACCELERATION, cv2.VIDEO_ACCELERATION_NONE)
             except Exception:
-                pass  # Property might not exist in older OpenCV
+                # Property might not exist in older OpenCV
+                logger.debug("Could not disable HW acceleration", exc_info=True)
 
             # Set resolution
             width, height = self._settings.resolution
@@ -1601,13 +1705,23 @@ class CameraManager:
 
             # Try FFmpeg DirectShow device input via OpenCV
             if sys.platform == "win32":
-                camera_names = _get_windows_camera_names()
+                # Opening by name: only FFmpeg's own listing is in DirectShow
+                # index order (the WMI fallback labels would pick another camera).
+                camera_names = _get_dshow_camera_names()
                 if self._settings.camera_index < len(camera_names):
                     device_name = camera_names[self._settings.camera_index]
+                    # Same-named cameras (two identical USB models): "video=<name>"
+                    # opens the first, so say which one by its number among them.
+                    device_number = camera_names[: self._settings.camera_index].count(device_name)
                     logger.info(f"Trying FFmpeg DirectShow input: video={device_name}")
                     self._cleanup_capture()  # the RGB-conversion attempt's handle
-                    self._capture = cv2.VideoCapture(f"video={device_name}", cv2.CAP_FFMPEG)
-                    if self._capture.isOpened():
+                    # OpenCV's FFmpeg URL cannot carry the device number.
+                    self._capture = (
+                        cv2.VideoCapture(f"video={device_name}", cv2.CAP_FFMPEG)
+                        if device_number == 0
+                        else None
+                    )
+                    if self._capture is not None and self._capture.isOpened():
                         time.sleep(0.5)
                         for _attempt in range(10):
                             ret, frame = self._capture.read()
@@ -1621,7 +1735,13 @@ class CameraManager:
                     # Final fallback: Use external FFmpeg process
                     logger.info(f"Trying external FFmpeg capture for '{device_name}'...")
                     width, height = self._settings.resolution
-                    ffmpeg_cap = FFmpegCapture(device_name, width, height, self._settings.fps)
+                    ffmpeg_cap = FFmpegCapture(
+                        device_name,
+                        width,
+                        height,
+                        self._settings.fps,
+                        device_number=device_number,
+                    )
                     if ffmpeg_cap.open():
                         # Test reading frames
                         for _attempt in range(5):
@@ -1645,7 +1765,7 @@ class CameraManager:
                 try:
                     self._capture.release()
                 except Exception:
-                    pass
+                    logger.debug("Capture release failed", exc_info=True)
             self._capture = None
             return False
 
@@ -1655,7 +1775,7 @@ class CameraManager:
                 try:
                     self._capture.release()
                 except Exception:
-                    pass
+                    logger.debug("Capture release failed", exc_info=True)
                 self._capture = None
             return False
 
@@ -1710,7 +1830,7 @@ class CameraManager:
                 try:
                     self._capture.release()
                 except Exception:
-                    pass
+                    logger.debug("Capture release failed", exc_info=True)
                 self._capture = None
             return False
 
@@ -1798,7 +1918,7 @@ class CameraManager:
                 try:
                     self._picamera2.close()
                 except Exception:
-                    pass
+                    logger.debug("picamera2 close failed", exc_info=True)
                 self._picamera2 = None
             return False
 
@@ -1910,6 +2030,12 @@ class CameraManager:
                     self._state = CameraState.ERROR
                     return False
 
+            # Every connect path sets only resolution and fps; the saved image
+            # controls reached the camera only after the settings dialog's OK,
+            # so a reopened experiment recorded with whatever the camera had.
+            if self._capture is not None and not self._using_ffmpeg:
+                self._apply_image_controls()
+
             # Apply miniscope controls after camera is open
             if self._settings.miniscope_mode:
                 if sys.platform == "win32" and self._capture is not None:
@@ -1942,12 +2068,25 @@ class CameraManager:
 
         connect() used to release only the capture, leaving _using_picamera2
         set, and the capture loop prefers the picamera2 branch.
+
+        A capture loop that outlived stop_streaming's join is still inside
+        grab() on these handles, and releasing a capture under a read crashes
+        some backends. Those are parked and released by the loop as it exits.
         """
+        loop = self._capture_thread
+        if loop is not None and loop.is_alive() and loop is not threading.current_thread():
+            with self._lock:
+                self._orphaned_handles += [h for h in (self._capture, self._picamera2) if h]
+            self._capture = None
+            self._picamera2 = None
+            self._using_ffmpeg = False
+            self._using_picamera2 = False
+            return
         if self._capture is not None:
             try:
                 self._capture.release()
             except Exception:
-                pass
+                logger.debug("Capture release failed", exc_info=True)
             self._capture = None
         self._using_ffmpeg = False
 
@@ -1955,7 +2094,7 @@ class CameraManager:
             try:
                 self._picamera2.close()
             except Exception:
-                pass
+                logger.debug("picamera2 close failed", exc_info=True)
             self._picamera2 = None
         self._using_picamera2 = False
 
@@ -2086,25 +2225,90 @@ class CameraManager:
             except Exception:
                 logger.exception("Camera error callback raised")
 
-    def apply_settings(self, settings: CameraSettings) -> None:
+    def apply_settings(self, settings: CameraSettings, *, allow_restart: bool = True) -> set[str]:
         """
         Apply new camera settings.
 
+        Settings that shape the stream (``STREAM_FIELDS``) are only taken by a
+        reconnect: setting them on a capture another thread is reading from
+        raced its grab(), and the external-FFmpeg capture stalled outright.
+        Image controls are set on the open camera.
+
         Args:
             settings: New settings to apply
+            allow_restart: False while a recording takes this camera's frames:
+                stream fields are then left as they are (a new size makes the
+                writer reject every later frame; a new rate puts two rates in
+                one file), and returned.
+
+        Returns:
+            The stream fields that changed but were not applied.
         """
-        old_index = self._settings.camera_index
+        old = self._settings
+        changed = {
+            f.name
+            for f in dataclasses.fields(settings)
+            if getattr(old, f.name) != getattr(settings, f.name)
+        }
+        stream_changed = changed & STREAM_FIELDS
+        if stream_changed and not allow_restart:
+            settings = dataclasses.replace(
+                settings, **{name: getattr(old, name) for name in stream_changed}
+            )
+            refused, stream_changed = stream_changed, set()
+        else:
+            refused = set()
         self._settings = settings
 
-        # If camera index changed, reconnect
-        if old_index != settings.camera_index:
+        # A new camera is connected whether or not the old one was; other
+        # stream changes restart a camera that is open. picamera2 has no
+        # OpenCV capture to set anything on, so it always reconnects.
+        connected = self._state in (CameraState.CONNECTED, CameraState.STREAMING, CameraState.ERROR)
+        restart = "camera_index" in stream_changed or (
+            connected and (bool(stream_changed) or (self._using_picamera2 and bool(changed)))
+        )
+        if restart:
             was_streaming = self._state == CameraState.STREAMING
             self.disconnect()
             self.connect(settings)
             if was_streaming:
                 self.start_streaming()
-        elif self._capture is not None and self._capture.isOpened():
-            self._apply_camera_settings()
+            return refused
+
+        if self._capture is not None and self._capture.isOpened():
+            self._apply_image_controls()
+        if (
+            self._settings.miniscope_mode
+            and sys.platform != "win32"
+            and connected
+            and changed & _MINISCOPE_V4L2_FIELDS
+        ):
+            # Linux miniscope controls go through v4l2-ctl, at connect only.
+            _apply_miniscope_controls(self._settings.camera_index, self._settings)
+            _apply_miniscope_hardware_controls(self._settings.camera_index, self._settings)
+        return refused
+
+    def _apply_image_controls(self) -> None:
+        """Set exposure, brightness, contrast, saturation and focus on the open capture."""
+        if self._capture is None:
+            return
+        # Miniscope on Windows: no capture.set() (native DirectShow crashes).
+        if self._settings.miniscope_mode and sys.platform == "win32":
+            return
+        try:
+            auto, manual = _auto_exposure_values(self._capture)
+            if self._settings.auto_exposure:
+                self._capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, auto)
+            else:
+                self._capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, manual)
+                self._capture.set(cv2.CAP_PROP_EXPOSURE, self._settings.exposure)
+            self._capture.set(cv2.CAP_PROP_BRIGHTNESS, self._settings.brightness)
+            self._capture.set(cv2.CAP_PROP_CONTRAST, self._settings.contrast)
+            self._capture.set(cv2.CAP_PROP_SATURATION, self._settings.saturation)
+            self._capture.set(cv2.CAP_PROP_AUTOFOCUS, 1 if self._settings.auto_focus else 0)
+        except Exception as e:
+            # A camera that rejects a property must not fail the connect.
+            logger.warning(f"Camera {self._settings.camera_index}: image controls not set: {e}")
 
     def _apply_camera_settings_basic(self) -> None:
         """Apply basic camera settings (resolution, fps) without changing pixel format."""
@@ -2162,7 +2366,8 @@ class CameraManager:
                 fourcc = cv2.VideoWriter_fourcc(*"MJPG")
                 self._capture.set(cv2.CAP_PROP_FOURCC, fourcc)
             except Exception:
-                pass  # Camera may not support MJPEG, that's okay
+                # Camera may not support MJPEG, that's okay
+                logger.debug("Camera rejected MJPEG fourcc", exc_info=True)
 
         # Resolution
         self._capture.set(cv2.CAP_PROP_FRAME_WIDTH, self._settings.resolution[0])
@@ -2174,23 +2379,7 @@ class CameraManager:
         # Update software FPS throttle (enforces FPS on all platforms)
         self._target_frame_interval = 1.0 / max(self._settings.fps, 1)
 
-        # Exposure
-        if self._settings.auto_exposure:
-            self._capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, 1)
-        else:
-            self._capture.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0)
-            self._capture.set(cv2.CAP_PROP_EXPOSURE, self._settings.exposure)
-
-        # Brightness, contrast, saturation
-        self._capture.set(cv2.CAP_PROP_BRIGHTNESS, self._settings.brightness)
-        self._capture.set(cv2.CAP_PROP_CONTRAST, self._settings.contrast)
-        self._capture.set(cv2.CAP_PROP_SATURATION, self._settings.saturation)
-
-        # Auto focus
-        if self._settings.auto_focus:
-            self._capture.set(cv2.CAP_PROP_AUTOFOCUS, 1)
-        else:
-            self._capture.set(cv2.CAP_PROP_AUTOFOCUS, 0)
+        self._apply_image_controls()
 
         # Verify resolution
         actual_w = int(self._capture.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -2309,6 +2498,34 @@ class CameraManager:
             # Linux doesn't need explicit init
             return True
 
+    #: Seconds between miniscope darkness kicks.
+    _MINISCOPE_KICK_INTERVAL_S = 10.0
+
+    def _kick_miniscope(self, mean_brightness: float) -> None:
+        """Wake a dark miniscope's LED, off the capture thread and rate-limited.
+
+        The wake-up is four v4l2-ctl processes and a 0.1 s sleep; run inside
+        the capture loop it missed frames in bursts. It also overwrites
+        brightness, saturation and exposure with fixed values, so the user's
+        controls are put back afterwards.
+        """
+        now = time.monotonic()
+        if now - self._last_miniscope_kick < self._MINISCOPE_KICK_INTERVAL_S:
+            return
+        kicker = self._miniscope_kicker
+        if kicker is not None and kicker.is_alive():
+            return
+        self._last_miniscope_kick = now
+        logger.warning(f"Miniscope darkness detected ({mean_brightness:.2f}) - kicking LED")
+        index, settings = self._settings.camera_index, self._settings
+
+        def _kick() -> None:
+            _wake_up_miniscope(index)
+            _apply_miniscope_controls(index, settings)
+
+        self._miniscope_kicker = threading.Thread(target=_kick, name="miniscope-kick", daemon=True)
+        self._miniscope_kicker.start()
+
     def _capture_loop(self) -> None:
         """Background thread for frame capture."""
         logger.debug("Capture loop started")
@@ -2319,7 +2536,22 @@ class CameraManager:
             self._state = CameraState.ERROR
             self._running = False
             self._notify_error(f"capture loop crashed: {e}")
+        finally:
+            self._release_orphaned_handles()
         logger.debug("Capture loop ended")
+
+    def _release_orphaned_handles(self) -> None:
+        """Release handles _release_handles parked while this loop was still reading."""
+        with self._lock:
+            handles, self._orphaned_handles = self._orphaned_handles, []
+        for handle in handles:
+            try:
+                if hasattr(handle, "release"):
+                    handle.release()
+                else:
+                    handle.close()  # picamera2
+            except Exception:
+                logger.debug("Releasing a parked camera handle failed", exc_info=True)
 
     #: A read slower than this is reported. Generous on purpose: the first
     #: frame after opening a device is legitimately slow, so the threshold is
@@ -2376,9 +2608,10 @@ class CameraManager:
                 )
 
             # Handle picamera2
-            if self._using_picamera2 and self._picamera2 is not None:
+            picam, cap = self._picamera2, self._capture  # locals: disconnect may park them
+            if self._using_picamera2 and picam is not None:
                 try:
-                    frame = self._picamera2.capture_array()
+                    frame = picam.capture_array()
                     capture_ts = time.time()
                     # picamera2 returns RGB, convert to BGR for OpenCV compatibility
                     if frame is not None:
@@ -2396,9 +2629,9 @@ class CameraManager:
                     time.sleep(0.01)
                     continue
             # Handle OpenCV capture
-            elif self._capture is not None and self._capture.isOpened():
+            elif cap is not None and cap.isOpened():
                 # Use grab() + retrieve() which works better with V4L2 on Linux
-                if not self._capture.grab():
+                if not cap.grab():
                     consecutive_failures += 1
                     if (
                         consecutive_failures == 1
@@ -2414,7 +2647,7 @@ class CameraManager:
                 # its capture time. Taken before the throttle sleep below.
                 capture_ts = time.time()
 
-                ret, frame = self._capture.retrieve()
+                ret, frame = cap.retrieve()
                 if not ret or frame is None:
                     consecutive_failures += 1
                     if (
@@ -2467,15 +2700,18 @@ class CameraManager:
 
             # Miniscope watchdog: kick LED if image goes dark (Linux only)
             # On Windows, LED is controlled via OpenCV properties, not v4l2-ctl
-            if self._settings.miniscope_mode and sys.platform != "win32":
+            # Not with the LED off: a dark image is then what was asked for, and
+            # kicking it once a second only cost frames.
+            if (
+                self._settings.miniscope_mode
+                and sys.platform != "win32"
+                and self._settings.led_power > 0
+            ):
                 miniscope_frame_count += 1
                 if miniscope_frame_count % miniscope_check_interval == 0:
                     mean_brightness = np.mean(frame)
                     if mean_brightness < 1.0:
-                        logger.warning(
-                            f"Miniscope darkness detected ({mean_brightness:.2f}) - kicking LED"
-                        )
-                        _wake_up_miniscope(self._settings.camera_index)
+                        self._kick_miniscope(mean_brightness)
 
             # Software FPS throttle - many USB cameras (especially miniscopes)
             # ignore cv2.CAP_PROP_FPS, so we enforce the target frame rate here
@@ -2506,7 +2742,7 @@ class CameraManager:
                 try:
                     self._frame_queue.get_nowait()
                 except Empty:
-                    pass
+                    pass  # the consumer took it first
             self._frame_queue.put((frame, timestamp))
 
             # Notify callbacks (each gets its own copy so one callback

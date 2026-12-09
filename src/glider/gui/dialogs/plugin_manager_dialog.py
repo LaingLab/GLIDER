@@ -26,10 +26,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import weakref
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import shiboken6
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -46,6 +48,7 @@ from PySide6.QtWidgets import (
 )
 
 from glider._version import __version__ as GLIDER_VERSION
+from glider.core.error_text import describe_failure
 from glider.gui.widgets.plugin_card import PluginCard
 from glider.plugins.installer import incompatibility_message, install, is_compatible
 from glider.plugins.registry import PluginRegistry, ResolvedIndex
@@ -68,6 +71,23 @@ FILTERS: tuple[tuple[str, str], ...] = (
 #: package installed, it just does not import. Leaving it out would hide the one
 #: row a user filtering to **Installed** most needs to see.
 _INSTALLED_STATES = frozenset({"enabled", "disabled", "broken"})
+
+#: One install at a time per event loop, across every Plugins window and the
+#: embedded page: two pip/uv runs against one site-packages can leave a shared
+#: dependency half-written. Per loop because an asyncio.Lock binds to the loop
+#: it first waits on.
+_INSTALL_LOCKS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _install_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _INSTALL_LOCKS.get(loop)
+    if lock is None:
+        lock = _INSTALL_LOCKS[loop] = asyncio.Lock()
+    return lock
+
 
 #: How each index source reads in the footer. Each phrase contains its own key
 #: word, so the footer names the source whichever branch of `resolve()` won.
@@ -186,6 +206,7 @@ class PluginManagerDialog(QDialog):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self._embedded = False  # set by embed(); see reject()
         self.setObjectName("PluginManagerDialog")
         self.setWindowTitle("Plugins")
         # Non-modal on purpose: an install takes minutes and must not hold a
@@ -398,22 +419,55 @@ class PluginManagerDialog(QDialog):
 
     async def _install(self, entry: Mapping[str, Any], card: PluginCard) -> None:
         name = str(entry.get("name", ""))
-        try:
-            result = await install(entry, self._glider_version, on_output=card.append_output)
-        except Exception as exc:
-            logger.exception("Install of %s raised", name)
-            self.show_install_failure(name, f"Install failed: {exc}", card.output_text())
-            return
+        lock = _install_lock()
+        waited = lock.locked()
+        if waited:
+            card.set_state("installing", message="Waiting for another install to finish…")
 
-        if not result.ok:
-            self.show_install_failure(name, result.message, result.output)
-            return
+        def on_output(line: str) -> None:
+            # Raising here would end pip's read loop and leave pip blocked on
+            # a full pipe, mid-install, if the window closed while it ran.
+            if self._alive(card):
+                card.append_output(line)
 
-        self._installed[name] = str(entry.get("version", ""))
-        self._disabled.discard(name)
-        self._failed.pop(name, None)
-        card.set_state("enabled", message=result.message)
-        await self._rediscover()
+        async with lock:
+            if not self._alive(card):
+                return  # closed while waiting; nothing was installed
+            if waited:
+                card.set_state(
+                    "installing", message=f"Installing {entry.get('pypi', name)}…", output=""
+                )
+            try:
+                result = await install(entry, self._glider_version, on_output=on_output)
+            except Exception as exc:
+                logger.exception("Install of %s raised", name)
+                if self._alive(card):
+                    self.show_install_failure(name, f"Install failed: {exc}", card.output_text())
+                return
+
+            if not self._alive(card):
+                # The window was closed (and deleted) while pip ran. The rows
+                # are gone, but the package is on disk: load it anyway, so it
+                # does not wait for a restart.
+                logger.info(
+                    "Install of %s finished after its window closed: %s", name, result.message
+                )
+                if result.ok:
+                    await self._rediscover()
+                return
+
+            if not result.ok:
+                self.show_install_failure(name, result.message, result.output)
+                return
+
+            self._installed[name] = str(entry.get("version", ""))
+            self._disabled.discard(name)
+            self._failed.pop(name, None)
+            card.set_state("enabled", message=result.message)
+            # Inside the lock too: rediscovery imports what was just installed.
+            await self._rediscover()
+        if not self._alive(card):
+            return
         # `_refresh_row` has the last word on the state: pip finishing is not
         # the same as the plugin working, and only the load attempt knows which
         # happened. `result.message` survives only if nothing went wrong.
@@ -429,7 +483,8 @@ class PluginManagerDialog(QDialog):
             await self._plugin_manager.load_plugins()
         except Exception as exc:
             logger.warning("Rediscovery after install failed: %s", exc)
-        self.plugins_changed.emit()
+        if self._alive():
+            self.plugins_changed.emit()
 
     def _refresh_row(self, name: str, *, fallback_message: str = "") -> None:
         """Recompute one row from disk. Deliberately not a full rebuild --
@@ -492,7 +547,8 @@ class PluginManagerDialog(QDialog):
             await self._plugin_manager.load_plugins()
         except Exception as exc:
             logger.warning("Loading newly enabled plugins failed: %s", exc)
-        self.plugins_changed.emit()
+        if self._alive():
+            self.plugins_changed.emit()
 
     def _on_reload_requested(self, name: str) -> None:
         card = self._cards_by_name.get(name)
@@ -529,11 +585,22 @@ class PluginManagerDialog(QDialog):
             except Exception as exc:
                 logger.warning("Reloading %s failed: %s", plugin, exc)
                 failures.append(plugin)
+        if not self._alive(card):
+            return  # closed mid-reload; the reload itself is done
         self.plugins_changed.emit()
         if failures:
             card.set_message(f"Could not reload: {', '.join(failures)}. A restart will.")
         else:
             card.set_message("Reloaded.")
+
+    def _alive(self, card: PluginCard | None = None) -> bool:
+        """Whether this window (and *card*) still exist on the C++ side.
+
+        The window deletes itself on close (``WA_DeleteOnClose``) while an
+        install or reload task runs on; touching a row or emitting a signal
+        after that raises ``RuntimeError`` inside the task.
+        """
+        return shiboken6.isValid(self) and (card is None or shiboken6.isValid(card))
 
     def _spawn(self, coro) -> None:
         task = asyncio.ensure_future(coro)
@@ -601,8 +668,11 @@ class PluginManagerDialog(QDialog):
             QMessageBox.warning(
                 parent,
                 "Plugins",
-                f"The plugin catalogue could not be read, so the Plugins window "
-                f"could not open:\n\n{exc}",
+                describe_failure(
+                    "The plugin catalogue could not be read, so the Plugins window could not open",
+                    exc,
+                    next_step="Check the internet connection, then open Plugins again.",
+                ),
             )
             return None
 
@@ -654,6 +724,14 @@ class PluginManagerDialog(QDialog):
         "close" is the page being torn down, and a widget that deletes itself
         on the way would take its section host with it.
         """
+        self._embedded = True
         self.setWindowFlags(Qt.WindowType.Widget)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
         return self
+
+    def reject(self) -> None:  # noqa: D102 - see embed()
+        # Escape reaches QDialog.keyPressEvent whatever the window flags, and
+        # reject() hides the widget, which embedded blanks the page.
+        if self._embedded:
+            return
+        super().reject()

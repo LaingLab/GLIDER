@@ -481,9 +481,14 @@ class HardwareNode(ExecNode):
 
     async def execute(self) -> None:
         """Execute hardware operation."""
+        # A failure is recorded on the node and then raised: the flow engine
+        # only learns a node failed from the exception, and that is what stops
+        # the run (GliderCore._on_flow_error). Swallowed, the branch just died
+        # and the experiment stayed RUNNING with whatever it last drove still
+        # driven.
         if self._device is None:
             self.set_error("No device bound")
-            return
+            raise RuntimeError("No device bound")
 
         if not self._enabled:
             return
@@ -494,6 +499,7 @@ class HardwareNode(ExecNode):
             self.clear_error()
         except Exception as e:
             self.set_error(str(e))
+            raise
         finally:
             self._exec_started = None
 

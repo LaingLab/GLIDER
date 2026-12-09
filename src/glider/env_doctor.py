@@ -89,7 +89,7 @@ def write_utf8_output() -> None:
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")
-        except Exception:  # noqa: BLE001 - not every stream can be reconfigured
+        except Exception:  # noqa: BLE001, S110 - not every stream can be reconfigured
             pass
 
 
@@ -100,9 +100,16 @@ def _inference_device() -> str:
 
 
 def run_doctor() -> int:
-    """Print the report. 1 if anything is broken, else 0.
+    """Print the report and return how bad it is.
 
-    Warnings, and extras that were never installed, do not fail it.
+    * 0 -- nothing broken. Warnings (no FFmpeg) and extras that were never
+      installed do not count.
+    * 1 -- an optional extra is broken (half-installed audio, say). GLIDER
+      still starts; only that feature will not work.
+    * 2 -- GLIDER itself cannot start: unsupported Python or a broken core.
+
+    The installers open GLIDER on 0 or 1 and stay closed only on 2, so a broken
+    extra no longer leaves a fresh install sitting in a terminal (LL-58).
     """
     from glider._version import __version__
 
@@ -112,10 +119,12 @@ def run_doctor() -> int:
     warnings.simplefilter("ignore", SyntaxWarning)
 
     failures = 0
+    fatal = False
 
-    def report(status: str, text: str, *details: str) -> None:
-        nonlocal failures
+    def report(status: str, text: str, *details: str, core: bool = False) -> None:
+        nonlocal failures, fatal
         failures += status == "fail"
+        fatal = fatal or (core and status == "fail")
         print(f"  {_MARKS[status]} {text}")
         for line in details:
             print(f"           {line}")
@@ -126,7 +135,7 @@ def run_doctor() -> int:
     version = sys.version_info[:2]
     python = f"Python {sys.version.split()[0]}"
     if not (3, 11) <= version <= (3, 13):
-        report("fail", f"{python} is not supported (3.11-3.13)", _fix("-"))
+        report("fail", f"{python} is not supported (3.11-3.13)", _fix("-"), core=True)
     elif version != (3, 12):
         report("warn", f"{python} works, but 3.12 is the tested version")
     else:
@@ -151,7 +160,7 @@ def run_doctor() -> int:
         elif status == "absent" and extra != "-":
             report("absent", f"{label}: not installed", _fix(extra))
         else:
-            report("fail", label, *problems, _fix(extra))
+            report("fail", label, *problems, _fix(extra), core=extra == "-")
         vision = vision or (extra == "vision" and status == "ok")
 
     from glider.core.executables import find_executable
@@ -172,6 +181,15 @@ def run_doctor() -> int:
         except Exception as e:  # noqa: BLE001 - a diagnostic must not fail on this
             report("warn", f"Inference device unknown: {e.__class__.__name__}: {e}")
 
+    try:
+        from glider.log_files import log_dir
+
+        print(f"  Logs: {log_dir()}")
+    except Exception as e:  # noqa: BLE001 - a diagnostic must not fail on this
+        print(f"  Logs: unknown ({e.__class__.__name__}: {e})")
+
     print("-" * 60)
     print(f"{failures} problem(s) found." if failures else "GLIDER is ready to run.")
+    if fatal:
+        return 2
     return 1 if failures else 0

@@ -19,6 +19,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from glider.analysis._io import select_object
+
+#: A pause longer than this many sample periods is a tracking gap, not a slow
+#: frame. Short drops (a frame or two lost to CV load) are still bridged; a
+#: real loss of the animal is not charged to the state it was last seen in.
+TRACKING_GAP_PERIODS = 5.0
+
 # Empty-interval template so callers don't special-case "no tracking".
 _EMPTY_INTERVALS = pd.DataFrame(columns=["object_id", "state", "start_ms", "end_ms", "duration_ms"])
 
@@ -26,10 +33,11 @@ _EMPTY_INTERVALS = pd.DataFrame(columns=["object_id", "state", "start_ms", "end_
 def compute_intervals(
     tracking: pd.DataFrame,
     *,
-    object_id: int = 0,
+    object_id: int | None = 0,
     state_col: str = "behavioral_state",
     time_col: str = "flow_elapsed_ms",
     include_pre_flow: bool = False,
+    gap_periods: float | None = None,
 ) -> pd.DataFrame:
     """Run-length encode behavioral states into intervals.
 
@@ -40,8 +48,9 @@ def compute_intervals(
 
     Args:
         tracking: Tracking DataFrame (as loaded by ``Session.tracking``).
-        object_id: Which tracked object to ethogram. Most experiments are
-            single-subject; multi-object support is a v2 feature.
+        object_id: Which tracked object to ethogram. ``None`` is the one
+            animal across every track the tracker gave it (see
+            ``select_object``); it raises when two objects share a frame.
         state_col: Column to RLE. Defaults to ``behavioral_state``.
         time_col: Time axis for ``start_ms``/``end_ms``. Defaults to
             ``flow_elapsed_ms`` (analyst-friendly — t=0 at flow start);
@@ -50,6 +59,11 @@ def compute_intervals(
             ``set_flow_anchor`` was called. Their ``flow_elapsed_ms`` is
             NaN, so if ``time_col="flow_elapsed_ms"`` you'll get NaN
             start/end. Mostly useful for diagnostics, not analysis.
+        gap_periods: When set, a pause between samples longer than this many
+            median sample periods ends the run there: the state is not
+            charged with the time the animal was not tracked, and the gap
+            stays a gap (the intervals around it are not contiguous). None
+            bridges every pause, as before.
 
     Returns:
         DataFrame with columns ``object_id, state, start_ms, end_ms,
@@ -59,7 +73,7 @@ def compute_intervals(
     if tracking.empty or state_col not in tracking.columns:
         return _EMPTY_INTERVALS.copy()
 
-    obj_df = tracking[tracking["object_id"] == object_id]
+    obj_df = select_object(tracking, object_id)
     if obj_df.empty:
         return _EMPTY_INTERVALS.copy()
 
@@ -75,8 +89,14 @@ def compute_intervals(
     states = obj_df[state_col].astype("string").fillna("unknown").to_numpy()
     times = obj_df[time_col].to_numpy()
 
-    # Run-length encode: find indices where state changes.
-    change_points = np.flatnonzero(states[1:] != states[:-1]) + 1
+    period = float(np.median(np.diff(times))) if len(times) > 1 else 0.0
+    if gap_periods is not None and period > 0:
+        gap = np.diff(times) > gap_periods * period
+    else:
+        gap = np.zeros(max(len(times) - 1, 0), dtype=bool)
+
+    # Run-length encode: find indices where state changes, or tracking broke.
+    change_points = np.flatnonzero((states[1:] != states[:-1]) | gap) + 1
     boundaries = np.concatenate([[0], change_points, [len(states)]])
 
     # ``end_ms`` is the moment the run *ended*, not the timestamp of its last
@@ -87,14 +107,16 @@ def compute_intervals(
     # session. For every run but the final one that end is the next run's
     # start, which needs no assumption about the sampling rate; only the last
     # one needs a period, taken as the median gap so jitter cannot skew it.
-    period = float(np.median(np.diff(times))) if len(times) > 1 else 0.0
-
+    # A run that a tracking gap ends is given that one period too.
     rows = []
     for i in range(len(boundaries) - 1):
         start_idx = boundaries[i]
         next_idx = boundaries[i + 1]
         start_ms = times[start_idx]
-        end_ms = times[next_idx] if next_idx < len(times) else times[-1] + period
+        if next_idx < len(times) and not gap[next_idx - 1]:
+            end_ms = times[next_idx]
+        else:
+            end_ms = times[next_idx - 1] + period
         rows.append(
             {
                 "object_id": object_id,
@@ -182,8 +204,22 @@ def compute_state_transitions(
     from_states = intervals["state"].iloc[:-1].reset_index(drop=True)
     to_states = intervals["state"].iloc[1:].reset_index(drop=True)
     pairs = pd.DataFrame({"from_state": from_states, "to_state": to_states})
+    # Across a tracking gap the intervals do not meet, and what the animal did
+    # in between is unknown: no transition is counted there either.
+    pairs = pairs[_contiguous(intervals)]
     if unscored is not None:
         pairs = pairs[(pairs["from_state"] != unscored) & (pairs["to_state"] != unscored)]
     if pairs.empty:
         return pd.DataFrame(columns=["from_state", "to_state", "count"])
     return pairs.groupby(["from_state", "to_state"]).size().reset_index(name="count")
+
+
+def _contiguous(intervals: pd.DataFrame) -> np.ndarray:
+    """For each consecutive pair of intervals, whether the first ends where the
+    second starts. Always true for intervals with no time columns."""
+    n = max(len(intervals) - 1, 0)
+    if not {"start_ms", "end_ms"} <= set(intervals.columns):
+        return np.ones(n, dtype=bool)
+    end = intervals["end_ms"].to_numpy(dtype=float)[:-1]
+    start = intervals["start_ms"].to_numpy(dtype=float)[1:]
+    return np.isclose(end, start) | np.isnan(end) | np.isnan(start)

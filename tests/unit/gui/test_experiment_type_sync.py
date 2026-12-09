@@ -218,3 +218,27 @@ def test_a_loaded_protocol_is_shown(qtbot, stored, shown):
     form, md = _form(qtbot, experiment_type=stored)
     assert form._protocol_combo.currentText() == shown
     assert md.experiment_type == stored  # loading is not an edit
+
+
+# ------------------------------------- two forms on one session (Settings + tab)
+
+
+def test_an_edit_in_one_form_is_not_undone_by_typing_in_the_other(main_window_factory, qtbot):
+    """Experiment > Settings and the Experiment tab are two forms on one
+    session, and only a type change refreshes the other one. A form that wrote
+    every widget back on each keystroke therefore put its stale name (lab,
+    notes, ...) back over what was typed in the other form."""
+    win = main_window_factory()
+    win._experiment_detail_pages()
+    win._on_open_experiment_dialog()
+    qtbot.addWidget(win._experiment_dialog)
+    tab_form, settings = win._experiment_details, win._experiment_dialog
+
+    settings._name_edit.setText("Litter 7")
+    settings._lab_edit.setText("Laing")
+    tab_form._notes_edit.setPlainText("dim light")
+    tab_form._protocol_combo.setCurrentText("Open Field")
+
+    md = win._core.session.metadata
+    assert (md.name, md.lab, md.notes) == ("Litter 7", "Laing", "dim light")
+    assert md.experiment_type == "Open Field"

@@ -773,7 +773,6 @@ QFrame[class="props-divider"] {
 }
 
 /* Device card */
-QWidget[deviceCard="true"] { background-color: #0f1419; border: 2px solid #1e2530; border-radius: @RADIUS_LARGE@; }
 
 /* Status states */
 QLabel[statusIndicator="true"] { color: #e2e8f0; padding: 4px 12px; border-radius: @RADIUS_SMALL@; font-weight: bold; margin: 2px; }

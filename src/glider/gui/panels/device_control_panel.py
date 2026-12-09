@@ -62,6 +62,8 @@ class DeviceControlPanel(QWidget):
         # PWM debounce
         self._pwm_debounce_timer = None
         self._pending_pwm_value = 0
+        # True while an Auto-poll read is in flight (see _poll_input).
+        self._poll_busy = False
         self._pending_pwm_device = None
 
         # action name -> {field key: (widget, ftype)} for the currently
@@ -327,12 +329,17 @@ class DeviceControlPanel(QWidget):
             # higher-resolution PWM board (12-bit -> 0-4095) is controllable here.
             spec = device.value_spec("set") if hasattr(device, "value_spec") else None
             lo, hi = (spec.min, spec.max) if spec is not None else (0, 255)
-            self._pwm_spinbox.setRange(lo, hi)
-            self._pwm_slider.setRange(lo, hi)
             current_value = getattr(device, "_value", 0)
-            self._pwm_spinbox.blockSignals(True)
-            self._pwm_spinbox.setValue(current_value)
-            self._pwm_spinbox.blockSignals(False)
+            # Signals blocked across setRange too: a narrower range clamps the
+            # previous device's value, and that valueChanged would be written
+            # (debounced) to the device just selected.
+            for widget in (self._pwm_spinbox, self._pwm_slider):
+                widget.blockSignals(True)
+                try:
+                    widget.setRange(lo, hi)
+                    widget.setValue(current_value)
+                finally:
+                    widget.blockSignals(False)
 
     def _clear_action_buttons(self) -> None:
         self._action_arg_widgets.clear()
@@ -504,8 +511,13 @@ class DeviceControlPanel(QWidget):
 
         async def _run():
             try:
-                await device.execute_action(action, *args)
-                self._device_status_label.setText(f"Status: ran {action!r}")
+                result = await device.execute_action(action, *args)
+                # A read-type action (a plugin's read_hcho, say) returns its value;
+                # show it, since the panel is the only place a manual read lands.
+                if result is None:
+                    self._device_status_label.setText(f"Status: ran {action!r}")
+                else:
+                    self._device_status_label.setText(f"Status: {action} = {result}")
             except Exception as exc:  # noqa: BLE001 - surfaced to the user
                 logger.exception("Device action %s failed", action)
                 self._device_status_label.setText(f"Status: {action!r} failed - {exc}")
@@ -533,7 +545,11 @@ class DeviceControlPanel(QWidget):
                 state = "ON" if value else "OFF"
                 self._device_status_label.setText(f"Status: Output set to {state}")
             except Exception as e:
-                QMessageBox.critical(self, "Error", f"Failed to set output: {e}")
+                # Not a modal box: exec() here would run a nested event loop
+                # inside this task, and every other task that wakes meanwhile
+                # (the flow, a pause, the recorders) is refused and never resumes.
+                logger.error(f"Set output error: {e}")
+                self._device_status_label.setText(f"Status: Set output FAILED - {e}")
 
         self._run_async(set_output())
 
@@ -549,7 +565,9 @@ class DeviceControlPanel(QWidget):
                 await toggle_digital(device)
                 self._device_status_label.setText("Status: Output toggled")
             except Exception as e:
-                QMessageBox.critical(self, "Error", f"Failed to toggle: {e}")
+                # Status label, not a modal box (see set_output above).
+                logger.error(f"Toggle error: {e}")
+                self._device_status_label.setText(f"Status: Toggle FAILED - {e}")
 
         self._run_async(toggle())
 
@@ -787,6 +805,12 @@ class DeviceControlPanel(QWidget):
             self._continuous_checkbox.setChecked(False)
             return
 
+        # Back-pressure: a read slower than the interval (BLE, a busy bus) would
+        # otherwise queue a new task every tick, without bound. Skip the tick.
+        if self._poll_busy:
+            return
+        self._poll_busy = True
+
         async def read_value():
             try:
                 if device_type == "DigitalInput":
@@ -825,8 +849,14 @@ class DeviceControlPanel(QWidget):
                 self._input_poll_timer.stop()
                 self._continuous_checkbox.setChecked(False)
                 self._input_value_label.setText("ERROR")
+            finally:
+                self._poll_busy = False
 
-        self._run_async(read_value())
+        try:
+            self._run_async(read_value())
+        except Exception:
+            self._poll_busy = False
+            raise
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt override)
         """Stop timers before teardown so they don't fire on a dead widget."""
@@ -836,5 +866,5 @@ class DeviceControlPanel(QWidget):
                 try:
                     timer.stop()
                 except Exception:
-                    pass
+                    logger.debug("Timer %s stop failed during teardown", attr, exc_info=True)
         super().closeEvent(event)

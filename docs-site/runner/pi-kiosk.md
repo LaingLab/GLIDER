@@ -1,15 +1,23 @@
-# Raspberry Pi Kiosk
+# GLIDER OS (Raspberry Pi Kiosk)
 
 The most common home for GLIDER's [Runner screen](runner.md) is a Raspberry Pi
-with a small touchscreen, bolted to the rig and left running. This page covers
-the two ways to get there: flashing the **prebuilt GLIDER Pi image** (the easy
-path), and understanding the **systemd service and update script** that keep it
-running and up to date.
+with a small touchscreen, bolted to the rig and left running. On the Pi, GLIDER
+*is* the operating system as far as the operator is concerned: we call that
+appliance **GLIDER OS**. It boots straight to the home screen — every device in
+the loaded experiment as a large tile, the run state, and **Start** — and there
+is no way from the touchscreen into a desktop, a file manager or the desktop
+editor. Experiments are designed on a computer and brought to the rig; the only
+thing you change at the rig is a device's pin (see
+[Changing a device's pin](runner.md#changing-a-devices-pin)).
 
-## The prebuilt Pi image (recommended)
+This page covers the two ways to get there: flashing the **prebuilt GLIDER OS
+image** (the easy path), and understanding the **systemd service, update script
+and SSH access** that keep it running and up to date.
+
+## The prebuilt GLIDER OS image (recommended)
 
 GLIDER ships a bootable Raspberry Pi OS image with everything already installed
-and configured to launch straight into Runner mode. You flash it to an SD card
+and configured to launch straight into the kiosk. You flash it to an SD card
 with the standard **Raspberry Pi Imager** tool and boot the Pi — no manual
 setup.
 
@@ -32,8 +40,9 @@ included (the GUI needs it), and it's preconfigured with:
   tightly-scoped permission rule for it.
 - A data directory at **`/home/glider/data/`** for your experiment output.
 
-The default **`pi`** user is left intact for recovery — if the kiosk ever breaks,
-you can still SSH in as `pi` and debug.
+The default **`pi`** user is left intact for maintenance — it is how you reach
+the Pi's shell, since the touchscreen has none. See
+[Maintenance over SSH](#maintenance-over-ssh).
 
 ### Flashing it with Raspberry Pi Imager
 
@@ -44,9 +53,11 @@ load:
 2. Choose **Operating System → Use custom list** and paste the GLIDER OS-list
    URL (published with each release; for LaingLab this is
    `https://lainglab.github.io/glider/os-list.json`).
-3. Pick **GLIDER** from the list, choose your SD card, and flash.
+3. Pick **GLIDER** from the list, choose your SD card, and flash. In the
+   Imager's settings, turn on **SSH** and set a password for the `pi` user, so
+   you can maintain the Pi later.
 4. Put the card in the Pi and power on. It boots, autologs in the `glider` user,
-   and GLIDER launches in Runner mode.
+   and GLIDER OS opens on its home screen.
 
 !!! tip "Use a fast card, or an SSD for long runs"
     Multi-hour recordings write a lot of data. For long experiments, attach a USB
@@ -79,10 +90,31 @@ easier.
   the touchscreen), systemd leaves it closed rather than fighting you.
 - All of GLIDER's log output goes to the system journal.
 
+## Maintenance over SSH
+
+GLIDER OS has no route from the touchscreen to a shell or to the desktop
+editor, by design: an operator at the rig can run, stop, and re-pin, and
+nothing else. Everything else — logs, restarts, updates, copying data off,
+editing an experiment by hand — is done over SSH as the **`pi`** user, from a
+computer on the same network:
+
+```bash
+ssh pi@<pi-hostname-or-ip>
+```
+
+The hostname is the one you set in Raspberry Pi Imager (for example
+`glider-rig2.local`); `hostname -I` on the Pi, or your router, gives the IP.
+The `pi` user has `sudo`; the `glider` user that runs the kiosk does not, apart
+from the update script below.
+
+To change an experiment's flow, open its `.glider` file in GLIDER on a
+computer, save it, and copy it back with `scp` or `rsync`. Recordings are
+written to `/home/glider/data/`, which is owned by the `glider` user; use
+`sudo` as `pi` if a copy is refused.
+
 ### Handy commands
 
-If you SSH into the Pi (as `pi`, or `glider`), these help you check on the
-kiosk:
+Once you are in over SSH, these help you check on the kiosk:
 
 ```bash
 # See GLIDER's live logs
@@ -120,11 +152,14 @@ sudo /opt/glider/scripts/glider-update.sh
 
 The script does the work:
 
-1. Fetches the latest tagged GLIDER release.
-2. Checks it out in `/opt/glider/repo`.
-3. Reinstalls it into the existing `/opt/glider/venv` (picking up any new Python
-   dependencies).
-4. Restarts `glider.service`, so the kiosk relaunches on the new version.
+1. Moves `/opt/glider/repo` to the newest code for the image's channel. An
+   image built from a release tag moves to the newest stable release, and never
+   to an older one; an image built from a branch (`GLIDER_REF=main` or `dev`)
+   pulls that branch.
+2. Reinstalls it into the existing `/opt/glider/venv` (picking up any new Python
+   dependencies). If that fails, the code goes back to the previous version, so
+   it still matches what is installed.
+3. Restarts `glider.service`, so the kiosk relaunches on the new version.
 
 The script runs with a narrowly-scoped permission: the `glider` user is allowed
 to run **only that one script** with `sudo` and no password, and nothing else.

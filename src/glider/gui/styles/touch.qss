@@ -192,6 +192,31 @@ QPushButton[runnerAction="stop"]:disabled {
     color: #718096;                                 /* TEXT_MUTED */
 }
 
+/* Emergency stop: the header's STOP, and the run bar's Stop while it acts as
+   one (STARTING / STOPPING / ERROR, or a function running). Solid red with a
+   light rim so it never reads as the ordinary Stop beside it. */
+QPushButton[runnerAction="emergency"] {
+    background-color: #dc2626;
+    border: 2px solid #fecaca;
+    border-radius: @RADIUS_LARGE@;
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: bold;
+    padding: 0 10px;
+}
+
+/* The header's STOP sits beside the 44 px gear. min-height here is content
+   height, so 40 + the 2 px rim top and bottom = 44; the 42 px button default
+   plus the rim made it 46 and pushed the kiosk past 480 px at 800x480. */
+QPushButton#piEmergencyStop {
+    min-height: 40px;
+    max-height: 40px;
+}
+
+QPushButton[runnerAction="emergency"]:pressed {
+    background-color: #991b1b;
+}
+
 /* The Pi's run bar: a card at the foot of the Run page. */
 QWidget#runControlPanel {
     background-color: #0b0f14;                      /* CHROME */
@@ -790,6 +815,44 @@ QFrame#piNoticeBar[level="critical"] QToolButton#piNoticeClose {
     color: #f87171;                                 /* ERROR */
 }
 
+/* "Last run was cut off" (LL-67): one 44 px row under the notice bar, in the
+ * warning colours, until somebody taps OK. */
+QFrame#piCutOffBar {
+    border: none;
+    border-bottom: 1px solid rgba(251, 191, 36, 0.35);
+    background-color: rgba(251, 191, 36, 0.12);     /* WARNING @ 12% */
+    min-height: 44px;
+    max-height: 44px;
+}
+
+QFrame#piCutOffBar QLabel {
+    color: #fbbf24;                                 /* WARNING */
+    font-size: 13px;
+}
+
+QFrame#piCutOffBar QLabel#piCutOffPath {
+    font-family: monospace;
+}
+
+QFrame#piCutOffBar QToolButton#piCutOffOk {
+    color: #fbbf24;
+    font-weight: 600;
+    min-height: 0;
+    padding: 0;
+}
+
+/* The USB picker (LL-68): one big button per experiment on the stick. */
+QPushButton#usbPickButton {
+    font-size: 16px;
+    text-align: left;
+    padding: 8px 14px;
+}
+
+QLabel#usbPickerTitle {
+    font-size: 18px;
+    font-weight: 600;
+}
+
 /* ============================================================================
  * Dashboard: the graph over the panel tabs.
  * ========================================================================= */
@@ -854,12 +917,13 @@ QPushButton#graphLockButton:disabled {
  * Run page
  * ========================================================================= */
 
+/* On the run header's pill row, left of the animal picker. */
 QLabel#piRunClock {
     color: #e2e8f0;                                 /* TEXT_PRIMARY */
     font-family: "DejaVu Sans Mono", "Liberation Mono", Menlo, "SF Mono", monospace;
-    font-size: 64px;
+    font-size: 30px;
     font-weight: 600;
-    padding: 8px 0;
+    padding: 0;
 }
 
 QLabel#piRunClock[live="true"] {
@@ -911,7 +975,8 @@ QLabel[statusIndicator="true"] {
     font-weight: bold;
 }
 
-QLabel[statusState="READY"] {
+QLabel[statusState="READY"],
+QLabel[statusState="DONE"] {
     background-color: rgba(52, 211, 153, 0.13);     /* SUCCESS @ 13% */
     color: #34d399;
 }
@@ -934,21 +999,85 @@ QLabel[statusState="ERROR"] {
     color: #f87171;
 }
 
-/* Device cards: name and type; the state badge keeps its per-state colour. */
-QWidget[deviceCard="true"] {
+/* Device tiles: the home screen (LL-69). The rim and the link line follow the
+ * link -- green Connected, amber Connecting/Reconnecting, red Disconnected --
+ * so a dropped device reads from across the room. The value badge keeps its
+ * per-value colour, set inline. */
+QFrame[deviceTile="true"] {
     background-color: #111820;                      /* SURFACE_1 */
-    border: 1px solid #1e2530;                      /* BORDER */
+    border: 2px solid #1e2530;                      /* BORDER */
     border-radius: @RADIUS_LARGE@;
 }
 
-QLabel#deviceCardName {
-    font-size: 14px;
+QFrame[deviceTile="true"][link="ok"] {
+    border-color: rgba(52, 211, 153, 0.55);         /* SUCCESS @ 55% */
+}
+
+QFrame[deviceTile="true"][link="warn"] {
+    border-color: rgba(251, 191, 36, 0.75);         /* WARNING @ 75% */
+}
+
+QFrame[deviceTile="true"][link="error"] {
+    background-color: rgba(248, 113, 113, 0.10);    /* ERROR @ 10% */
+    border-color: #f87171;                          /* ERROR */
+}
+
+QLabel#deviceTileName {
+    color: #e2e8f0;                                 /* TEXT_PRIMARY */
+    font-size: 18px;
+    font-weight: 700;
+}
+
+QLabel#deviceTileLink {
+    font-size: 16px;
+    font-weight: 700;
+    color: #718096;                                 /* TEXT_MUTED */
+}
+
+QLabel#deviceTileLink[link="ok"] { color: #34d399; }      /* SUCCESS */
+QLabel#deviceTileLink[link="warn"] { color: #fbbf24; }    /* WARNING */
+QLabel#deviceTileLink[link="error"] { color: #f87171; }   /* ERROR */
+
+QLabel#deviceTilePin {
+    color: #94a3b8;                                 /* TEXT_TERTIARY */
+    font-size: 13px;
+}
+
+QLabel#deviceTilePin[edited="true"] {
+    color: #38bdf8;                                 /* ACCENT */
     font-weight: 600;
 }
 
-QLabel#deviceCardType {
+QLabel#deviceTilePin[locked="true"] {
     color: #718096;                                 /* TEXT_MUTED */
-    font-size: 12px;
+}
+
+/* The pin picker a tile opens (LL-70). */
+QDialog#piPinPicker {
+    background-color: #0f1419;                      /* BASE */
+}
+
+QLabel#piPinPickerTitle {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+QPushButton[pinChoice="true"] {
+    font-size: 18px;
+    font-weight: 700;
+    padding: 0;
+}
+
+QPushButton[pinChoice="true"]:checked {
+    background-color: rgba(56, 189, 248, 0.20);     /* ACCENT @ 20% */
+    border: 2px solid #38bdf8;                      /* ACCENT */
+    color: #38bdf8;
+}
+
+QPushButton[pinChoice="true"][taken="true"] {
+    font-size: 11px;
+    font-weight: 500;
+    color: #475569;                                 /* TEXT_DISABLED */
 }
 
 /* ============================================================================

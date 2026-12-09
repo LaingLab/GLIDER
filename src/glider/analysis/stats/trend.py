@@ -34,7 +34,7 @@ from scipy import stats
 
 from glider.analysis.stats.compare import run_between, run_one_sample, run_paired
 from glider.analysis.stats.corrections import METHODS, adjust
-from glider.analysis.stats.frames import UNGROUPED, Dropped
+from glider.analysis.stats.frames import PARTIAL_SLACK_S, UNGROUPED, Dropped
 from glider.analysis.stats.repeated import MixedResult, run_mixed, run_repeated
 from glider.analysis.stats.result import TestResult, format_p
 
@@ -48,8 +48,10 @@ __all__ = [
     "trend_contrasts",
 ]
 
-#: A bin shorter than this fraction of the full width is partial.
-_PARTIAL = 0.999
+#: Seconds a bin may fall short of the widest bin and still count as full;
+#: the same allowance the epoch comparisons use. A width fraction (0.999: 10 ms
+#: on a 10 s bin) is below one frame interval and dropped full bins.
+_PARTIAL_SLACK_S = PARTIAL_SLACK_S
 
 
 # ---------------------------------------------------------------------------
@@ -321,7 +323,7 @@ def compare_trend(
         edges = tidy.groupby(label, sort=False)[["bin_start_s", "bin_end_s"]].first()
         edges = edges.sort_values("bin_start_s")
         widths = edges["bin_end_s"] - edges["bin_start_s"]
-        partial = widths < _PARTIAL * widths.max()
+        partial = widths < widths.max() - _PARTIAL_SLACK_S
         excluded = [] if include_partial else [str(b) for b in edges.index[partial]]
         edges = edges[~edges.index.isin(excluded)]
         bins = [str(b) for b in edges.index]
