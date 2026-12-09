@@ -624,9 +624,6 @@ class MainWindow(QMainWindow):
         # Rehearse is starting the experiment / started the one now running.
         self._rehearsal_starting = False
         self._rehearsal_started_run = False
-        # The no-hardware demo is playing; its run opens in Session Review.
-        self._demo_run_pending = False
-        self._demo_run_folder: Path | None = None
 
         # Experiment dialog
         self._experiment_dialog: ExperimentDialog | None = None
@@ -1319,7 +1316,6 @@ class MainWindow(QMainWindow):
         self._landing_page.new_requested.connect(self._on_landing_new)
         self._landing_page.open_requested.connect(self._on_landing_open)
         self._landing_page.recent_requested.connect(self._on_landing_recent)
-        self._landing_page.demo_requested.connect(self._on_landing_demo)
 
     def _wire_tab_bar(self) -> None:
         """Connect the tabs to the stack, in both directions.
@@ -1441,74 +1437,6 @@ class MainWindow(QMainWindow):
             return
         if self._load_experiment_path(path):
             self._leave_landing()
-
-    def _on_landing_demo(self) -> None:
-        """*Try the Demo*: open the no-hardware demo and run it once.
-
-        Builds on what is already here rather than a demo-only path: the
-        experiment is an ordinary ``.glider`` (a mock board, a Zone Input
-        node, an LED), loaded the way *Open* loads one, and the bundled clip
-        is played by the rehearsal mechanism -- the same one Rehearse uses --
-        so what the demo shows is how a real run behaves. When the clip ends
-        the run stops and :meth:`_finish_demo` opens it in Session Review.
-        """
-        from glider import demo
-        from glider.first_run import default_data_dir
-
-        video = demo.demo_video_path()
-        if not video.is_file():
-            QMessageBox.warning(
-                self,
-                "Demo",
-                f"The demo video is missing from this install:\n{video}\n\n"
-                "Reinstall GLIDER, or open the demo from a source checkout.",
-            )
-            return
-        if not self._check_save():
-            return
-        folder = default_data_dir() / "Demo"
-        try:
-            path = demo.write_demo_experiment(folder, recording_directory=folder / "runs")
-        except OSError as e:
-            QMessageBox.critical(self, "Demo", f"Could not write the demo to {folder}: {e}")
-            return
-        if not self._load_experiment_path(str(path)):
-            return
-        # The Dashboard: the camera view, run controls and the LED in one place.
-        self.switch_to_runner()
-        if self._camera_panel is None:
-            return
-        self._demo_run_pending = True
-        if not self._camera_panel.rehearse(str(video), show_tracking=True):
-            self._demo_run_pending = False
-            self._show_status_message("The demo could not start tracking", 6000)
-
-    def _finish_demo(self, folder: Path | None) -> None:
-        """Open the demo's run in Session Review, with the clip beside it."""
-        from glider import demo
-
-        if folder is None or not folder.is_dir():
-            return
-        try:
-            demo.adopt_demo_video(folder)
-        except OSError:
-            # Review still opens on the tracking and events; only the picture
-            # is missing.
-            logger.warning("Could not copy the demo video into %s", folder, exc_info=True)
-        from glider.gui.behavior.availability import behavior_available
-
-        if not behavior_available():
-            # Session Review needs the behavior extra; say where the run is.
-            self._notify_user(
-                "Demo finished",
-                f"The run is saved in {folder}. Install glider[behavior] to open it "
-                "in Session Review.",
-                level="info",
-            )
-            return
-        self._open_session_review()
-        self._session_review_window.open_path(folder)
-        self._show_status_message(f"Demo run saved to {folder}", 8000)
 
     def _build_help_button(self) -> QToolButton:
         """The round "?" in the menu bar's right corner.
@@ -5141,10 +5069,7 @@ class MainWindow(QMainWindow):
                 finally:
                     self._core.rehearsal_feed = False
             if self._core.state.name != "RUNNING":
-                self._demo_run_pending = False
                 return
-            if getattr(self, "_demo_run_pending", False):
-                self._demo_run_folder = self._live_run_folder
             self._rehearsal_started_run = started_here
             # Node start()s run as tasks the flow engine just scheduled; let
             # them subscribe before the first frame arrives.
@@ -5159,10 +5084,6 @@ class MainWindow(QMainWindow):
         started_here, self._rehearsal_started_run = self._rehearsal_started_run, False
         if started_here and self._core.state.name == "RUNNING":
             await self._stop_async()
-        if getattr(self, "_demo_run_pending", False):  # tests build windows without __init__
-            self._demo_run_pending = False
-            folder, self._demo_run_folder = self._demo_run_folder, None
-            self._finish_demo(folder)
 
     @Slot()
     def _on_stop_clicked(self) -> None:
