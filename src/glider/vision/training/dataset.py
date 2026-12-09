@@ -129,7 +129,7 @@ def empty_split_message(project: StudioProject, labelled: list[FrameRecord], key
         for v in project.videos
         if v not in labelled_videos and any(f.video == v and f.split == key for f in project.frames)
     ]
-    move = f"select frames in the grid and use Move to \u2192 {key.capitalize()}"
+    move = f"select frames in the grid and use Move to {key.capitalize()}"
     if fillers:
         verb = "is" if len(fillers) == 1 else "are"
         return (

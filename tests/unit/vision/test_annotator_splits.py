@@ -223,7 +223,7 @@ def test_labelling_only_the_held_out_video_names_the_videos(project):
         "All 10 labelled frames are in validation (from arena2.avi, a validation video)."
     )
     assert "Label some frames from arena.avi, which is in training" in message
-    assert "Move to \u2192 Train" in message
+    assert "Move to Train" in message
 
 
 def test_empty_split_message_with_no_video_to_label(project):
@@ -237,7 +237,7 @@ def test_empty_split_message_with_no_video_to_label(project):
     message = empty_split_message(project, labelled, "train")
     assert "(from a.avi, a validation video; b.avi, a validation video)" in message
     assert "No other video has frames in training" in message
-    assert message.endswith("use Move to \u2192 Train.")
+    assert message.endswith("use Move to Train.")
 
 
 def test_empty_split_message_singular_and_mixed(project):
