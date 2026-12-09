@@ -1557,15 +1557,18 @@ class PoseBatchWindow(QMainWindow):
             problem = "Select a model."
         elif self._model_refusal():
             problem = self._model_refusal()
-        elif point:
-            pass  # one point per animal, named by the batch: nothing to enter
-        elif not names:
+        # A point model (segmentation, detection) has one point per animal,
+        # named by the batch: it skips only the name checks. The video and
+        # arena checks below apply to every model -- a branch that merely
+        # passed here ended the chain and let a detection model run with no
+        # arena drawn.
+        elif not point and not names:
             problem = "Enter the bodypart names, in the model's keypoint order."
             names_bad = True
-        elif len(set(names)) != len(names):
+        elif not point and len(set(names)) != len(names):
             problem = "Bodypart names must be unique."
             names_bad = True
-        elif expected and len(names) != expected:
+        elif not point and expected and len(names) != expected:
             problem = f"The model has {expected} keypoints but {len(names)} names were given."
             names_bad = True
         elif not self._videos:

@@ -18,7 +18,7 @@ from glider.gui.pose_batch.window import PoseBatchWindow
 from glider.vision.pose.batch import BatchEvent, BatchResult, EventKind
 from glider.vision.pose.spec import CENTROID, PoseModelMeta
 
-from .test_window import _ready
+from .test_window import _ready, _touch
 
 
 @pytest.fixture
@@ -102,6 +102,27 @@ def test_a_detection_model_says_so(window, tmp_path):
     window._apply_meta(DETECT)
     assert "Detection model" in window._names_status.text()
     assert window._run_button.isEnabled() is True
+
+
+@pytest.mark.parametrize("meta", [SEGMENT, DETECT], ids=["segment", "detect"])
+def test_a_point_model_still_needs_an_arena_for_every_video(window, tmp_path, meta):
+    """Skipping the bodypart checks must not skip the arena check after them."""
+    _touch(tmp_path / "v.mp4")
+    window._model_path = tmp_path / "model.pt"
+    window._sources.add_paths([tmp_path])
+    window._apply_meta(meta)
+
+    assert window._run_button.isEnabled() is False
+    assert "need an arena drawn" in window._run_button.toolTip()
+
+
+@pytest.mark.parametrize("meta", [SEGMENT, DETECT], ids=["segment", "detect"])
+def test_a_point_model_still_needs_a_video(window, tmp_path, meta):
+    window._model_path = tmp_path / "model.pt"
+    window._apply_meta(meta)
+
+    assert window._run_button.isEnabled() is False
+    assert "Add at least one video" in window._run_button.toolTip()
 
 
 def test_a_pose_model_still_needs_bodyparts(window, tmp_path):
