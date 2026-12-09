@@ -230,7 +230,7 @@ def test_the_picker_is_titled_for_every_model_and_starts_in_the_last_folder(
     [
         (None, ""),
         (12, "less than a minute left"),
-        (61, "about 2 min left"),
+        (61, "about 1 min left"),
         (240, "about 4 min left"),
         (2 * 3600, "about 2 h left"),
         (2 * 3600 + 600, "about 2 h 10 min left"),

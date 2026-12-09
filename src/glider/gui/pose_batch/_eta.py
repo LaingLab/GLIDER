@@ -1,7 +1,9 @@
 """Time-left estimates for the Batch Pose progress bars.
 
-Private to this package for now: a shared ``glider.gui.widgets.eta`` is being
-written alongside it, and the two are to be unified when both have landed.
+The wording comes from :func:`glider.gui.widgets.eta.format_eta`, shared with
+the Animal Annotator. The tracker stays here because it is batch-shaped: it
+keeps a per-video rate and a whole-batch rate, and restarts on a second pass
+over the same video (its pups), which the shared step counter does not need.
 
 Qt-free, and the clock is injectable, so the arithmetic is testable without
 waiting on real inference.
@@ -9,27 +11,17 @@ waiting on real inference.
 
 from __future__ import annotations
 
-import math
 import time
 from collections.abc import Callable
+
+from glider.gui.widgets.eta import format_eta
+
+__all__ = ["EtaTracker", "format_eta"]
 
 #: Seconds of a video before its estimate is shown. The first frames include
 #: loading the model onto the device, so an estimate from them alone reads
 #: hours for a video that takes minutes.
 _SETTLE_S = 3.0
-
-
-def format_eta(seconds: float | None) -> str:
-    """``"about 4 min left"`` and the like; ``""`` when there is no estimate."""
-    if seconds is None or not math.isfinite(seconds) or seconds < 0:
-        return ""
-    if seconds < 60:
-        return "less than a minute left"
-    minutes = math.ceil(seconds / 60)
-    if minutes < 90:
-        return f"about {minutes} min left"
-    hours, minutes = divmod(minutes, 60)
-    return f"about {hours} h {minutes} min left" if minutes else f"about {hours} h left"
 
 
 class EtaTracker:
