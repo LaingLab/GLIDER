@@ -75,6 +75,7 @@ from glider.gui.animal_annotator.skeleton_editor import (
 )
 from glider.gui.animal_annotator.style import muted, secondary, section, studio_stylesheet
 from glider.gui.qthreads import retire_thread
+from glider.gui.shell.app_shell import fit_window_to_screen
 from glider.gui.styles import colors
 from glider.gui.widgets.pastel_glyphs import lucide_icon
 from glider.vision.training.dataset import DatasetError, export_dataset
@@ -511,12 +512,18 @@ class SamWorker(QObject):
         try:
             if self._segmenter is None or self._segmenter.model != model:
                 info = next((m for m in SAM_MODELS if m.file == model), None)
-                self.status.emit(
-                    request,
-                    f"Loading {info.label if info else model}… "
-                    f"(first use downloads about {info.size_mb if info else '?'} MB)",
-                )
                 self._segmenter = SamSegmenter(model)
+                if info is not None and not self._segmenter.weights_on_disk():
+                    # load() blocks for the whole download and Ultralytics
+                    # reports its progress only on the console, so this line
+                    # is the user's one sign that the wait is a download.
+                    self.status.emit(
+                        request,
+                        f"Downloading Segment Anything model ({info.label.split(' (')[0]}, "
+                        f"about {info.size_mb} MB) — first use only…",
+                    )
+                else:
+                    self.status.emit(request, f"Loading {info.label if info else model}…")
                 self._segmenter.load()
             if self._segmenter.image_key != key:
                 self.status.emit(request, "Reading the frame…")
@@ -546,11 +553,18 @@ class AnimalAnnotatorWindow(QMainWindow):
 
     #: request id, model file, frame key, BGR image, points, labels, box
     _sam_request = Signal(int, str, str, object, object, object, object)
+    #: Path to a trained ``best.pt``: the user asked to track videos with it
+    #: (Train Model's "Track videos with this model…"). The main window hands
+    #: it on to Batch Pose.
+    track_videos_requested = Signal(object)
 
     def __init__(self, parent=None, settings: QSettings | None = None):
         super().__init__(parent)
         self.setWindowTitle("Animal Annotator")
-        self.resize(1280, 820)
+        # Clamped to the screen: a raw resize(1280, 820) opened taller than a
+        # 1280 x 800 laptop's usable area, with the title bar or the bottom
+        # row (the selection bar, the editor's tool rail) off screen.
+        fit_window_to_screen(self, size=(1280, 820), minimum=(900, 600))
         self._settings = settings if settings is not None else QSettings()
         self._project: StudioProject | None = None
         self._thread: QThread | None = None
@@ -581,6 +595,8 @@ class AnimalAnnotatorWindow(QMainWindow):
         self._grid.add_images_requested.connect(self._add_images)
         self._grid.export_requested.connect(self._export)
         self._grid.train_requested.connect(self._train)
+        self._grid.new_project_requested.connect(self._new_project)
+        self._grid.open_project_requested.connect(self._open_project_dialog)
         self._grid.skeleton_requested.connect(self._edit_skeleton)
         self._grid.cancel_requested.connect(self._cancel_extract)
         self._grid.move_requested.connect(self._move_frames)
@@ -2009,6 +2025,7 @@ class AnimalAnnotatorWindow(QMainWindow):
         # dialog's "keep labelling" status untrue. The dialog still refuses
         # to close mid-run, so the training process cannot be orphaned.
         dialog = TrainDialog(self._project, parent=self)
+        dialog.track_videos_requested.connect(self.track_videos_requested)
         self._train_dialog = dialog
         dialog.show()
 

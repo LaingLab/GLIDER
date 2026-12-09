@@ -22,6 +22,7 @@ __all__ = [
     "leak_notice",
     "leaky_videos",
     "split_counts",
+    "video_split",
 ]
 
 SPLITS = ("train", "val", "test")
@@ -114,6 +115,17 @@ def leaky_videos(project: StudioProject) -> list[str]:
         for k in project.videos
         if {"train"} < seen.get(k, set()) and not project.is_image_folder(k)
     ]
+
+
+def video_split(project: StudioProject, video: str) -> str:
+    """The one split every frame of ``video`` is in, or "" if it has frames in several.
+
+    "" too for a video with no frames. Read-only: it reports what
+    :func:`assign_splits` decided and changes nothing, so the grid can say
+    which split a held-out video went to.
+    """
+    found = {f.split for f in project.frames if f.video == video and f.split}
+    return found.pop() if len(found) == 1 else ""
 
 
 def split_counts(project: StudioProject) -> dict[str, int]:

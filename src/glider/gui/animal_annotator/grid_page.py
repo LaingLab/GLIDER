@@ -25,11 +25,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from glider.gui.animal_annotator.availability import TRAINING_DEPS_NOTICE, training_available
 from glider.gui.animal_annotator.gallery import _SPLIT_COLOUR, _STATUS_COLOUR, GalleryView
 from glider.gui.animal_annotator.style import muted, secondary
 from glider.gui.styles import colors
+from glider.gui.widgets.eta import EtaTracker
 from glider.vision.training.project import StudioProject
-from glider.vision.training.splits import SPLITS, leak_notice, split_counts
+from glider.vision.training.splits import SPLITS, leak_notice, split_counts, video_split
 
 __all__ = ["GridPage", "short_path"]
 
@@ -95,6 +97,8 @@ class GridPage(QWidget):
     add_images_requested = Signal()
     export_requested = Signal()
     train_requested = Signal()
+    new_project_requested = Signal()
+    open_project_requested = Signal()
     skeleton_requested = Signal()
     cancel_requested = Signal()
     #: rows, split
@@ -113,6 +117,11 @@ class GridPage(QWidget):
         self._status: str | None = None
         self._split: str | None = None
         self._video: str | None = None
+        #: Ultralytics is importable; without it Train Model stays off.
+        self._can_train = True
+        #: What the header says while busy, before any time-left estimate.
+        self._busy_text = ""
+        self._eta = EtaTracker()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -166,6 +175,15 @@ class GridPage(QWidget):
         self.train_btn.clicked.connect(self.train_requested)
         header.addWidget(self.train_btn)
         layout.addLayout(header)
+
+        # Missing [vision] extra: said once, up front, and left there. A dialog
+        # would block labelling, which works fine without it.
+        self.deps_notice = QLabel()
+        self.deps_notice.setProperty("notice", True)
+        self.deps_notice.setWordWrap(True)
+        self.deps_notice.setContentsMargins(16, 0, 16, 8)
+        self.deps_notice.setVisible(False)
+        layout.addWidget(self.deps_notice)
 
         # stats strip
         strip = QFrame()
@@ -260,6 +278,29 @@ class GridPage(QWidget):
         empty_layout.addWidget(self.empty_add_btn, 0, Qt.AlignmentFlag.AlignHCenter)
         empty_layout.addStretch(1)
         self._body.addWidget(empty)
+        # No project open: say so, with the two ways out right there. This
+        # used to point at the File menu while every button on the page was
+        # disabled, which a first-time user read as a dead end.
+        no_project = QWidget()
+        no_project_layout = QVBoxLayout(no_project)
+        no_project_layout.addStretch(1)
+        no_project_layout.addWidget(
+            muted(QLabel("No project open. Start a new project or open an existing one.")),
+            0,
+            Qt.AlignmentFlag.AlignHCenter,
+        )
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        self.empty_new_btn = QPushButton("New Project…")
+        self.empty_new_btn.clicked.connect(self.new_project_requested)
+        buttons.addWidget(self.empty_new_btn)
+        self.empty_open_btn = secondary(QPushButton("Open Project…"))
+        self.empty_open_btn.clicked.connect(self.open_project_requested)
+        buttons.addWidget(self.empty_open_btn)
+        buttons.addStretch(1)
+        no_project_layout.addLayout(buttons)
+        no_project_layout.addStretch(1)
+        self._body.addWidget(no_project)
         layout.addWidget(self._body, 1)
 
         # selection bar
@@ -295,6 +336,7 @@ class GridPage(QWidget):
         self.gallery.customContextMenuRequested.connect(self._context_menu)
         self.gallery.delete_pressed.connect(self._delete)
 
+        self.set_training_available(training_available())
         self.set_project(None)
 
     @staticmethod
@@ -318,7 +360,7 @@ class GridPage(QWidget):
         self.gallery.empty_text = (
             "No images yet.\n\nAdd videos and extract frames to start labelling."
             if project is not None
-            else "No project open.\n\nStart a new project or open an existing one (File menu)."
+            else "No project open."
         )
         if project is None:
             self.title.setText("Animal Annotator")
@@ -345,8 +387,10 @@ class GridPage(QWidget):
         self.update_stats()
         self._rebuild_video_menu()
         self._apply_filter()
-        has_frames = project is not None and bool(project.frames)
-        self._body.setCurrentIndex(0 if project is None or has_frames else 1)
+        if project is None:
+            self._body.setCurrentIndex(2)
+        else:
+            self._body.setCurrentIndex(0 if project.frames else 1)
 
     def update_stats(self) -> None:
         """The numbers only; the filter is left alone (a label edit is in progress)."""
@@ -374,11 +418,34 @@ class GridPage(QWidget):
         self.notice.setText(notice)
         self.notice.setVisible(bool(notice))
 
+    # -- training dependencies -------------------------------------------
+
+    def set_training_available(self, available: bool) -> None:
+        """Without Ultralytics: a standing notice, and Train Model off with the reason."""
+        self._can_train = available
+        self.deps_notice.setText(
+            "" if available else f"Ultralytics isn't installed. {TRAINING_DEPS_NOTICE}"
+        )
+        self.deps_notice.setVisible(not available)
+        self.train_btn.setToolTip(
+            "Export the annotated images and train a YOLO model on them, here in GLIDER"
+            if available
+            else TRAINING_DEPS_NOTICE
+        )
+        self.train_btn.setEnabled(available and not self._busy and self._project is not None)
+
     # -- busy --------------------------------------------------------------
 
     def set_busy(self, busy: bool, text: str = "") -> None:
-        """Extraction running: progress and Cancel in the header, everything else off."""
+        """Extraction running: progress and Cancel in the header, everything else off.
+
+        Each call while busy starts a new count (the window calls it as each
+        video starts, and the progress it then reports is within that video),
+        so the time-left estimate starts over too.
+        """
         self._busy = busy
+        self._busy_text = text
+        self._eta.reset()
         self.progress.setVisible(busy)
         if busy:
             self.progress.setRange(0, 0)
@@ -390,16 +457,24 @@ class GridPage(QWidget):
             self.add_btn,
             self.empty_add_btn,
             self.export_btn,
-            self.train_btn,
             self.skeleton_btn,
             self.video_btn,
             *self._bulk_buttons,
         ):
             widget.setEnabled(ready)
+        self.train_btn.setEnabled(ready and self._can_train)
+        # Never off: these are the only way forward with no project open.
+        for widget in (self.empty_new_btn, self.empty_open_btn):
+            widget.setEnabled(not busy)
 
     def set_progress(self, done: int, total: int) -> None:
+        """Steps done of ``total`` in the current video, with a time-left estimate."""
         self.progress.setRange(0, max(total, 1))
         self.progress.setValue(done)
+        if not self._busy or not self.cancel_btn.isEnabled():
+            return  # finished, or "Stopping…" is showing
+        eta = self._eta.text(done, total)
+        self.status_text.setText(f"{self._busy_text} · {eta}" if eta else self._busy_text)
 
     def _cancel(self) -> None:
         self.cancel_btn.setEnabled(False)
@@ -453,7 +528,12 @@ class GridPage(QWidget):
 
         def label_for(key: str, path: str) -> str:
             folder = self._project is not None and self._project.is_image_folder(key)
-            return f"{Path(path).name} (images)" if folder else Path(path).name
+            name = f"{Path(path).name} (images)" if folder else Path(path).name
+            # With several videos, whole videos are held out for val and test
+            # (see glider.vision.training.splits), so which split a video is in
+            # decides what labelling it does. Say so where videos are listed.
+            split = video_split(self._project, key) if self._project and len(videos) > 1 else ""
+            return f"{name} ({split})" if split else name
 
         for key, label in (
             (None, "All videos"),

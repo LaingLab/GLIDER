@@ -236,6 +236,9 @@ class _FakeSegmenter:
         self._image = None
         _FakeSegmenter.instances.append(self)
 
+    def weights_on_disk(self):
+        return True
+
     def load(self):
         pass
 
