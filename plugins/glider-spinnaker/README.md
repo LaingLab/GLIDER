@@ -35,9 +35,11 @@ offers no cameras and logs why; GLIDER otherwise works as before.
 
 * **Resolution.** The camera keeps its whole field of view. A requested size smaller
   than the sensor is reached with 2× or 4× binning (the largest that still gives at
-  least the size asked for); otherwise you get the full sensor. On a 2448×2048
-  BFS-U3-51S5M, 640×480 gives 1224×1024. GLIDER shows and records the size the camera
-  delivers.
+  least the size asked for, and no more than the camera supports); otherwise you get
+  the full sensor. GLIDER shows and records the size the camera delivers. The
+  2448×2048 BFS-U3-51S5M bins up to 2× only, so any size up to 1224×1024 (640×480,
+  320×240) gives 1224×1024. Its binning sums pixels by default, so a binned image is
+  brighter than a full-resolution one at the same exposure.
 * **Frame rate** is set on the camera (`AcquisitionFrameRate`), clamped to what the
   camera allows at that size and exposure. GLIDER's software frame throttle is off for
   these cameras, since it only dropped frames against the camera's own clock.
