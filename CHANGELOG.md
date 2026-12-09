@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Teledyne FLIR Blackfly S (Spinnaker) cameras, through the new
+  `glider-spinnaker` plugin.** Machine-vision cameras are not webcams, so GLIDER
+  never listed them. With the plugin and Teledyne's PySpin wheel installed, each
+  Spinnaker camera appears in the camera list as its model and serial number,
+  and previews, records and joins Multi-Camera Recording like any other camera.
+  The frame rate is set on the camera itself, and a requested size below the
+  sensor's is reached by binning, which keeps the whole field of view. Exposure
+  and gain follow the settings dialog. Core GLIDER gains a camera-backend hook
+  (`glider.camera_backend` entry points) for this; it carries no vendor SDK.
+  (LL-115)
+
 - **Try GLIDER without hardware.** The start screen has a new **Try the Demo**
   button. It opens a small experiment on a simulated board and plays a bundled
   arena video through the rehearsal path. Background subtraction tracks the
