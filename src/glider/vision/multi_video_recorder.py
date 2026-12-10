@@ -49,6 +49,33 @@ class _ClosingAnnotated:
     frames: int
 
 
+def frame_times_path(video_path: Path) -> Path:
+    """Where a video's per-frame capture times are saved: ``<stem>_frames.csv``."""
+    return video_path.with_name(f"{video_path.stem}_frames.csv")
+
+
+def write_frame_times(video_path: Path, frame_times: list[float]) -> Path | None:
+    """Save each frame's capture time beside *video_path*; return the CSV's path.
+
+    Columns: ``frame`` (0-based index in the video), ``timestamp`` (capture
+    time, Unix seconds) and ``elapsed_ms`` (since this video's first frame).
+    The cameras of a multi-camera run share no hardware clock, so these are
+    what line their videos up: match frames across cameras by ``timestamp``.
+    A failure is logged, never raised: the video itself is already saved.
+    """
+    out = frame_times_path(Path(video_path))
+    t0 = frame_times[0]
+    try:
+        with open(out, "w", newline="", encoding="utf-8") as fh:
+            fh.write("frame,timestamp,elapsed_ms\n")
+            for i, ts in enumerate(frame_times):
+                fh.write(f"{i},{ts:.6f},{(ts - t0) * 1000.0:.3f}\n")
+    except OSError:
+        logger.exception(f"Could not save frame times beside {video_path}")
+        return None
+    return out
+
+
 @dataclass
 class _ClosingTake:
     """Everything needed to finish one camera's file, detached from the recorder.
@@ -68,6 +95,8 @@ class _ClosingTake:
     frames: int
     dropped: int
     annotated: _ClosingAnnotated | None = None
+    # Capture time (time.time()) of each frame written, in file order.
+    frame_times: list[float] | None = None
 
 
 class MultiVideoRecorder:
@@ -124,6 +153,10 @@ class MultiVideoRecorder:
         self._error_callback: Callable[[BaseException], None] | None = None
         #: camera_id -> {capture timestamp: 0-based index in that camera's file}.
         self._frame_index: dict[str, dict[float, int]] = {}
+        # Capture time of every frame written, per camera, in file order:
+        # saved beside each video so views from cameras with no shared
+        # hardware clock can be lined up afterwards.
+        self._frame_times: dict[str, list[float]] = {}
         #: When each camera's current (or last) take started and stopped.
         #: Per camera, because cameras no longer necessarily start together.
         self._camera_started: dict[str, datetime] = {}
@@ -278,6 +311,7 @@ class MultiVideoRecorder:
         self._file_paths.clear()
         self._frame_counts.clear()
         self._frame_index.clear()
+        self._frame_times.clear()
         self._frames_dropped.clear()
         self._camera_started.clear()
         self._camera_stopped.clear()
@@ -331,6 +365,7 @@ class MultiVideoRecorder:
         self._file_paths[camera_id] = file_path
         self._frame_counts[camera_id] = 0
         self._frame_index[camera_id] = {}
+        self._frame_times[camera_id] = []
         self._frames_dropped[camera_id] = 0
         self._clocks[camera_id] = FrameClock()
         self._camera_started[camera_id] = datetime.now()
@@ -645,6 +680,7 @@ class MultiVideoRecorder:
             if fwt.enqueue(frame.copy()):
                 index = self._frame_counts.get(camera_id, 0)
                 self._frame_index.setdefault(camera_id, {})[timestamp] = index
+                self._frame_times.setdefault(camera_id, []).append(timestamp)
                 self._frame_counts[camera_id] = index + 1
                 clock = self._clocks.get(camera_id)
                 if clock is not None:
@@ -711,6 +747,7 @@ class MultiVideoRecorder:
             frames=self._frame_counts.get(camera_id, 0),
             dropped=self._frames_dropped.get(camera_id, 0),
             annotated=annotated,
+            frame_times=self._frame_times.get(camera_id),
         )
 
     def _detach_annotated(self) -> _ClosingAnnotated | None:
@@ -743,6 +780,8 @@ class MultiVideoRecorder:
         measured_fps = take.clock.fps if take.clock else None
         if take.path is not None:
             correct_video_fps(take.path, take.recorded_fps, measured_fps, self._video_format.codec)
+            if take.frame_times:
+                write_frame_times(take.path, take.frame_times)
         if take.annotated is not None:
             self._finalize_annotated(take.annotated, take.recorded_fps, measured_fps, take.frames)
 
