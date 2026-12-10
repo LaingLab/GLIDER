@@ -11,10 +11,12 @@ import json
 import logging
 import time
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from glider.core import flow_clock
+from glider.core.boxes import BoxHardwareView, BoxRecording, box_folder_name, find_subject
 from glider.core.data_recorder import DataRecorder
 from glider.core.error_text import short_reason
 from glider.core.event_logger import DeviceEventLogger
@@ -99,6 +101,12 @@ class GliderCore:
         self._multi_video_recorder = MultiVideoRecorder(self._multi_camera_manager)
         self._multi_camera_enabled = False
 
+        # Multi-box runs: each box's own session (folder, recorders, camera),
+        # keyed by box name; rebuilt at every start. See glider.core.boxes.
+        self._box_recordings: dict[str, BoxRecording] = {}
+        self._box_finish_tasks: set[asyncio.Task] = set()
+        self._recording_dir: Path | None = None
+
         self._initialized = False
         self._shutting_down = False
         self._experiment_lock = asyncio.Lock()
@@ -167,6 +175,7 @@ class GliderCore:
         self._tracking_logger.set_writer_error_callback(
             lambda exc: self._notify_error("tracking", exc)
         )
+        self._flow_engine.on_box_complete(self._on_box_complete)
         self._flow_engine.on_flow_complete(self._on_flow_complete)
         self._flow_engine.on_node_update(self._on_node_update)
 
@@ -335,6 +344,7 @@ class GliderCore:
 
     def set_recording_directory(self, path: Path) -> None:
         """Set the directory for recording data files (CSV, video, tracking)."""
+        self._recording_dir = Path(path)
         self._data_recorder.set_output_directory(path)
         self._video_recorder.set_output_directory(path)
         self._multi_video_recorder.set_output_directory(path)
@@ -454,6 +464,160 @@ class GliderCore:
                 self._create_background_task(
                     self._data_recorder.record_event("AudioPlaybackError", str(value))
                 )
+
+    def _on_box_complete(self, box: str) -> None:
+        """One box of a multi-box run reached its End.
+
+        Marks it in the event log and drives that box's devices to their
+        safe state, leaving any device another running box still uses. The
+        run itself, and its recorders, carry on until the last box ends.
+        """
+        self._event_logger.record_flow_marker(f"end:{box}")
+        rec = self._box_recordings.get(box)
+        if rec is not None:
+            rec.mark_ended("end")
+            if rec.event_logger is not None:
+                rec.event_logger.record_flow_marker("end")
+        if not self._flow_engine.boxes_running:
+            # The last box: _on_flow_complete follows, sets everything low and
+            # stops every recorder, this box's included.
+            return
+        in_use: set[str] = set()
+        for other in self._flow_engine.boxes_running:
+            in_use.update(self._flow_engine.box_devices(other))
+        to_low = [d for d in self._flow_engine.box_devices(box) if d not in in_use]
+        task = self._create_background_task(self._finish_box(box, to_low))
+        self._box_finish_tasks.add(task)
+        task.add_done_callback(self._box_finish_tasks.discard)
+
+    # ------------------------------------------------------------------
+    # Multi-box sessions
+    # ------------------------------------------------------------------
+
+    @property
+    def box_recordings(self) -> dict[str, BoxRecording]:
+        """This run's (or the last run's) per-box sessions, by box name."""
+        return dict(self._box_recordings)
+
+    async def _start_box_recordings(self, session_epoch: float, failures: list[str]) -> None:
+        """Give every box of a multi-box run its folder, recorders and camera.
+
+        Problems go into *failures*, which refuses the start: a box whose
+        camera is missing would otherwise run its whole session unfilmed.
+        """
+        self._box_recordings = {}
+        self._multi_video_recorder.clear_camera_destinations()
+        boxes = self._flow_engine.box_names()
+        if not boxes:
+            return
+        run_dir = self._recording_dir or self._data_recorder._output_dir
+        experiment_name = self._session.metadata.name or "experiment"
+        cameras = self._multi_camera_manager.cameras
+        claimed: dict[str, str] = {}
+
+        for box in boxes:
+            settings = self._flow_engine.box_settings(box)
+            folder = Path(run_dir) / box_folder_name(box)
+            subject = find_subject(self._session, settings["subject"])
+            if settings["subject"] and subject is None:
+                failures.append(
+                    f"{box}: subject '{settings['subject']}' is not in this experiment's subjects"
+                )
+            camera_id = settings["camera"] or None
+            if camera_id is not None:
+                if camera_id in claimed:
+                    failures.append(
+                        f"{box}: camera {camera_id} is already used by {claimed[camera_id]}"
+                    )
+                elif not (self._video_recording_enabled and self._multi_camera_enabled):
+                    failures.append(
+                        f"{box}: has camera {camera_id}, but multi-camera recording is off"
+                    )
+                elif camera_id not in cameras:
+                    failures.append(f"{box}: camera {camera_id} is not connected")
+                else:
+                    claimed[camera_id] = box
+                    self._multi_video_recorder.set_camera_destination(
+                        camera_id, folder, f"{experiment_name}_{box}"
+                    )
+            devices = self._flow_engine.box_devices(box)
+            rec = BoxRecording(
+                box=box, folder=folder, subject=subject, camera_id=camera_id, devices=devices
+            )
+            self._box_recordings[box] = rec
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+            except OSError as e:
+                failures.append(f"{box}: could not create {folder}: {short_reason(e)}")
+                continue
+
+            if not self._recording_enabled:
+                continue
+            view = BoxHardwareView(self._hardware_manager, devices)
+            name = f"{experiment_name}_{box}"
+            events = DeviceEventLogger(view, folder)
+            events.set_box(box, subject)
+            events.set_session_epoch(session_epoch)
+            data = DataRecorder(view, folder, sample_interval=self._data_recorder.sample_interval)
+            data.set_box(box, subject)
+            data.set_session_epoch(session_epoch)
+            data.set_camera_driven(False)  # frames come from the primary camera only
+            try:
+                await events.start(name, self._session)
+                rec.event_logger = events
+                await data.start(name, self._session)
+                rec.data_recorder = data
+            except Exception as e:
+                logger.error(f"Failed to start {box}'s recorders: {e}")
+                failures.append(f"{box} recorders: {short_reason(e)}")
+
+    async def _stop_box_recorders(self, rec: BoxRecording) -> None:
+        """Stop one box's event log and data CSV (event log first, as for the run)."""
+        for recorder in (rec.event_logger, rec.data_recorder):
+            if recorder is not None and recorder.is_recording:
+                try:
+                    await recorder.stop()
+                except Exception as e:
+                    logger.error(f"Failed to stop {rec.box}'s {type(recorder).__name__}: {e}")
+
+    async def _finish_box(self, box: str, to_low: list[str]) -> None:
+        """A box reached its End mid-run: make it safe, then close its session.
+
+        Devices go low first, so the box's own event log records it.
+        """
+        rec = self._box_recordings.get(box)
+        if to_low:
+            await self._shutdown_devices(to_low)
+        if rec is None or rec.finished:
+            return
+        await self._stop_box_recorders(rec)
+        if rec.camera_id is not None:
+            try:
+                await self._multi_video_recorder.stop_camera(rec.camera_id)
+            except Exception as e:
+                logger.error(f"Failed to stop {box}'s camera {rec.camera_id}: {e}")
+        rec.finished = True
+        rec.write_manifest()
+        logger.info(f"Box '{box}' session saved to {rec.folder}")
+
+    async def _finish_all_boxes(self) -> list[BoxRecording]:
+        """Close every box session still open (the run is ending). Returns them."""
+        if self._box_finish_tasks:
+            await asyncio.gather(*list(self._box_finish_tasks), return_exceptions=True)
+        closing = [rec for rec in self._box_recordings.values() if not rec.finished]
+        for rec in closing:
+            rec.mark_ended("stopped")
+            if rec.event_logger is not None:
+                rec.event_logger.record_flow_marker("end")
+            await self._stop_box_recorders(rec)
+            rec.finished = True
+        return closing
+
+    async def _shutdown_devices(self, device_ids: list[str]) -> None:
+        await asyncio.gather(
+            *(self._hardware_manager.shutdown_device(d) for d in device_ids),
+            return_exceptions=True,
+        )
 
     def _on_flow_complete(self) -> None:
         """Handle flow completion (EndExperiment reached).
@@ -1078,6 +1242,14 @@ class GliderCore:
                     "The flow did not load completely, so the experiment was not started:\n"
                     + "\n".join(failures)
                 )
+            box_errors = self._flow_engine.box_errors()
+            if box_errors:
+                # A box with no End would keep the run going forever, and an
+                # unnamed Start among boxes would end everything at its End.
+                raise RuntimeError(
+                    "The boxes in this flow are not set up, so the experiment was not "
+                    "started:\n" + "\n".join(box_errors)
+                )
 
         prior_state = self._session.state
         try:
@@ -1118,6 +1290,9 @@ class GliderCore:
         self._data_recorder.set_session_epoch(session_epoch)
         self._event_logger.set_session_epoch(session_epoch)
         self._tracking_logger.set_session_epoch(session_epoch)
+
+        # Multi-box runs: each box's folder, recorders and camera.
+        await self._start_box_recordings(session_epoch, failures)
 
         # Start data recording if enabled. When a camera is connected and
         # CV processing is on, the recorder switches to camera-driven mode
@@ -1163,6 +1338,13 @@ class GliderCore:
                     )
                     for cam_id, path in video_paths.items():
                         logger.info(f"Recording {cam_id} video to: {path}")
+                    for rec in self._box_recordings.values():
+                        if rec.camera_id is not None:
+                            rec.video_path = video_paths.get(rec.camera_id)
+                            if rec.video_path is None:
+                                failures.append(
+                                    f"{rec.box}: camera {rec.camera_id} did not start recording"
+                                )
                     if record_annotated:
                         logger.info("Also recording annotated video (primary camera only)")
                 except Exception as e:
@@ -1278,6 +1460,15 @@ class GliderCore:
         self._tracking_logger.set_flow_anchor(self._flow_start_wall)
         self._data_recorder.set_flow_anchor(self._flow_start_wall)
         self._event_logger.record_flow_marker("start")
+        # Multi-box runs: every box starts with the run.
+        for box in self._flow_engine.box_names():
+            self._event_logger.record_flow_marker(f"start:{box}")
+        for rec in self._box_recordings.values():
+            rec.started_at = datetime.fromtimestamp(self._flow_start_wall)
+            if rec.data_recorder is not None:
+                rec.data_recorder.set_flow_anchor(self._flow_start_wall)
+            if rec.event_logger is not None:
+                rec.event_logger.record_flow_marker("start")
 
     @on_flow_loop
     async def stop_experiment(self) -> None:
@@ -1328,6 +1519,10 @@ class GliderCore:
         except Exception as e:
             logger.error(f"Failed to close the flow timing log: {e}")
 
+        # Multi-box sessions still open close first; their videos stop with
+        # the run's below, and their manifests are written once those have.
+        closing_boxes = await self._finish_all_boxes()
+
         # Stop audio recording first (need the WAV path for muxing)
         audio_path = None
         if self._audio_recorder.is_recording:
@@ -1373,6 +1568,8 @@ class GliderCore:
                 video_paths.append(annotated)
         except Exception as e:
             logger.error(f"Failed to stop multi-camera video recording: {e}")
+        for rec in closing_boxes:
+            rec.write_manifest()
         try:
             video_path = await self._video_recorder.stop()
             if video_path:

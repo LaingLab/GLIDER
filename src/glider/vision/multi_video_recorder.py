@@ -112,6 +112,13 @@ class MultiVideoRecorder:
         #: camera_id -> filename-safe operator label. Empty until something
         #: names the cameras; falls back to the camera index, as before.
         self._camera_labels: dict[str, str] = {}
+        # Multi-box runs: a camera assigned to a box writes into that box's
+        # folder, named for the box, instead of the run folder.
+        #   camera_id -> (directory, base name)
+        self._camera_destinations: dict[str, tuple[Path, str]] = {}
+        # One timestamp for every file a start() opens, so one run's cameras
+        # share it; read per camera, a second boundary mid-open split them.
+        self._run_stamp: str | None = None
         self._buffer_size: int | None = None
         self._writer_error: BaseException | None = None
         self._error_callback: Callable[[BaseException], None] | None = None
@@ -197,6 +204,18 @@ class MultiVideoRecorder:
         self._video_format = VideoFormat(codec=codec, extension=extension)
         logger.debug(f"Video format: {codec} ({extension})")
 
+    def set_camera_destination(self, camera_id: str, directory: Path, base_name: str) -> None:
+        """Write *camera_id*'s next file into *directory* as ``<base_name>_<ts>.mp4``.
+
+        For multi-box runs: each box's camera records into the box's folder.
+        Takes effect when the camera's file is next opened.
+        """
+        self._camera_destinations[str(camera_id)] = (Path(directory), str(base_name))
+
+    def clear_camera_destinations(self) -> None:
+        """Send every camera back to the run folder."""
+        self._camera_destinations.clear()
+
     def _generate_filename(self, base_name: str, camera_id: str, is_annotated: bool = False) -> str:
         """
         Generate filename for a camera's video.
@@ -209,7 +228,7 @@ class MultiVideoRecorder:
         Returns:
             Formatted filename
         """
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = self._run_stamp or datetime.now().strftime("%Y%m%d_%H%M%S")
         safe_name = "".join(c if c.isalnum() or c in "._- " else "_" for c in base_name)
         safe_name = safe_name.strip().replace(" ", "_") or "experiment"
 
@@ -281,9 +300,20 @@ class MultiVideoRecorder:
         recording_fps = actual_fps if actual_fps > 1.0 else settings.fps
         self._recording_fps[camera_id] = recording_fps
 
-        file_path = self._unique_path(
-            self._output_dir / self._generate_filename(experiment_name, camera_id)
-        )
+        destination = self._camera_destinations.get(camera_id)
+        if destination is not None:
+            directory, base_name = destination
+            directory.mkdir(parents=True, exist_ok=True)
+            timestamp = self._run_stamp or datetime.now().strftime("%Y%m%d_%H%M%S")
+            safe = "".join(c if c.isalnum() or c in "._- " else "_" for c in base_name)
+            safe = safe.strip().replace(" ", "_") or "box"
+            file_path = self._unique_path(
+                directory / f"{safe}_{timestamp}{self._video_format.extension}"
+            )
+        else:
+            file_path = self._unique_path(
+                self._output_dir / self._generate_filename(experiment_name, camera_id)
+            )
 
         # Create writer (falls back to a compatible codec if needed)
         writer, _ = open_video_writer(
@@ -353,6 +383,7 @@ class MultiVideoRecorder:
             await self.stop()
 
         self._begin_run(record_annotated)
+        self._run_stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
         with self._lock:
             try:
@@ -395,6 +426,9 @@ class MultiVideoRecorder:
                 # so we don't leak handles or leave zombie threads.
                 self._release_partial_writers()
                 raise
+            finally:
+                # A camera started on its own later gets its own time.
+                self._run_stamp = None
 
         self._state = RecordingState.RECORDING
         logger.info(f"Started multi-camera recording ({len(self._writers)} cameras)")

@@ -430,7 +430,10 @@ class MainWindow(QMainWindow):
     _device_link_changed = Signal(str, object)
     # The node the running flow is executing; fires on the flow loop thread
     # when that setting is on.
-    _node_active_changed = Signal(str, bool)
+    # (node_id, active, box): box is "" outside a multi-box run.
+    _node_active_changed = Signal(str, bool, str)
+    # A box of a multi-box run finished (queued from the flow thread).
+    _box_finished = Signal(str)
     _session_dirtied = Signal()
     # Core session replaced; queued so it is safe from the flow loop thread.
     _session_replaced = Signal(object)
@@ -3050,9 +3053,17 @@ class MainWindow(QMainWindow):
         # loop thread this fires there, and the graph must be touched here.
         # From the GUI thread (the default) the signal delivers directly.
         self._node_active_changed.connect(self._on_node_active_changed)
+        # The box is read here, on the flow's side: the callback runs inside
+        # the task that entered the node, which carries its box.
+        from glider.core.flow_engine import current_box
+
         self._core.flow_engine.on_node_active(
-            lambda node_id, active: self._node_active_changed.emit(node_id, active)
+            lambda node_id, active: self._node_active_changed.emit(
+                node_id, active, current_box() or ""
+            )
         )
+        self._core.flow_engine.on_box_complete(lambda box: self._box_finished.emit(box))
+        self._box_finished.connect(self._on_box_finished)
         self._core.hardware_manager.on_connection_change(
             lambda board_id, state: self._hardware_connection_changed.emit(board_id, state)
         )
@@ -3300,9 +3311,24 @@ class MainWindow(QMainWindow):
         self._run_async(self._core.pause_experiment())
         self._show_hardware_disconnection_dialog(board_id, state)
 
-    @Slot(str, bool)
-    def _on_node_active_changed(self, node_id: str, active: bool) -> None:
-        self._graph_view.set_node_active(node_id, active)
+    @Slot(str, bool, str)
+    def _on_node_active_changed(self, node_id: str, active: bool, box: str = "") -> None:
+        if not box:
+            self._graph_view.set_node_active(node_id, active)
+            return
+        from glider.gui.styles.colors import box_color_for
+
+        boxes = self._core.flow_engine.box_names()
+        self._graph_view.set_node_active(node_id, active, box_color_for(box, boxes))
+
+    @Slot(str)
+    def _on_box_finished(self, box: str) -> None:
+        """One box of a multi-box run reached its End: say which are left."""
+        running = self._core.flow_engine.boxes_running
+        if running:
+            self._show_status_message(f"{box} finished. Still running: {', '.join(running)}", 15000)
+        else:
+            self._show_status_message(f"{box} finished. All boxes done.", 15000)
 
     @Slot(str, object)
     def _on_device_link_change(self, device_id: str, state) -> None:
