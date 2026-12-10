@@ -99,6 +99,9 @@ class GridPage(QWidget):
     train_requested = Signal()
     new_project_requested = Signal()
     open_project_requested = Signal()
+    #: folder of a recent project to open
+    recent_project_requested = Signal(str)
+    close_project_requested = Signal()
     skeleton_requested = Signal()
     cancel_requested = Signal()
     #: rows, split
@@ -122,6 +125,8 @@ class GridPage(QWidget):
         #: What the header says while busy, before any time-left estimate.
         self._busy_text = ""
         self._eta = EtaTracker()
+        #: (name, folder) of recently opened projects, newest first.
+        self._recent: list[tuple[str, str]] = []
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -140,6 +145,15 @@ class GridPage(QWidget):
         self.summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         titles.addWidget(self.summary)
         header.addLayout(titles, 1)
+        # The way between projects. It used to be a File menu entry only, so
+        # once a project was open there seemed to be no way to another one.
+        self.project_btn = secondary(QToolButton())
+        self.project_btn.setText("Projects")
+        self.project_btn.setToolTip("Switch to another project, or start a new one")
+        self.project_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.project_menu = QMenu(self.project_btn)
+        self.project_btn.setMenu(self.project_menu)
+        header.addWidget(self.project_btn)
         self.status_text = muted(QLabel(), small=True)
         header.addWidget(self.status_text)
         self.progress = QProgressBar()
@@ -299,6 +313,14 @@ class GridPage(QWidget):
         buttons.addWidget(self.empty_open_btn)
         buttons.addStretch(1)
         no_project_layout.addLayout(buttons)
+        self._recent_box = QVBoxLayout()
+        self._recent_box.setSpacing(2)
+        self._recent_title = muted(QLabel("Recent projects"), small=True)
+        no_project_layout.addSpacing(14)
+        no_project_layout.addWidget(self._recent_title, 0, Qt.AlignmentFlag.AlignHCenter)
+        no_project_layout.addLayout(self._recent_box)
+        #: One button per recent project on the no-project page.
+        self.recent_buttons: list[QPushButton] = []
         no_project_layout.addStretch(1)
         self._body.addWidget(no_project)
         layout.addWidget(self._body, 1)
@@ -349,6 +371,46 @@ class GridPage(QWidget):
 
     # -- project ---------------------------------------------------------
 
+    def set_recent_projects(self, recent: list[tuple[str, str]]) -> None:
+        """The projects to offer in the switcher and on the no-project page."""
+        self._recent = list(recent)
+        self._rebuild_project_menu()
+        for button in self.recent_buttons:
+            self._recent_box.removeWidget(button)
+            button.hide()  # deleteLater waits for the event loop; until then it would show
+            button.deleteLater()
+        self.recent_buttons = []
+        for name, folder in self._recent[:6]:
+            button = QPushButton(name)
+            button.setFlat(True)
+            button.setToolTip(folder)
+            button.clicked.connect(lambda _c=False, f=folder: self.recent_project_requested.emit(f))
+            self._recent_box.addWidget(button, 0, Qt.AlignmentFlag.AlignHCenter)
+            self.recent_buttons.append(button)
+        self._recent_title.setVisible(bool(self._recent))
+
+    def _rebuild_project_menu(self) -> None:
+        menu = self.project_menu
+        menu.clear()
+        menu.addAction("New Project…", self.new_project_requested.emit)
+        menu.addAction("Open Project…", self.open_project_requested.emit)
+        current = str(self._project.folder) if self._project is not None else None
+        others = [(n, f) for n, f in self._recent if f != current]
+        if others:
+            menu.addSeparator()
+            heading = menu.addAction("Recent")
+            heading.setEnabled(False)
+            for name, folder in others:
+                action = menu.addAction(name)
+                action.setToolTip(folder)
+                action.triggered.connect(
+                    lambda _c=False, f=folder: self.recent_project_requested.emit(f)
+                )
+            menu.setToolTipsVisible(True)
+        if self._project is not None:
+            menu.addSeparator()
+            menu.addAction("Close Project", self.close_project_requested.emit)
+
     def set_project(self, project: StudioProject | None) -> None:
         self._project = project
         self._status = self._split = self._video = None
@@ -375,6 +437,8 @@ class GridPage(QWidget):
             self.summary.setText(f"{kind} · {short_path(project.folder)}")
             self.summary.setToolTip(str(project.folder))
         self.skeleton_btn.setVisible(project is not None and not project.is_segment)
+        self.project_btn.setVisible(project is not None)
+        self._rebuild_project_menu()
         self.status_text.setText("")
         self.set_busy(False)
         self.refresh()
@@ -453,6 +517,8 @@ class GridPage(QWidget):
         self.cancel_btn.setEnabled(busy)
         self.status_text.setText(text)
         ready = not busy and self._project is not None
+        # No switching projects under a running extraction.
+        self.project_btn.setEnabled(not busy)
         for widget in (
             self.add_btn,
             self.empty_add_btn,
