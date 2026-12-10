@@ -314,8 +314,8 @@ class GliderCore:
         """Whether the run about to start is fed by a rehearsal, not a camera.
 
         Without it the tracking CSV was written only with a camera connected,
-        so a rehearsal on a machine with none -- the no-hardware demo, or a
-        lab laptop -- drove the hardware and recorded no tracking at all.
+        so a rehearsal on a machine with none -- a lab laptop, say -- drove the
+        hardware and recorded no tracking at all.
         """
         return self._rehearsal_feed
 

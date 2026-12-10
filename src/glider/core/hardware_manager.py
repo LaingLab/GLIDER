@@ -963,8 +963,8 @@ def _register_builtin_drivers():
         logger.warning("SerialBoard driver not available")
 
     # A simulated board: every write is logged and lands in the event log, but
-    # nothing is driven. The no-hardware demo (glider.demo) runs on it, and an
-    # experiment saved with it has to open again, so it is a real driver.
+    # nothing is driven. An experiment saved with it has to open again, so it
+    # is a real driver.
     from glider.hal.mock_board import MockBoard
 
     HardwareManager.register_driver("mock", MockBoard)

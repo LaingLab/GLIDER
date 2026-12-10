@@ -556,8 +556,8 @@ def _real_panel(qtbot):
 
 
 def test_rehearse_with_show_tracking_turns_tracking_on_and_asks(qtbot, monkeypatch):
-    """The demo's way in: someone who has never seen the panel should watch
-    the tracking, at real time, without ticking anything first."""
+    """A caller can ask for the tracking to be shown, at real time, without
+    anyone ticking anything first."""
     panel = _real_panel(qtbot)
     panel._rehearse_speed.setCurrentIndex(panel._rehearse_speed.findData(0.0))
     monkeypatch.setattr(panel, "_init_cv", lambda: True)

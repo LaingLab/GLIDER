@@ -398,6 +398,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   An installer you already have keeps working but gets no new versions. The
   Raspberry Pi SD-card image is unchanged.
 
+- **Try the Demo.** The start screen's no-hardware demo button is gone, with the
+  bundled arena clip, the script that rendered it and its docs page. The `mock`
+  driver for the simulated board stays, and a rehearsal still writes the
+  tracking CSV when no camera is connected. Files an earlier demo run wrote
+  under `Documents/GLIDER/Demo` are left where they are. (LL-114)
+
 ### Fixed
 
 - **A folder of Batch Pose videos opens in Session Review.** Videos tracked by

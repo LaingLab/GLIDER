@@ -87,7 +87,6 @@ nav:
   - Getting Started:
       - getting-started/index.md
       - Installation: getting-started/installation.md
-      - Try Without Hardware: getting-started/try-without-hardware.md
       - Your First Experiment: getting-started/first-experiment.md
       - How GLIDER Works: getting-started/concepts.md
   - Building Experiments:
