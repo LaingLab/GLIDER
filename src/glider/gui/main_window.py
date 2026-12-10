@@ -1548,6 +1548,7 @@ class MainWindow(QMainWindow):
         self._graph_view = NodeGraphView()
         self._graph_view.setMinimumSize(*_GRAPH_MIN_SIZE)
         self._graph_view.dry_run_requested.connect(self._on_dry_run_clicked)
+        self._graph_view.dry_run_speed_changed.connect(self._on_dry_run_speed_changed)
 
         # Create node editor controller
         self._node_editor = NodeEditorController(
@@ -4899,37 +4900,69 @@ class MainWindow(QMainWindow):
         if getattr(self, "_graph_view", None) is None or self._core.session is None:
             return
 
-        from glider.gui.node_graph.dry_run import DryRun, plan_walk
+        from glider.gui.node_graph.dry_run import DryRun, build_sim_graph, plan_walk
 
         session = self._core.session
 
-        def function_name(node_id: str) -> str:
+        def settings(node_id: str) -> dict:
             config = session.get_node(node_id)
-            return ((config.state or {}).get("function_name") or "") if config else ""
+            return dict(config.state or {}) if config else {}
 
-        order = plan_walk(self._graph_view.nodes, self._graph_view.connections, function_name)
-        if not order:
+        def function_name(node_id: str) -> str:
+            return settings(node_id).get("function_name") or ""
+
+        view = self._graph_view
+        if not plan_walk(view.nodes, view.connections, function_name):
             self._show_status_message(
                 "Nothing to walk: add a Start Experiment node and wire it up", 5000
             )
             return
 
         self.switch_to_builder()  # the walk is on the Dashboard's canvas
-        dry_run = DryRun(self._graph_view, order, parent=self)
-        dry_run.stepped.connect(self._on_dry_run_step)
+        graph = build_sim_graph(view.nodes, view.connections, settings)
+        dry_run = DryRun(view, graph, speed=view.dry_run_speed, parent=self)
+        dry_run.progressed.connect(self._on_dry_run_progress)
         dry_run.finished.connect(self._on_dry_run_finished)
         self._dry_run = dry_run
+        self._dry_run_shown_second = -1
         self._set_dry_running(True)
         dry_run.start()
+        self._on_dry_run_progress(0.0)
 
-    def _on_dry_run_step(self, index: int, total: int, node_id: str) -> None:
-        item = self._graph_view.nodes.get(node_id) if self._graph_view else None
-        name = item.title if item is not None else node_id
-        self._show_status_message(f"Dry run {index}/{total}: {name}", 0)
+    def _on_dry_run_speed_changed(self, speed: float) -> None:
+        running = getattr(self, "_dry_run", None)
+        if running is not None and running.running:
+            running.set_speed(speed)
+            self._dry_run_shown_second = -1
+            self._on_dry_run_progress(running.elapsed)
+
+    def _on_dry_run_progress(self, elapsed: float) -> None:
+        dry_run = getattr(self, "_dry_run", None)
+        if dry_run is None or not dry_run.running:
+            return
+        second = int(elapsed)
+        if second == getattr(self, "_dry_run_shown_second", -1):
+            return  # the status line shows whole seconds
+        self._dry_run_shown_second = second
+        minutes, seconds = divmod(second, 60)
+        hours, minutes = divmod(minutes, 60)
+        clock = f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes}:{seconds:02d}"
+        text = f"Dry run {clock}"
+        if dry_run.speed != 1:
+            text += f" at {dry_run.speed:g}×"
+        sim = dry_run.simulator
+        if sim.boxes:
+            running = sim.boxes_running
+            text += " · running: " + (", ".join(running) if running else "none")
+        self._show_status_message(text, 0)
 
     def _on_dry_run_finished(self) -> None:
         self._set_dry_running(False)
-        self._show_status_message("Dry run finished", 3000)
+        dry_run = getattr(self, "_dry_run", None)
+        if dry_run is not None and dry_run.simulator.done:
+            self._show_status_message(f"Dry run finished after {dry_run.elapsed:.1f} s", 5000)
+        else:
+            self._show_status_message("Dry run stopped", 3000)
 
     def _set_dry_running(self, running: bool) -> None:
         action = getattr(self, "_dry_run_action", None)
