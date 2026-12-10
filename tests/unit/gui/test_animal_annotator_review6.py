@@ -53,7 +53,7 @@ def test_no_project_offers_new_and_open(window):
     assert grid.empty_open_btn.isVisible() and grid.empty_open_btn.isEnabled()
     assert "File menu" not in grid.gallery.empty_text
     # The File menu items stay.
-    assert [a.text() for a in window._file_actions] == ["New Project…", "Open Project…"]
+    assert [a.text() for a in window._file_actions][:2] == ["New Project…", "Open Project…"]
 
 
 def test_empty_buttons_reach_the_window_dialogs(qtbot, tmp_path, monkeypatch):

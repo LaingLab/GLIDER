@@ -20,6 +20,7 @@ Labels are saved as you go, on every edit; there is no Save button to forget.
 from __future__ import annotations
 
 import html
+import json
 import logging
 import math
 import threading
@@ -107,6 +108,9 @@ def _all_templates() -> list[SkeletonTemplate]:
 
 
 _SETTINGS_LAST = "animal_annotator/last_project"
+_SETTINGS_RECENT = "animal_annotator/recent_projects"
+#: How many recent projects to remember.
+MAX_RECENT = 10
 _SETTINGS_MODE = "animal_annotator/label_mode"
 _SETTINGS_SEG_TOOL = "animal_annotator/seg_tool"
 _SETTINGS_SAM_MODEL = "animal_annotator/sam_model"
@@ -584,10 +588,14 @@ class AnimalAnnotatorWindow(QMainWindow):
 
         self.setStyleSheet(studio_stylesheet())
         file_menu = self.menuBar().addMenu("&File")
-        self._file_actions = [
-            file_menu.addAction("New Project…", self._new_project),
-            file_menu.addAction("Open Project…", self._open_project_dialog),
-        ]
+        new_action = file_menu.addAction("New Project…", self._new_project)
+        new_action.setShortcut(QKeySequence.StandardKey.New)
+        open_action = file_menu.addAction("Open Project…", self._open_project_dialog)
+        open_action.setShortcut(QKeySequence.StandardKey.Open)
+        self._recent_menu = file_menu.addMenu("Open Recent")
+        file_menu.addSeparator()
+        self._close_action = file_menu.addAction("Close Project", self.close_project)
+        self._file_actions = [new_action, open_action, self._recent_menu.menuAction()]
 
         self._grid = GridPage()
         self._gallery = self._grid.gallery
@@ -597,6 +605,8 @@ class AnimalAnnotatorWindow(QMainWindow):
         self._grid.train_requested.connect(self._train)
         self._grid.new_project_requested.connect(self._new_project)
         self._grid.open_project_requested.connect(self._open_project_dialog)
+        self._grid.recent_project_requested.connect(lambda f: self.open_project(Path(f)))
+        self._grid.close_project_requested.connect(self.close_project)
         self._grid.skeleton_requested.connect(self._edit_skeleton)
         self._grid.cancel_requested.connect(self._cancel_extract)
         self._grid.move_requested.connect(self._move_frames)
@@ -841,6 +851,7 @@ class AnimalAnnotatorWindow(QMainWindow):
     def _set_file_actions(self, enabled: bool) -> None:
         for action in self._file_actions:
             action.setEnabled(enabled)
+        self._close_action.setEnabled(enabled and self._project is not None)
 
     # ------------------------------------------------------------------
     # label page
@@ -1778,6 +1789,52 @@ class AnimalAnnotatorWindow(QMainWindow):
         if path:
             self.open_project(Path(path))
 
+    # -- recent projects --------------------------------------------------
+
+    def recent_projects(self) -> list[tuple[str, str]]:
+        """(name, folder) of recently opened projects that still exist, newest first."""
+        try:
+            stored = json.loads(self._settings.value(_SETTINGS_RECENT, "[]", type=str) or "[]")
+        except ValueError:
+            stored = []
+        recent: list[tuple[str, str]] = []
+        for entry in stored if isinstance(stored, list) else []:
+            if not isinstance(entry, dict):
+                continue
+            folder, name = str(entry.get("folder", "")), str(entry.get("name", ""))
+            if folder and (Path(folder) / PROJECT_FILE).exists():
+                recent.append((name or Path(folder).name, folder))
+        return recent
+
+    def _remember_project(self, project: StudioProject) -> None:
+        folder = str(project.folder)
+        recent = [(n, f) for n, f in self.recent_projects() if f != folder]
+        recent.insert(0, (project.name, folder))
+        self._settings.setValue(
+            _SETTINGS_RECENT,
+            json.dumps([{"name": n, "folder": f} for n, f in recent[:MAX_RECENT]]),
+        )
+
+    def _refresh_recent(self) -> None:
+        recent = self.recent_projects()
+        self._grid.set_recent_projects(recent)
+        menu = self._recent_menu
+        menu.clear()
+        current = str(self._project.folder) if self._project is not None else None
+        for name, folder in recent:
+            if folder == current:
+                continue
+            action = menu.addAction(f"{name}  —  {short_path(Path(folder))}")
+            action.triggered.connect(lambda _c=False, f=folder: self.open_project(Path(f)))
+        menu.setEnabled(not menu.isEmpty() and self._thread is None)
+
+    def close_project(self) -> None:
+        """Back to the no-project page; the next launch starts there too."""
+        if self._thread is not None or self._project is None:
+            return
+        self._set_project(None)
+        self._settings.setValue(_SETTINGS_LAST, "")
+
     def open_project(self, folder: Path, quiet: bool = False) -> bool:
         """Open the project in ``folder``; says why if it can't, unless ``quiet``."""
         if self._thread is not None:
@@ -1886,6 +1943,7 @@ class AnimalAnnotatorWindow(QMainWindow):
         self._frame_index = -1
         if project is not None:
             self._settings.setValue(_SETTINGS_LAST, str(project.folder))
+            self._remember_project(project)
             self.setWindowTitle(f"Animal Annotator — {project.name}")
         else:
             self.setWindowTitle("Animal Annotator")
@@ -1894,6 +1952,8 @@ class AnimalAnnotatorWindow(QMainWindow):
         self._stack.setCurrentIndex(0)
         self._refresh_all()
         self._refresh_undo_buttons()
+        self._refresh_recent()
+        self._close_action.setEnabled(project is not None and self._thread is None)
 
     def _refresh_all(self) -> None:
         self._gallery.gallery_model.reload()
