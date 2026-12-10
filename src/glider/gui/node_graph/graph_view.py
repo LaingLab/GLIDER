@@ -142,11 +142,22 @@ class _GraphOverlayControls(QWidget):
             self.dry_run_btn.styleSheet().replace("font-size: 16px;", "font-size: 12px;")
         )
         self.dry_run_btn.setToolTip(
-            "Step through the flow, lighting each node in the order it would "
-            "run.\nTouches no hardware and records nothing."
+            "Play the flow on the canvas in real time, every Start side by side, "
+            "lighting each node as it would run.\nTouches no hardware and records nothing."
+        )
+        # How fast a dry run plays: real time, or faster to preview a long protocol.
+        self.dry_speed_btn = self._make_button("1×", "")
+        self.dry_speed_btn.setFixedSize(40, 32)
+        self.dry_speed_btn.setStyleSheet(
+            self.dry_speed_btn.styleSheet().replace("font-size: 16px;", "font-size: 12px;")
+        )
+        self.dry_speed_btn.setToolTip(
+            "Dry run speed: real time (1×), or 10× / 60× to preview a long protocol. "
+            "Click to change, even while it runs."
         )
 
         layout.addWidget(self.dry_run_btn)
+        layout.addWidget(self.dry_speed_btn)
         layout.addWidget(self.zoom_in_btn)
         layout.addWidget(self.zoom_out_btn)
         layout.addWidget(self.fit_btn)
@@ -176,6 +187,7 @@ class _GraphOverlayControls(QWidget):
         for btn in (self.zoom_in_btn, self.zoom_out_btn, self.fit_btn):
             btn.setFixedSize(side, side)
         self.dry_run_btn.setFixedHeight(side)
+        self.dry_speed_btn.setFixedHeight(side)
         self.adjustSize()
 
     @staticmethod
@@ -223,6 +235,7 @@ class NodeGraphView(QGraphicsView):
     # Signals
     node_created = Signal(str, float, float)  # node_type, x, y
     dry_run_requested = Signal()  # the overlay's Dry run button
+    dry_run_speed_changed = Signal(float)  # the overlay's speed button
     node_deleted = Signal(str)  # node_id
     node_selected = Signal(str)  # node_id
     node_moved = Signal(str, float, float)  # node_id, x, y
@@ -274,6 +287,8 @@ class NodeGraphView(QGraphicsView):
         self._overlay.zoom_out_btn.clicked.connect(self.zoom_out)
         self._overlay.fit_btn.clicked.connect(self.fit_to_screen)
         self._overlay.dry_run_btn.clicked.connect(self.dry_run_requested)
+        self._dry_run_speed = 1.0
+        self._overlay.dry_speed_btn.clicked.connect(self.cycle_dry_run_speed)
         self._overlay.lock_btn.clicked.connect(lambda: self.set_locked(not self._locked))
         self._overlay.show()
         self._reposition_overlay()
@@ -643,6 +658,21 @@ class NodeGraphView(QGraphicsView):
             self._zoom = new_zoom
         finally:
             self.setTransformationAnchor(previous_anchor)
+
+    #: The dry run speeds the speed button steps through.
+    DRY_RUN_SPEEDS = (1.0, 10.0, 60.0)
+
+    @property
+    def dry_run_speed(self) -> float:
+        return self._dry_run_speed
+
+    def cycle_dry_run_speed(self) -> None:
+        """Step the dry run speed: 1x, 10x, 60x, then back to 1x."""
+        speeds = self.DRY_RUN_SPEEDS
+        index = speeds.index(self._dry_run_speed) if self._dry_run_speed in speeds else -1
+        self._dry_run_speed = speeds[(index + 1) % len(speeds)]
+        self._overlay.dry_speed_btn.setText(f"{self._dry_run_speed:g}×")
+        self.dry_run_speed_changed.emit(self._dry_run_speed)
 
     def set_dry_running(self, running: bool) -> None:
         """Make the overlay's Dry run button say what clicking it does next."""

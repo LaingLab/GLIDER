@@ -10,7 +10,7 @@ from __future__ import annotations
 import contextvars
 
 from glider.core import flow_engine as fe
-from glider.gui.node_graph.dry_run import DryRun, plan_walk
+from glider.gui.node_graph.dry_run import DryRun, build_sim_graph
 from glider.gui.styles import colors
 
 
@@ -137,10 +137,13 @@ def test_dry_run_lights_each_chain_in_its_boxs_colour(qtbot, main_window_factory
     lit = []
     view = w._graph_view
     view.set_node_active = lambda nid, active, color=None: active and lit.append((nid, color))
-    order = plan_walk(view.nodes, view.connections)
-    run = DryRun(view, order)
-    for _ in order:
-        run._step()
+    session = w._core.session
+    graph = build_sim_graph(
+        view.nodes, view.connections, lambda nid: dict(session.get_node(nid).state or {})
+    )
+    run = DryRun(view, graph)
+    run.start()  # both Starts and their Delays light at once
+    run.stop()
 
     colour = dict(lit)
     assert colour[n["da"]] == colors.box_color(0)
