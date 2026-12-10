@@ -35,11 +35,6 @@ irm https://raw.githubusercontent.com/LaingLab/glider/main/install.ps1 | iex
 The installer puts GLIDER in `~/glider` and finishes by running `glider doctor`.
 For extras or a manual install, see [Quick start](#quick-start).
 
-**No rig yet?** Click **Try the Demo** on the start screen to run a whole
-experiment on simulated devices: a bundled arena video is tracked, a simulated
-LED fires when the animal enters a zone, and the run opens in Session Review.
-See [Try GLIDER without hardware](https://lainglab.github.io/GLIDER/getting-started/try-without-hardware/).
-
 ---
 
 <div align="center">

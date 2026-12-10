@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Teledyne FLIR Blackfly S (Spinnaker) cameras, through the new
+  `glider-spinnaker` plugin.** Machine-vision cameras are not webcams, so GLIDER
+  never listed them. With the plugin and Teledyne's PySpin wheel installed, each
+  Spinnaker camera appears in the camera list as its model and serial number,
+  and previews, records and joins Multi-Camera Recording like any other camera.
+  The frame rate is set on the camera itself, and a requested size below the
+  sensor's is reached by binning, which keeps the whole field of view. Exposure
+  and gain follow the settings dialog. Core GLIDER gains a camera-backend hook
+  (`glider.camera_backend` entry points) for this; it carries no vendor SDK.
+  (LL-115)
+
 - **Try GLIDER without hardware.** The start screen has a new **Try the Demo**
   button. It opens a small experiment on a simulated board and plays a bundled
   arena video through the rehearsal path. Background subtraction tracks the
@@ -397,6 +408,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with `install.sh` or `install.ps1`, which also updates GLIDER when run again.
   An installer you already have keeps working but gets no new versions. The
   Raspberry Pi SD-card image is unchanged.
+
+- **Try the Demo.** The start screen's no-hardware demo button is gone, with the
+  bundled arena clip, the script that rendered it and its docs page. The `mock`
+  driver for the simulated board stays, and a rehearsal still writes the
+  tracking CSV when no camera is connected. Files an earlier demo run wrote
+  under `Documents/GLIDER/Demo` are left where they are. (LL-114)
 
 ### Fixed
 

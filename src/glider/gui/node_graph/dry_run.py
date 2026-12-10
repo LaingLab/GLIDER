@@ -126,6 +126,10 @@ class DryRun(QObject):
         self._order = list(order)
         self._index = 0
         self._lit: str | None = None
+        # Multi-box: a boxed Start's colour carries down its chain.
+        self._color = None
+        conns = getattr(graph_view, "connections", None) or {}
+        self._wired_in = {getattr(c, "to_node_id", None) for c in conns.values()}
         self._timer = QTimer(self)
         self._timer.setInterval(self.STEP_MS)
         self._timer.timeout.connect(self._step)
@@ -164,7 +168,14 @@ class DryRun(QObject):
         self._index += 1
         item = self._view.nodes.get(nid)
         if item is not None:
-            self._view.set_node_active(nid, True)
+            if _node_type(item) in START_TYPES:
+                self._color = getattr(item, "box_color", None)
+            elif nid not in self._wired_in:
+                self._color = None  # an event source: in no box
+            if self._color is None:
+                self._view.set_node_active(nid, True)
+            else:
+                self._view.set_node_active(nid, True, self._color)
             self._view.ensureVisible(item, 60, 60)
             self._lit = nid
         self.stepped.emit(self._index, len(self._order), nid)

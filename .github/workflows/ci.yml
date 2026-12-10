@@ -130,6 +130,10 @@ jobs:
           # Ultralytics come with GLIDER's vision extra. Its tests use no model
           # weights (the mask and depth models are optional at run time).
           uv pip install -e ./plugins/glider-lift3d
+          # glider-spinnaker needs PySpin to see a camera, which is not on PyPI
+          # (a wheel from Teledyne's download page). Its tests use a fake
+          # PySpin, so CI checks the plugin without the SDK.
+          uv pip install -e ./plugins/glider-spinnaker
 
       - name: Run tests with coverage
         # Force bash on all platforms: the default Windows shell is PowerShell,
@@ -155,7 +159,7 @@ jobs:
             plugins/glider-maimu/tests/ plugins/glider-vapepod/tests/ \
             plugins/glider-sleap/tests/ \
             plugins/glider-dlc/tests/ plugins/glider-sleap-nn/tests/ \
-            plugins/glider-lift3d/tests/ \
+            plugins/glider-lift3d/tests/ plugins/glider-spinnaker/tests/ \
             -v -m "not slow" \
             --cov=glider \
             --cov=glider_harp \

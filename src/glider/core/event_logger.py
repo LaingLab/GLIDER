@@ -79,6 +79,8 @@ class DeviceEventLogger:
         """
         self._hardware_manager = hardware_manager
         self._output_dir = Path(output_dir) if output_dir else Path.cwd()
+        # Multi-box runs: (box name, subject or None); see set_box.
+        self._box_info: tuple[str, Any] | None = None
 
         self._recording = False
         self._file: Any | None = None
@@ -126,6 +128,15 @@ class DeviceEventLogger:
     @property
     def file_path(self) -> Path | None:
         return self._file_path
+
+    def set_box(self, box: str, subject: Any = None) -> None:
+        """Log for one box of a multi-box run.
+
+        The header names the box and its subject, and only writes to the
+        box's own devices are logged: boxes often share a board, and another
+        box's pin on it is not this box's event.
+        """
+        self._box_info = (str(box), subject)
 
     def set_output_directory(self, path: Path) -> None:
         self._output_dir = Path(path)
@@ -310,6 +321,16 @@ class DeviceEventLogger:
         self._writer.writerow(["# GLIDER Device Event Log"])
         self._writer.writerow(["# Experiment", experiment_name])
         self._writer.writerow(["# Start Time", self._start_time.isoformat()])
+        box_info = self._box_info
+        if box_info is not None:
+            box, subject = box_info
+            self._writer.writerow(["# Box", box])
+            if subject is not None:
+                self._writer.writerow(["# Subject ID", getattr(subject, "subject_id", "")])
+                if getattr(subject, "name", ""):
+                    self._writer.writerow(["# Subject Name", subject.name])
+                if getattr(subject, "group", ""):
+                    self._writer.writerow(["# Group", subject.group])
 
         if session and getattr(session, "metadata", None):
             md = session.metadata
@@ -474,6 +495,8 @@ class DeviceEventLogger:
     ) -> None:
         if not self._recording or self._writer is None:
             return
+        if device is None and self._box_info is not None:
+            return  # a pin of another box on a shared board
 
         now = time.time()
         elapsed_ms = (now - self._start_timestamp) * 1000 if self._start_timestamp else 0.0

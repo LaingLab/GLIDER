@@ -842,9 +842,9 @@ class CameraPanel(QWidget):
         """Ready CV for ``path`` and ask the host to start a rehearsal of it.
 
         The Rehearse button's path, open to callers that already know the
-        video -- the no-hardware demo. ``show_tracking`` turns Computer Vision
-        and its overlays on and picks real time, so someone who has never
-        seen the panel watches the tracking happen. False when nothing was
+        video. ``show_tracking`` turns Computer Vision and its overlays on and
+        picks real time, so the tracking is visible as it happens. False when
+        nothing was
         asked of the host (CV would not start, or naming the animals comes
         first and will ask once it is done).
         """

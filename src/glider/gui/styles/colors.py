@@ -256,3 +256,35 @@ MARKER_SWATCHES = {
     "green": MARKER_GREEN,
     "slate": MARKER_SLATE,
 }
+
+
+# === Box colours (multi-box runs) ===
+#
+# One per named box in a flow, in the order the boxes' Start nodes appear.
+# Colour here identifies a *thing* (which rig a lit node is running for), so
+# the set is fixed and kept clear of the colours that already mean a state on
+# a node: SUCCESS green (lit in an ordinary run), sky (NODE_SELECTED), amber
+# (WARNING subtitles) and red (ERROR). Saturated enough to read as a 4 px border on
+# the dark canvas. Start nodes also show their box name as text.
+BOX_COLORS = (
+    "#a78bfa",  # violet
+    "#f472b6",  # pink
+    "#fb923c",  # orange
+    "#2dd4bf",  # teal
+    "#facc15",  # yellow
+    "#818cf8",  # indigo
+    "#e879f9",  # fuchsia
+    "#a3e635",  # lime
+)
+
+
+def box_color(index: int) -> QColor:
+    """The colour of the box at *index* in box order (wraps past eight)."""
+    return QColor(BOX_COLORS[index % len(BOX_COLORS)])
+
+
+def box_color_for(box: str | None, boxes: list[str]) -> QColor | None:
+    """*box*'s colour given the flow's boxes in order, or None for no box."""
+    if not box or box not in boxes:
+        return None
+    return box_color(boxes.index(box))

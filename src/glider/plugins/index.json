@@ -103,6 +103,20 @@
         "range metrics"
       ],
       "requirements": []
+    },
+    {
+      "name": "glider-spinnaker",
+      "display_name": "FLIR / Spinnaker Cameras",
+      "version": "0.1.0",
+      "pypi": "glider-spinnaker",
+      "description": "Teledyne FLIR machine-vision cameras (Blackfly S and others the Spinnaker SDK sees) in the camera list: preview, recording, tracking and Multi-Camera Recording. Needs the Spinnaker SDK and Teledyne's PySpin wheel, installed separately (see the plugin's README).",
+      "author": "Laing Lab",
+      "homepage": "https://github.com/LaingLab/glider/tree/main/plugins/glider-spinnaker",
+      "glider_requires": ">=1.0,<2.0",
+      "provides": [
+        "camera backend"
+      ],
+      "requirements": []
     }
   ]
 }

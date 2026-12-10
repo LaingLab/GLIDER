@@ -261,3 +261,36 @@ class TestNamesMidRun:
         recorder.set_camera_labels({"cam_2": "arena_C"})
         assert recorder.file_paths["cam_2"] == before
         await recorder.stop()
+
+
+class TestOneRunOneTimestamp:
+    async def test_every_file_of_a_start_shares_its_timestamp(self, manager, tmp_path, writers):
+        """Read per camera, a second boundary mid-open split one run's names."""
+        stamps = iter([datetime(2026, 12, 10, 11, 7, 58), datetime(2026, 12, 10, 11, 7, 59)] * 10)
+
+        class _Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return next(stamps)
+
+        rec = MultiVideoRecorder(manager)
+        rec.set_output_directory(tmp_path)
+        with patch("glider.vision.multi_video_recorder.datetime", _Clock):
+            paths = await rec.start("run")
+        stems = {p.stem.split("_")[1] + p.stem.split("_")[2] for p in paths.values()}
+        assert len(stems) == 1
+        await rec.stop()
+
+    async def test_a_box_camera_writes_into_its_box_folder(self, manager, tmp_path, writers):
+        rec = MultiVideoRecorder(manager)
+        rec.set_output_directory(tmp_path)
+        rec.set_camera_destination("cam_1", tmp_path / "Box_2", "exp_Box 2")
+        paths = await rec.start("exp")
+        assert paths["cam_1"].parent == tmp_path / "Box_2"
+        assert paths["cam_1"].name.startswith("exp_Box_2_")
+        assert paths["cam_0"].parent == tmp_path
+        await rec.stop()
+        rec.clear_camera_destinations()
+        paths = await rec.start("exp")
+        assert paths["cam_1"].parent == tmp_path
+        await rec.stop()
