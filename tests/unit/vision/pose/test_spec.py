@@ -313,7 +313,7 @@ def test_meta_for_pt_reports_count_without_names(tmp_path, monkeypatch):
     # can only ever tell us K.
     pt = tmp_path / "best.pt"
     pt.write_bytes(b"stub")
-    monkeypatch.setattr("glider.vision.pose.spec._read_yolo_kpt_count", lambda p: 7)
+    monkeypatch.setattr("glider.vision.pose.spec._read_yolo_header", lambda p: (7, "pose"))
     meta = read_pose_model_meta(pt)
     assert meta.kind == "yolo"
     assert meta.keypoint_names is None
@@ -327,7 +327,7 @@ def test_meta_never_raises_when_the_checkpoint_is_unreadable(tmp_path, monkeypat
     def _boom(path):
         raise RuntimeError("torch exploded")
 
-    monkeypatch.setattr("glider.vision.pose.spec._read_yolo_kpt_count", _boom)
+    monkeypatch.setattr("glider.vision.pose.spec._read_yolo_header", _boom)
     assert read_pose_model_meta(pt) is None
 
 

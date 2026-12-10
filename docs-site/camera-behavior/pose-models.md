@@ -8,6 +8,12 @@ you select one.
 item by type, so a pose model, a behavior model (`.pkl`), and a video can all be
 dropped the same way — together or separately.
 
+**Batch Pose Tracking takes YOLO `.pt` files only.** DeepLabCut and SLEAP
+folders run in live tracking, on the camera panel; to track recorded videos in
+a batch, use a YOLO model. Batch Pose also accepts YOLO *segmentation* and
+*detection* models, which track each animal's centroid instead of body parts
+(see [Tracking](tracking.md)).
+
 ## Install the plugin for your format
 
 | You have | Install |
@@ -45,6 +51,7 @@ would install at all.
 | --- | --- | --- |
 | Ultralytics YOLO | pose `.pt`, one animal | Loads directly |
 | Ultralytics YOLO | pose `.pt`, several animals | Loads directly, tracked as N lifelong animals ([details](tracking.md#multiple-animals)) |
+| Ultralytics YOLO | segmentation or detection `.pt` | Batch Pose only: one `centroid` point per animal, no body parts |
 | DeepLabCut 3.x | single-animal (heatmaps + location refinement) | Converted on selection, with `glider-dlc` |
 | DeepLabCut 2.x | TensorFlow checkpoints | Hand export only |
 | SLEAP | single-instance (confidence maps) | Converted on selection, with `glider-sleap` |

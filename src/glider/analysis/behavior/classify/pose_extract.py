@@ -36,6 +36,13 @@ def extract_keypoints(
     if result is None:
         return keypoints, confidences
     kp = getattr(result, "keypoints", None)
+    if kp is None and n_keypoints == 1 and getattr(result, "boxes", None) is not None:
+        # A segmentation or detection model has no keypoints at all; its one
+        # point is the mask centroid (or box centre), exactly as the batch
+        # path writes it. A pose result always carries keypoints, even empty.
+        from glider.vision.pose.core import as_point_result
+
+        kp = as_point_result(result).keypoints
     if kp is None or kp.xy is None or kp.xy.shape[0] == 0:
         return keypoints, confidences
     xy = kp.xy[0].cpu().numpy()  # (K, 2)

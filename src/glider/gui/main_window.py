@@ -2704,6 +2704,12 @@ class MainWindow(QMainWindow):
             self._animal_annotator_window = AnimalAnnotatorWindow(
                 parent=None, settings=self._settings
             )
+            # Training ends on a model; Batch Pose is where it gets used. The
+            # Train dialog's "Track videos with this model..." hands the
+            # best.pt over, so the next step is one click, not a file hunt.
+            self._animal_annotator_window.track_videos_requested.connect(
+                self._open_pose_batch_with_model
+            )
         self._animal_annotator_window.show()
         self._animal_annotator_window.raise_()
         self._animal_annotator_window.activateWindow()
@@ -2724,6 +2730,22 @@ class MainWindow(QMainWindow):
         self._pose_batch_window.show()
         self._pose_batch_window.raise_()
         self._pose_batch_window.activateWindow()
+
+    def _open_pose_batch_with_model(self, model_path) -> None:
+        """Open Batch Pose with a freshly trained model already chosen.
+
+        Batch Pose needs the vision extra, as training did; the menu item is
+        greyed out without it, and this path respects the same probe.
+        """
+        from glider.gui.pose_batch.availability import pose_batch_available
+
+        if not pose_batch_available():
+            self._show_status_message(
+                "Batch Pose Tracking needs the vision extra: pip install glider[vision]", 8000
+            )
+            return
+        self._open_pose_batch()
+        self._pose_batch_window.set_model(Path(model_path))
 
     def _open_multi_camera(self) -> None:
         """Open (or re-surface) the Multi-Camera Recording window.

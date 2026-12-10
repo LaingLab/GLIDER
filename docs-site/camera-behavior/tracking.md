@@ -295,10 +295,10 @@ coords,x,y,likelihood,...,x,y,likelihood,...
 
 GLIDER no longer writes this as part of a batch run — the per-animal files
 above are the only artifact `run_batch` produces for a multi-animal session.
-The four-row file is now something you ask for: the **Export multi-animal
-DLC CSV** button in the Batch Pose Tracking window (beside **Re-gate tracked
-CSVs**) reads a session's per-animal files and writes the combined file
-fresh, every time you click it. Because it's rebuilt from the per-animal CSVs
+The four-row file is now something you ask for: **More ▾ → Export
+multi-animal DLC CSV…** in the Batch Pose Tracking window (in the same menu as
+**Re-gate tracked CSVs…**) reads a session's per-animal files and writes the
+combined file fresh, every time you choose it. Because it's rebuilt from the per-animal CSVs
 rather than kept in sync with them by hand, it cannot drift from what those
 files actually hold — there's exactly one place the coordinates live, and
 this is a view onto it, not a second copy.

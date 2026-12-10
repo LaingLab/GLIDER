@@ -14,9 +14,16 @@ from pathlib import Path
 
 from glider.core.fileio import atomic_write_bytes
 from glider.vision.training.project import FrameRecord, StudioProject
-from glider.vision.training.splits import ensure_splits, leaky_videos
+from glider.vision.training.splits import SPLITS, ensure_splits, leaky_videos, video_split
 
-__all__ = ["DatasetError", "ExportResult", "export_dataset", "flip_idx", "split_frames"]
+__all__ = [
+    "DatasetError",
+    "ExportResult",
+    "empty_split_message",
+    "export_dataset",
+    "flip_idx",
+    "split_frames",
+]
 
 
 class DatasetError(ValueError):
@@ -73,6 +80,65 @@ def split_frames(
     return shuffled[n_val:], shuffled[:n_val], False
 
 
+#: How each split is named in messages.
+_SPLIT_WORD = {"train": "training", "val": "validation", "test": "test"}
+
+
+def _names(names: list[str]) -> str:
+    """``a``, ``a and b``, ``a, b and c``."""
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def empty_split_message(project: StudioProject, labelled: list[FrameRecord], key: str) -> str:
+    """Why split ``key`` has no labelled frames, and what to do about it.
+
+    With several videos, whole videos are held out (see :mod:`.splits`), so a
+    small project easily ends up with every labelled frame in one split: label
+    only the second video and all of them are in validation. "Label some
+    frames from a train video" left the user to work out which video that was;
+    this names the labelled videos, the split each is in, and the videos that
+    would fill the empty split.
+    """
+    word = _SPLIT_WORD[key]
+    if len(project.videos) <= 1:
+        return (
+            f"No annotated frames in {word}: label more frames, " f"or move some frames to {key}."
+        )
+
+    def name(video: str) -> str:
+        return Path(project.videos.get(video, video)).name
+
+    def where(video: str) -> str:
+        split = video_split(project, video)
+        return f"a {_SPLIT_WORD[split]} video" if split else "with frames in several splits"
+
+    present = [s for s in SPLITS if any(f.split == s for f in labelled)]
+    in_text = " and ".join(_SPLIT_WORD[s] for s in present)
+    labelled_videos = [v for v in project.videos if any(f.video == v for f in labelled)]
+    sources = "; ".join(f"{name(v)}, {where(v)}" for v in labelled_videos)
+    count = len(labelled)
+    head = (
+        f"All {count} labelled frames are in {in_text} (from {sources})."
+        if count != 1
+        else f"The one labelled frame is in {in_text} (from {sources})."
+    )
+    # Videos whose frames are already in the empty split: labelling any of
+    # them fills it without moving anything.
+    fillers = [
+        v
+        for v in project.videos
+        if v not in labelled_videos and any(f.video == v and f.split == key for f in project.frames)
+    ]
+    move = f"select frames in the grid and use Move to {key.capitalize()}"
+    if fillers:
+        verb = "is" if len(fillers) == 1 else "are"
+        return (
+            f"{head} Label some frames from {_names([name(v) for v in fillers])}, "
+            f"which {verb} in {word}, or {move}."
+        )
+    return f"{head} No other video has frames in {word}: {move}."
+
+
 def _yaml(value) -> str:
     # JSON is valid YAML for every value written here, and needs no PyYAML.
     return json.dumps(value)
@@ -96,13 +162,9 @@ def export_dataset(project: StudioProject) -> ExportResult:
     if ensure_splits(project):
         project.save()
     groups = {k: [f for f in labelled if f.split == k] for k in ("train", "val", "test")}
-    for key, label in (("train", "training"), ("val", "validation")):
+    for key in ("train", "val"):
         if not groups[key]:
-            if len(project.videos) <= 1:
-                hint = f"label more frames, or move some frames to {key}"
-            else:
-                hint = f"label some frames from a {key} video, or move frames to {key}"
-            raise DatasetError(f"No annotated frames in {label}: {hint}.")
+            raise DatasetError(empty_split_message(project, labelled, key))
     train, val, test = groups["train"], groups["val"], groups["test"]
     by_video = not leaky_videos(project)
 

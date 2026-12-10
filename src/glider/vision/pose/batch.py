@@ -1,4 +1,4 @@
-"""Batch YOLO-pose inference over directories of videos.
+"""Batch pose inference over directories of videos.
 
 Qt-free by design: :mod:`glider.gui.pose_batch` drives this from a QThread, and
 the same functions stay usable from a script or a notebook.
@@ -677,6 +677,7 @@ def run_batch(
     pup_model: Path | None = None,
     litter_size: int = 0,
     track_pups_fn: Callable[..., Path] | None = None,
+    model_task: str | None = None,
 ) -> BatchResult:
     """Run a pose model over ``videos``, writing a DLC CSV beside each one.
 
@@ -741,6 +742,15 @@ def run_batch(
     track_pups_fn
         Injection point for tests; defaults to
         :func:`glider.vision.pose.pups.track_video_pups`.
+    model_task
+        The YOLO task the model was trained for, as
+        :func:`~glider.vision.pose.spec.read_pose_model_meta` reports it.
+        ``"segment"`` and ``"detect"`` track each animal as one point
+        (``keypoint_names`` may then be empty, giving ``["centroid"]``); the
+        size pass does not apply to one point, and ``zone_keypoint`` falls
+        back to that point when it names something else. Read from the model
+        when it is ``None`` and no names were given. Any other task than
+        ``"pose"`` is refused before the first video.
 
     Raises
     ------
@@ -748,7 +758,9 @@ def run_batch(
         If called while an asyncio event loop is running, or if the device
         cannot be resolved.
     ValueError
-        If ``keypoint_names`` is empty or contains duplicates.
+        If ``keypoint_names`` is empty for a pose model or contains
+        duplicates, or if the model is neither pose, segmentation nor
+        detection.
     """
     # Blocking work on the qasync loop would freeze the whole UI; mirror the
     # guard in glider.vision.video_tracking_runner.
@@ -762,7 +774,42 @@ def run_batch(
             "drive it from a QThread (see glider.gui.pose_batch.worker)."
         )
 
+    from glider.vision.pose.spec import (
+        POINT_TASKS,
+        PoseModelError,
+        point_keypoint_names,
+        read_pose_model_meta,
+        unsupported_task_reason,
+    )
+
     names = list(keypoint_names)
+    if model_task is None and not names:
+        # No names is right for a segmentation or detection model and wrong
+        # for a pose one, so the model has to say which it is. The read loads
+        # the checkpoint, but only on the call that would otherwise fail.
+        meta = read_pose_model_meta(model_path)
+        model_task = meta.task if meta is not None else None
+    # Refused here, before video one: discovered per video, a classifier
+    # would fail every video in turn and an overnight batch would be a log of
+    # identical failures by morning.
+    reason = unsupported_task_reason(Path(model_path).name, model_task)
+    if reason:
+        raise ValueError(reason)
+    point_model = model_task in POINT_TASKS
+    # Passed to inference only for a point model, so a pose run's calls are
+    # exactly what they were and every injected infer stays compatible.
+    task_kwargs: dict = {}
+    if point_model:
+        try:
+            names = point_keypoint_names(names, Path(model_path).name, model_task)
+        except PoseModelError as e:
+            raise ValueError(str(e)) from e
+        task_kwargs = {"task": model_task}
+        # A single point has no span: body_span reads it as unknown, so the
+        # size pass could never blank or re-rank anything. Off, not inert.
+        min_body_fraction = None
+        if zone_keypoint not in names:
+            zone_keypoint = names[0]
     if not names:
         raise ValueError("keypoint_names must not be empty")
     if len(set(names)) != len(names):
@@ -953,6 +1000,7 @@ def run_batch(
                     min_fragment_frames=min_fragment_frames,
                     identity_min_separation_px=identity_min_separation_px,
                     model_id=model_id,
+                    task_kwargs=task_kwargs,
                 )
             else:
                 pose = infer(
@@ -969,6 +1017,7 @@ def run_batch(
                     arena=arena,
                     gate_settings=gate,
                     min_body_fraction=min_body_fraction,
+                    **task_kwargs,
                 )
                 decode_warning = str(pose.metadata.get("decode_warning") or "")
                 gating = gate is not None and arena is not None
@@ -1076,6 +1125,7 @@ def _process_multi(
     min_fragment_frames: int,
     identity_min_separation_px: float,
     model_id: dict | None = None,
+    task_kwargs: dict | None = None,
 ) -> str:
     """The multi-animal half of one video. Returns a warning string, or "".
 
@@ -1108,6 +1158,7 @@ def _process_multi(
         gate_settings=gate,
         max_travel_px_per_frame=max_travel_px_per_frame,
         min_fragment_frames=min_fragment_frames,
+        **(task_kwargs or {}),
     )
     gating = gate is not None and arena is not None
 

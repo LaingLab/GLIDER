@@ -37,6 +37,8 @@ from .filtering import (
     smooth,
 )
 from .spec import (
+    CENTROID,
+    POINT_TASKS,
     PoseModelError,
     PoseModelMeta,
     PoseModelSpec,
@@ -87,6 +89,8 @@ __all__ = [
     "PoseModelSpec",
     "PoseModelMeta",
     "PoseModelError",
+    "CENTROID",
+    "POINT_TASKS",
     "identify_pose_model",
     "read_pose_model_meta",
     "is_onnx_model",
