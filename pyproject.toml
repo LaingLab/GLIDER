@@ -211,6 +211,7 @@ testpaths = [
     "plugins/glider-sleap/tests",
     "plugins/glider-dlc/tests",
     "plugins/glider-lift3d/tests",
+    "plugins/glider-spinnaker/tests",
 ]
 # Import test modules by their full path rather than by inserting a rootdir on
 # sys.path. Under the default ("prepend") mode a module's identity is its

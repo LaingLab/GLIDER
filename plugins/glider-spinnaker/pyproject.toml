@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "glider-spinnaker"
+version = "0.1.0"
+description = "Teledyne FLIR machine-vision cameras (Blackfly S and other Spinnaker cameras) for GLIDER"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11,<3.14"
+authors = [
+    {name = "LaingLab"}
+]
+keywords = ["glider", "camera", "flir", "spinnaker", "blackfly", "machine-vision"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Multimedia :: Video :: Capture",
+]
+
+dependencies = [
+    # GLIDER itself (numpy, OpenCV) is the host application, not a dependency,
+    # as for the other plugins. PySpin ("spinnaker-python") is not on PyPI: it
+    # is a wheel from Teledyne's Spinnaker download page, matched to the Python
+    # version, so it cannot be declared here. Without it the plugin offers no
+    # cameras and GLIDER carries on as before (see README).
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+# CameraManager lists and opens these cameras through this group
+# (glider.vision.camera_backends).
+[project.entry-points."glider.camera_backend"]
+spinnaker = "glider_spinnaker.backend:backend"
+
+[project.urls]
+Homepage = "https://github.com/LaingLab/glider"
+Repository = "https://github.com/LaingLab/glider"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

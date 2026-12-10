@@ -32,6 +32,7 @@ import cv2
 import numpy as np
 
 from glider.core.executables import find_executable
+from glider.vision import camera_backends
 
 logger = logging.getLogger(__name__)
 
@@ -1131,6 +1132,9 @@ class CameraManager:
         self._picamera2 = None  # Picamera2 instance for Pi cameras
         self._using_picamera2 = False
         self._using_ffmpeg = False  # FFmpeg fallback for Y800 cameras
+        # Plugin cameras run on their own frame clock; the software throttle
+        # only drops frames against it.
+        self._hardware_paced = False
         self._settings = CameraSettings()
         self._state = CameraState.DISCONNECTED
         self._capture_thread: threading.Thread | None = None
@@ -1288,6 +1292,21 @@ class CameraManager:
                 os.environ["OPENCV_LOG_LEVEL"] = old_log_level
             elif "OPENCV_LOG_LEVEL" in os.environ:
                 del os.environ["OPENCV_LOG_LEVEL"]
+
+        # Cameras from plugin backends (machine-vision SDKs OpenCV cannot see).
+        try:
+            for index, cam in camera_backends.enumerate_plugin_cameras(skip):
+                cameras.append(
+                    CameraInfo(
+                        index=index,
+                        name=cam.name,
+                        resolutions=list(cam.resolutions) or list(CameraManager.COMMON_RESOLUTIONS),
+                        max_fps=cam.max_fps,
+                        is_available=True,
+                    )
+                )
+        except Exception:  # noqa: BLE001 - a plugin must not break camera listing
+            logger.exception("Listing plugin cameras failed")
 
         logger.info(f"Found {len(cameras)} camera(s)")
         return cameras
@@ -1942,6 +1961,9 @@ class CameraManager:
         if settings is not None:
             self._settings = settings
 
+        if camera_backends.is_plugin_index(self._settings.camera_index):
+            return self._connect_plugin_camera()
+
         try:
             # Miniscope wake-up sequence (Linux only - v4l2-ctl doesn't exist on Windows)
             # On Windows, miniscope control is done via OpenCV properties after connection
@@ -2063,6 +2085,43 @@ class CameraManager:
             self._state = CameraState.ERROR
             return False
 
+    def _connect_plugin_camera(self) -> bool:
+        """Open a camera from a plugin backend (see ``glider.vision.camera_backends``).
+
+        The capture it returns is shaped like ``cv2.VideoCapture`` and the
+        backend has already set resolution and frame rate, so only the size it
+        delivers is read back and the image controls applied.
+        """
+        index = self._settings.camera_index
+        capture = camera_backends.open_plugin_camera(index, self._settings)
+        if capture is None or not capture.isOpened():
+            if capture is not None:
+                try:
+                    capture.release()
+                except Exception:
+                    logger.debug("Releasing a failed plugin capture failed", exc_info=True)
+            self._state = CameraState.ERROR
+            logger.error(f"Plugin camera {index} could not be opened")
+            return False
+        self._capture = capture
+        self._hardware_paced = True
+        try:
+            w = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
+            h = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            if w > 0 and h > 0 and (w, h) != tuple(self._settings.resolution):
+                logger.info(
+                    f"Camera {index}: delivers {w}x{h} "
+                    f"(requested {self._settings.resolution[0]}x{self._settings.resolution[1]})"
+                )
+                self._settings.resolution = (w, h)
+        except Exception:
+            logger.debug("Reading a plugin camera's size failed", exc_info=True)
+        self._target_frame_interval = 1.0 / max(self._settings.fps, 1)
+        self._apply_image_controls()
+        self._state = CameraState.CONNECTED
+        logger.info(f"Connected to camera {index} via {capture.getBackendName()}")
+        return True
+
     def _release_handles(self) -> None:
         """Release the OpenCV capture and picamera2 and clear their flags.
 
@@ -2081,6 +2140,7 @@ class CameraManager:
             self._picamera2 = None
             self._using_ffmpeg = False
             self._using_picamera2 = False
+            self._hardware_paced = False
             return
         if self._capture is not None:
             try:
@@ -2089,6 +2149,7 @@ class CameraManager:
                 logger.debug("Capture release failed", exc_info=True)
             self._capture = None
         self._using_ffmpeg = False
+        self._hardware_paced = False
 
         if self._picamera2 is not None:
             try:
@@ -2623,8 +2684,7 @@ class CameraManager:
                         or consecutive_failures % max_failures_before_log == 0
                     ):
                         logger.warning(
-                            f"Camera {self._settings.camera_index}: picamera2 capture "
-                            f"failed: {e}"
+                            f"Camera {self._settings.camera_index}: picamera2 capture failed: {e}"
                         )
                     time.sleep(0.01)
                     continue
@@ -2718,7 +2778,7 @@ class CameraManager:
             now = time.time()
             elapsed_since_last = now - last_frame_time
             sleep_time = self._target_frame_interval - elapsed_since_last
-            if sleep_time > 0.001:
+            if sleep_time > 0.001 and not self._hardware_paced:
                 time.sleep(sleep_time)
 
             last_frame_time = time.time()
