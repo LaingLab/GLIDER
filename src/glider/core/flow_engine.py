@@ -6,6 +6,7 @@ flow. Supports both Data Flow (reactive) and Execution Flow (imperative).
 """
 
 import asyncio
+import contextvars
 import logging
 import uuid
 from collections.abc import Callable
@@ -16,6 +17,52 @@ from glider.core import flow_clock
 from glider.core.flow_loop import sync_on_flow_loop, wrap_public_coroutines
 
 logger = logging.getLogger(__name__)
+
+
+# Which box (hardware rig) the running chain belongs to. A StartExperiment
+# with a "box" name sets this before its chain starts; every task downstream
+# inherits it, because asyncio copies the context into each new task. None
+# outside a box: a single-box flow, or an event source no Start reached.
+_current_box: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "glider_current_box", default=None
+)
+
+
+def current_box() -> str | None:
+    """The box the calling task runs for, or None outside a box."""
+    return _current_box.get()
+
+
+def start_box_name(node: Any) -> str:
+    """The box name set on a StartExperiment node, or "" for none."""
+    getter = getattr(node, "setting", None)
+    value = None
+    if callable(getter):
+        try:
+            value = getter("box")
+        except Exception:  # noqa: BLE001 - a node without the setting has no box
+            value = None
+    if value is None:
+        value = (getattr(node, "_state", None) or {}).get("box")
+    return str(value or "").strip()
+
+
+def session_box_names(session: Any) -> list[str]:
+    """Box names on a session's StartExperiment nodes, in file order.
+
+    The same order ``FlowEngine.box_names`` gives once the session is loaded,
+    so the editor (before a run) and the canvas (during one) agree on which
+    colour each box gets.
+    """
+    names: list[str] = []
+    flow = getattr(session, "flow", None)
+    for config in getattr(flow, "nodes", None) or ():
+        if getattr(config, "node_type", None) != "StartExperiment":
+            continue
+        name = str((getattr(config, "state", None) or {}).get("box") or "").strip()
+        if name and name not in names:
+            names.append(name)
+    return names
 
 
 class FlowState(Enum):
@@ -69,7 +116,8 @@ class FlowEngine:
         # warnings these are not consumed: start refuses while any remain.
         self._load_failures: list[str] = []
         # A8: exec propagations that fired while PAUSED, replayed on resume.
-        self._paused_propagations: list[tuple[str, int, str]] = []
+        # Each entry also carries the box the step ran for (None outside one).
+        self._paused_propagations: list[tuple[str, int, str, str | None]] = []
         # One shared FlowFunctionRunner per StartFunction id (single-in-flight).
         self._function_runners: dict[str, Any] = {}
 
@@ -79,6 +127,13 @@ class FlowEngine:
         self._error_callbacks: list[Callable[[str, Exception], None]] = []
         self._complete_callbacks: list[Callable[[], None]] = []
         self._node_active_callbacks: list[Callable[[str, bool], None]] = []
+        # Multi-box runs: one StartExperiment per box, each with a box name.
+        # An End reached inside a box finishes that box only; the experiment
+        # completes when every box has finished.
+        self._boxes_running: set[str] = set()
+        self._boxes_done: list[str] = []
+        self._box_start_callbacks: list[Callable[[str], None]] = []
+        self._box_complete_callbacks: list[Callable[[str], None]] = []
 
         # Try to import ryvencore
         self._ryvencore_available = False
@@ -215,6 +270,142 @@ class FlowEngine:
                 callback(node_id, active)
             except Exception as e:
                 logger.error(f"Node active callback error: {e}")
+
+    def on_box_start(self, callback: Callable[[str], None]) -> None:
+        """Register callback(box) for a box's StartExperiment firing."""
+        self._box_start_callbacks.append(callback)
+
+    def on_box_complete(self, callback: Callable[[str], None]) -> None:
+        """Register callback(box) for a box reaching its EndExperiment.
+
+        Fires before ``on_flow_complete`` when the last box finishes.
+        """
+        self._box_complete_callbacks.append(callback)
+
+    # --- Boxes ---
+
+    def box_names(self) -> list[str]:
+        """Box names set on StartExperiment nodes, in node order, no repeats.
+
+        Empty for an ordinary flow: then the first End ends the experiment.
+        """
+        names: list[str] = []
+        for node in self._nodes.values():
+            if self._node_type_name(node) != "StartExperiment":
+                continue
+            name = start_box_name(node)
+            if name and name not in names:
+                names.append(name)
+        return names
+
+    def box_settings(self, box: str) -> dict[str, str]:
+        """The camera and subject set on *box*'s Start node ("" when unset).
+
+        With two Starts in one box, the first that sets a value wins.
+        """
+        out = {"camera": "", "subject": ""}
+        for node in self._nodes.values():
+            if self._node_type_name(node) != "StartExperiment" or start_box_name(node) != box:
+                continue
+            state = getattr(node, "_state", None) or {}
+            for key in out:
+                if not out[key]:
+                    out[key] = str(state.get(key) or "").strip()
+        return out
+
+    @property
+    def boxes_running(self) -> list[str]:
+        """Boxes still running in the current run, in box order."""
+        return [b for b in self.box_names() if b in self._boxes_running]
+
+    @property
+    def boxes_done(self) -> list[str]:
+        """Boxes that reached their End in the current run, in finishing order."""
+        return list(self._boxes_done)
+
+    def box_nodes(self, box: str) -> set[str]:
+        """Node ids reachable from *box*'s StartExperiment node(s).
+
+        Follows exec and data wires, so the box's sensors and the nodes they
+        feed count too. A node two boxes share belongs to both.
+        """
+        graph: dict[str, list[str]] = {}
+        for conn in self._connections:
+            graph.setdefault(conn["from_node"], []).append(conn["to_node"])
+            if conn.get("type") == "data":
+                # A sensor feeding a box's node belongs to that box.
+                graph.setdefault(conn["to_node"], []).append(conn["from_node"])
+        seen: set[str] = set()
+        stack = [
+            nid
+            for nid, node in self._nodes.items()
+            if self._node_type_name(node) == "StartExperiment" and start_box_name(node) == box
+        ]
+        while stack:
+            nid = stack.pop()
+            if nid in seen:
+                continue
+            seen.add(nid)
+            stack.extend(graph.get(nid, ()))
+        return seen
+
+    def box_devices(self, box: str) -> list[str]:
+        """Ids of the devices bound to nodes in *box* (see ``box_nodes``)."""
+        # Ids are the HardwareManager's keys; a device object's own ``id`` is
+        # a uuid that the manager does not index by.
+        hw = self._hardware_manager
+        devices = getattr(hw, "devices", None) or {}
+        key_of = {id(dev): key for key, dev in devices.items()}
+        out: list[str] = []
+        for nid in sorted(self.box_nodes(box)):
+            device = getattr(self._nodes.get(nid), "_device", None)
+            key = key_of.get(id(device)) if device is not None else None
+            if key is not None and key not in out:
+                out.append(key)
+        return out
+
+    @staticmethod
+    def _node_type_name(node: Any) -> str:
+        definition = getattr(node, "definition", None)
+        name = getattr(definition, "name", None)
+        if isinstance(name, str):
+            return name
+        return type(node).__name__.replace("Node", "")
+
+    def _finish_box(self, box: str) -> None:
+        """*box* reached its End: cancel its other chains, then report it.
+
+        The experiment completes once no box is left running.
+        """
+        if box not in self._boxes_running:
+            return
+        self._boxes_running.discard(box)
+        self._boxes_done.append(box)
+        me = asyncio.current_task()
+        for task in list(self._running_tasks):
+            if task is me or task.done():
+                continue
+            try:
+                task_box = task.get_context().get(_current_box)
+            except Exception:  # noqa: BLE001 - a task without a context has no box
+                task_box = None
+            if task_box == box:
+                task.cancel()
+        # A box's step held over a pause must not run after its End.
+        self._paused_propagations = [p for p in self._paused_propagations if p[3] != box]
+        logger.info(
+            "Box '%s' finished (%d of %d still running)",
+            box,
+            len(self._boxes_running),
+            len(self._boxes_running) + len(self._boxes_done),
+        )
+        for callback in self._box_complete_callbacks:
+            try:
+                callback(box)
+            except Exception as e:
+                logger.error(f"Box complete callback failed: {e}")
+        if not self._boxes_running:
+            self._notify_complete()
 
     def on_error(self, callback: Callable[[str, Exception], None]) -> None:
         """Register callback for errors."""
@@ -549,7 +740,7 @@ class FlowEngine:
                 return task
             if self._state == FlowState.PAUSED:
                 # A Delay finishing mid-pause must not lose its downstream.
-                self._paused_propagations.append((fn, fo, tn))
+                self._paused_propagations.append((fn, fo, tn, _current_box.get()))
                 return None
             logger.warning(f"Skipping propagation - flow not running (state: {self._state})")
             return None
@@ -658,7 +849,11 @@ class FlowEngine:
 
                 # Check if this was EndExperiment - signal flow completion
                 if hasattr(to_node, "definition") and to_node.definition.name == "EndExperiment":
-                    self._notify_complete()
+                    box = _current_box.get()
+                    if box is not None and box in self._boxes_running:
+                        self._finish_box(box)
+                    else:
+                        self._notify_complete()
             else:
                 logger.warning(f"Node {to_node_id} has no execute method")
         except Exception as e:
@@ -726,13 +921,29 @@ class FlowEngine:
         logger.info("Starting flow execution")
 
         self._paused_propagations.clear()
+        self._boxes_running = set(self.box_names())
+        self._boxes_done = []
+        if self._boxes_running:
+            logger.info("Multi-box run: %s", ", ".join(self.box_names()))
         self.state = FlowState.RUNNING
 
         # Start any continuous nodes (timers, sensors, etc.)
         for node_id, node in self._nodes.items():
             if hasattr(node, "start") and callable(node.start):
                 try:
-                    task = asyncio.create_task(self._run_node_start(node_id, node))
+                    # A boxed Start runs its chain in that box's context.
+                    ctx = contextvars.copy_context()
+                    box = None
+                    if self._node_type_name(node) == "StartExperiment":
+                        box = start_box_name(node) or None
+                    ctx.run(_current_box.set, box)
+                    if box is not None:
+                        for callback in self._box_start_callbacks:
+                            try:
+                                callback(box)
+                            except Exception as e:
+                                logger.error(f"Box start callback failed: {e}")
+                    task = asyncio.create_task(self._run_node_start(node_id, node), context=ctx)
                     self._running_tasks.add(task)
                     task.add_done_callback(self._running_tasks.discard)
                 except Exception as e:
@@ -757,6 +968,7 @@ class FlowEngine:
 
         logger.info("Stopping flow execution")
         self._paused_propagations.clear()
+        self._boxes_running.clear()
 
         # Snapshot and cancel all running tasks
         # (done callbacks mutate _running_tasks, so we must not iterate the live set)
@@ -821,9 +1033,13 @@ class FlowEngine:
                     logger.error(f"Error resuming node {node_id}: {e}")
 
         pending, self._paused_propagations = self._paused_propagations, []
-        for fn, fo, tn in pending:
+        for fn, fo, tn, box in pending:
             logger.info(f"Replaying propagation held during pause: {fn} -> {tn}")
-            self.track_task(asyncio.create_task(self._propagate_execution(fn, fo, tn)))
+            # Replay in the box the step was held for, so its End still
+            # finishes only that box.
+            ctx = contextvars.copy_context()
+            ctx.run(_current_box.set, box)
+            self.track_task(asyncio.create_task(self._propagate_execution(fn, fo, tn), context=ctx))
 
     def trigger_exec(self, node_id: str, exec_output: int = 0) -> None:
         """
@@ -1079,7 +1295,44 @@ class FlowEngine:
         for cycle in self._data_cycles():
             errors.append(_data_cycle_message(cycle))
 
+        errors.extend(self.box_errors())
+        errors.extend(self.box_warnings())
         return errors
+
+    def box_errors(self) -> list[str]:
+        """Box setups that cannot run: only when at least one Start has a box.
+
+        An unnamed Start among boxed ones is refused: its End would end every
+        box at once, which is the opposite of what the boxes are for.
+        """
+        if not self.box_names():
+            return []
+        unnamed = [
+            nid
+            for nid, node in self._nodes.items()
+            if self._node_type_name(node) == "StartExperiment" and not start_box_name(node)
+        ]
+        if not unnamed:
+            return []
+        return [
+            f"{len(unnamed)} Start Experiment node(s) have no box name. "
+            "When one Start has a box, give every Start one."
+        ]
+
+    def box_warnings(self) -> list[str]:
+        """Boxes with no End wired after them: they run until Stop is pressed.
+
+        A warning, not an error: an End reached through a function call is
+        not visible on the wires.
+        """
+        end_ids = {
+            nid for nid, n in self._nodes.items() if self._node_type_name(n) == "EndExperiment"
+        }
+        return [
+            f"Box '{box}' never reaches an End Experiment node, so it runs until Stop"
+            for box in self.box_names()
+            if not (self.box_nodes(box) & end_ids)
+        ]
 
     def _resolve_node_id(self, node_ref: str) -> str | None:
         """Resolve a node reference (ID or name) to node ID."""

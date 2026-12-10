@@ -57,6 +57,10 @@ class DataRecorder:
         self._hardware_manager = hardware_manager
         self._output_dir = output_dir or Path.cwd()
         self._sample_interval = sample_interval
+        # Multi-box runs: (box name, that box's subject or None). When set,
+        # the header names the box and its subject, never the session's
+        # active subject, which belongs to no box in particular.
+        self._box_info: tuple[str, Any] | None = None
 
         self._recording = False
         self._file: Any | None = None
@@ -193,6 +197,10 @@ class DataRecorder:
         if not safe_name:
             safe_name = "experiment"
         return f"{safe_name}_{timestamp}.csv"
+
+    def set_box(self, box: str, subject: Any = None) -> None:
+        """Record for one box of a multi-box run, with that box's subject."""
+        self._box_info = (str(box), subject)
 
     def set_output_directory(self, path: Path) -> None:
         """Set the directory for saving CSV recording files.
@@ -364,8 +372,12 @@ class DataRecorder:
                     if value:
                         self._writer.writerow([f"# {run_field.label}", value])
 
-            # Write active subject info
-            active_subject = metadata.get_active_subject()
+            # Write active subject info (a box's own subject in a box recording)
+            if self._box_info is not None:
+                self._writer.writerow(["# Box", self._box_info[0]])
+                active_subject = self._box_info[1]
+            else:
+                active_subject = metadata.get_active_subject()
             if active_subject:
                 self._writer.writerow([])
                 self._writer.writerow(["# Active Subject"])

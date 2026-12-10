@@ -36,6 +36,33 @@ class StartExperimentNode(GliderNode):
         ],
     )
 
+    # Multi-box runs: the box (rig) this Start runs. The flow engine reads it
+    # (see flow_engine.start_box_name); the editor draws its own field.
+    PROPERTIES_SCHEMA = [
+        {
+            "key": "box",
+            "label": "Box name",
+            "type": "str",
+            "default": "",
+            "help": "Name the box this Start runs. With several named Starts, each "
+            "End finishes only its own box.",
+        },
+        {
+            "key": "camera",
+            "label": "Camera",
+            "type": "str",
+            "default": "",
+            "help": "The camera that records this box (multi-camera id, e.g. cam_1).",
+        },
+        {
+            "key": "subject",
+            "label": "Subject",
+            "type": "str",
+            "default": "",
+            "help": "The animal in this box (a subject from the experiment's list).",
+        },
+    ]
+
     def update_event(self) -> None:
         """Called when inputs change - not used for start node."""
         pass

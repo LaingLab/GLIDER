@@ -473,11 +473,17 @@ class NodeGraphView(QGraphicsView):
             for conn in self._connections.values()
         )
 
-    def set_node_active(self, node_id: str, active: bool) -> None:
-        """Highlight the node the running flow is executing."""
+    def set_node_active(self, node_id: str, active: bool, color=None) -> None:
+        """Highlight the node the running flow is executing.
+
+        *color* (a QColor) is the box it runs for in a multi-box run.
+        """
         node = self._nodes.get(node_id)
         if node is not None:
-            node.set_active(active)
+            if color is None:
+                node.set_active(active)
+            else:
+                node.set_active(active, color)
 
     def remove_node(self, node_id: str) -> None:
         """Remove a node from the graph."""

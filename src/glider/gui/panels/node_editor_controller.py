@@ -281,6 +281,21 @@ class NodeEditorController(QObject):
             if device is None:
                 return f"{config.device_id} (missing)", True
             return getattr(device, "name", "") or config.device_id, False
+        if config.node_type == "StartExperiment":
+            box = str(state.get("box") or "").strip()
+            if box:
+                parts = [f"Box: {box}"]
+                for key in ("camera", "subject"):
+                    value = str(state.get(key) or "").strip()
+                    if value:
+                        parts.append(value)
+                return " · ".join(parts), False
+            from glider.core.flow_engine import session_box_names
+
+            if session and session_box_names(session):
+                # Other Starts have boxes: this one would end them all.
+                return "No box name", True
+            return "", False
         if config.node_type == "BehaviorInput":
             behavior = (state.get("target_behavior") or "").strip()
             if not behavior:
@@ -290,6 +305,53 @@ class NodeEditorController(QObject):
         if self._takes_device(config.node_type):
             return "No device", True
         return "", False
+
+    def _box_camera_choices(self, current: str) -> list[tuple[str, str]]:
+        """(label, camera id) for a box's Camera list: none, then each camera.
+
+        A saved camera that is not connected now stays listed, so opening the
+        file on a rig with the cameras unplugged does not lose the setting.
+        """
+        core = getattr(self, "_core", None)
+        manager = getattr(core, "multi_camera_manager", None)
+        ids = list(getattr(manager, "cameras", {}) or {})
+        try:
+            from glider.gui.multi_camera.camera_names import CameraLabels
+
+            names = CameraLabels()
+        except Exception:  # noqa: BLE001 - labels are a nicety
+            names = None
+        choices = [("No camera", "")]
+        for cid in ids:
+            label = names.display_name(cid) if names is not None else cid
+            choices.append((label if label == cid else f"{label} ({cid})", cid))
+        if current and current not in ids:
+            choices.append((f"{current} (not connected)", current))
+        return choices
+
+    def _box_subject_choices(self, current: str) -> list[tuple[str, str]]:
+        """(label, subject ID) for a box's Subject list, from the experiment's subjects."""
+        metadata = getattr(self._session, "metadata", None)
+        choices = [("No subject", "")]
+        known = set()
+        for subject in getattr(metadata, "subjects", None) or ():
+            sid = getattr(subject, "subject_id", "") or subject.id
+            known.add(sid)
+            name = getattr(subject, "name", "")
+            choices.append((f"{sid} · {name}" if name else sid, sid))
+        if current and current not in known:
+            choices.append((f"{current} (not in subjects)", current))
+        return choices
+
+    def _box_color_of(self, config):
+        """A boxed Start node's colour, or None for any other node."""
+        if config.node_type != "StartExperiment":
+            return None
+        from glider.core.flow_engine import session_box_names
+        from glider.gui.styles.colors import box_color_for
+
+        box = str((config.state or {}).get("box") or "").strip()
+        return box_color_for(box, session_box_names(self._session))
 
     def refresh_node_subtitles(self, node_id: str | None = None) -> None:
         """Update the subtitle on one node, or on every node in the graph."""
@@ -307,6 +369,8 @@ class NodeEditorController(QObject):
             before = item.subtitle
             text, warn = self.subtitle_for(config)
             item.set_subtitle(text, warn=warn)
+            if hasattr(item, "set_box_color"):
+                item.set_box_color(self._box_color_of(config))
             if item.subtitle != before and hasattr(graph, "refresh_wires"):
                 graph.refresh_wires(nid)
 
@@ -818,6 +882,62 @@ class NodeEditorController(QObject):
 
             props_layout.addRow("Interval:", interval_spin)
             props_layout.addRow("Unit:", unit_combo)
+
+        elif node_type == "StartExperiment":
+            self._add_section_header(props_layout, "BOX")
+            box_edit = QLineEdit()
+            box_edit.setPlaceholderText("Optional, e.g. Box 1")
+            box_edit.setText(str((node_config.state or {}).get("box", "")) if node_config else "")
+            box_edit.setToolTip(
+                "Name the box (rig) this Start runs. With several named Starts, "
+                "each End finishes only its own box, and the run ends when every "
+                "box has finished."
+            )
+            box_edit.textChanged.connect(
+                lambda text, nid=node_id: self._on_node_property_changed(nid, "box", text.strip())
+            )
+            props_layout.addRow("Box name:", box_edit)
+
+            state = (node_config.state or {}) if node_config else {}
+            camera_combo = QComboBox()
+            camera_combo.setToolTip(
+                "The camera that films this box. Its video is saved in the box's "
+                "folder and stops when the box reaches its End."
+            )
+            for label, value in self._box_camera_choices(state.get("camera", "")):
+                camera_combo.addItem(label, value)
+            camera_combo.setCurrentIndex(max(0, camera_combo.findData(state.get("camera", ""))))
+            camera_combo.currentIndexChanged.connect(
+                lambda _i, c=camera_combo, nid=node_id: self._on_node_property_changed(
+                    nid, "camera", c.currentData()
+                )
+            )
+            props_layout.addRow("Camera:", camera_combo)
+
+            subject_combo = QComboBox()
+            subject_combo.setToolTip(
+                "The animal in this box. It goes in the box's data and event "
+                "file headers and its box.json."
+            )
+            for label, value in self._box_subject_choices(state.get("subject", "")):
+                subject_combo.addItem(label, value)
+            subject_combo.setCurrentIndex(max(0, subject_combo.findData(state.get("subject", ""))))
+            subject_combo.currentIndexChanged.connect(
+                lambda _i, c=subject_combo, nid=node_id: self._on_node_property_changed(
+                    nid, "subject", c.currentData()
+                )
+            )
+            props_layout.addRow("Subject:", subject_combo)
+
+            info_label = QLabel(
+                "Leave empty for one box. To run several boxes at once, add a Start "
+                "for each box and name each one. Each box records its own session "
+                "(video, data, events) into a folder named for it, and nodes light "
+                "up in their box's colour."
+            )
+            info_label.setWordWrap(True)
+            info_label.setProperty("textRole", "muted")
+            props_layout.addRow(info_label)
 
         elif node_type == "StartFunction":
             self._add_section_header(props_layout, "FUNCTION")
@@ -1580,7 +1700,8 @@ class NodeEditorController(QObject):
         if session:
             session.update_node_state(node_id, {prop_name: value})
             logger.info(f"Node {node_id} property '{prop_name}' changed to: {value}")
-            self.refresh_node_subtitles(node_id)
+            # A box name changes every Start's colour and warning, not just this one's.
+            self.refresh_node_subtitles(None if prop_name == "box" else node_id)
 
             if prop_name == "function_name":
                 self.flow_functions_changed.emit()
