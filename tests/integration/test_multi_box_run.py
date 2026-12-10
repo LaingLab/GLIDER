@@ -193,7 +193,7 @@ async def test_each_box_records_its_own_session(tmp_path: Path):
         assert manifest["subject"]["subject_id"] == subject
         assert manifest["ended_by"] == "end"
         files = manifest["files"]
-        for key in ("video", "data", "events"):
+        for key in ("video", "frame_times", "data", "events"):
             assert files[key] and (folder / files[key]).exists(), (box, key, files)
         events = (folder / files["events"]).read_text(encoding="utf-8")
         assert f"# Box,{box}" in events and subject in events and other not in events

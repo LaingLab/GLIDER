@@ -117,10 +117,20 @@ class BoxRecording:
             "ended_by": self.ended_by,
             "files": {
                 "video": rel(self.video_path),
+                "frame_times": rel(self._frame_times_file()),
                 "data": rel(getattr(self.data_recorder, "file_path", None)),
                 "events": rel(getattr(self.event_logger, "file_path", None)),
             },
         }
+
+    def _frame_times_file(self) -> Path | None:
+        """The video's per-frame capture times, once the recorder has saved them."""
+        if self.video_path is None:
+            return None
+        from glider.vision.multi_video_recorder import frame_times_path
+
+        path = frame_times_path(Path(self.video_path))
+        return path if path.exists() else None
 
     def write_manifest(self) -> Path | None:
         path = self.folder / MANIFEST_NAME
