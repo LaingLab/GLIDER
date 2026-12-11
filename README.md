@@ -12,7 +12,6 @@ Build, run, and record reproducible experiments without writing code.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12-blue?style=flat-square)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Raspberry%20Pi-lightgrey?style=flat-square)](#quick-start)
-[![Status](https://img.shields.io/badge/status-beta-orange?style=flat-square)](https://github.com/LaingLab/GLIDER/releases)
 
 [**Documentation**](https://lainglab.github.io/GLIDER/) ·
 [**Quick start**](#quick-start) ·
