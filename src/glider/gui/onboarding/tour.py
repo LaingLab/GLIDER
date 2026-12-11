@@ -515,6 +515,7 @@ class Tour(QObject):
         if getattr(self._host, "_active_tour", None) is self:
             self._host._active_tour = None  # type: ignore[attr-defined]
         if self._overlay is not None:
+            self._overlay.detach()
             self._overlay.hide()
             self._overlay.deleteLater()
             self._overlay = None
