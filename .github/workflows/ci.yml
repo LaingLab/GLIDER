@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
+  # Every PR, whatever it targets: work goes on one branch per feature, and a
+  # branch stacked on another still needs CI before it merges.
   pull_request:
-    branches: [main, dev]
   workflow_dispatch:
 
 # Cancel in-flight CI for outdated commits on the same PR/branch.
