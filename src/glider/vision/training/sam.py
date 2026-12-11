@@ -118,6 +118,10 @@ class SamSegmenter:
         folder.mkdir(parents=True, exist_ok=True)
         return str(folder / path.name)
 
+    def weights_on_disk(self) -> bool:
+        """True when the checkpoint is already here, so :meth:`load` will not download it."""
+        return Path(self._weights_path()).is_file()
+
     def load(self) -> None:
         """Build the predictor, downloading the checkpoint if it is not on disk."""
         if self._predictor is not None:

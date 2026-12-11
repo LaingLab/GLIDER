@@ -244,9 +244,11 @@ def pose_batch_steps() -> list[TourStep]:
         TourStep(
             "model",
             "1 · The model",
-            "Choose your trained YOLO-pose .pt file. GLIDER reads the "
-            "keypoints straight out of the weights, so the bodypart list below "
-            "usually fills itself in. Set Animals if more than one is in frame.",
+            "Choose your trained YOLO .pt file: pose, segmentation or detection. "
+            "For a pose model GLIDER reads the keypoints straight out of the "
+            "weights, so the bodypart list below usually fills itself in; a "
+            "segmentation or detection model tracks each animal's centroid and "
+            "needs no bodyparts. Set Animals if more than one is in frame.",
         ),
         TourStep(
             "bodyparts",
@@ -513,6 +515,7 @@ class Tour(QObject):
         if getattr(self._host, "_active_tour", None) is self:
             self._host._active_tour = None  # type: ignore[attr-defined]
         if self._overlay is not None:
+            self._overlay.detach()
             self._overlay.hide()
             self._overlay.deleteLater()
             self._overlay = None

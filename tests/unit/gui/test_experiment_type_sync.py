@@ -242,3 +242,21 @@ def test_an_edit_in_one_form_is_not_undone_by_typing_in_the_other(main_window_fa
     md = win._core.session.metadata
     assert (md.name, md.lab, md.notes) == ("Litter 7", "Laing", "dim light")
     assert md.experiment_type == "Open Field"
+
+
+def test_track_videos_from_training_opens_batch_pose_with_the_model(
+    main_window_factory, qtbot, tmp_path, monkeypatch
+):
+    """Train's "Track videos with this model..." lands in Batch Pose, model chosen."""
+    from glider.gui.pose_batch.window import PoseBatchWindow
+
+    chosen: list = []
+    monkeypatch.setattr(PoseBatchWindow, "set_model", lambda self, path: chosen.append(path))
+    win = main_window_factory()
+    win._open_animal_annotator()
+    qtbot.addWidget(win._animal_annotator_window)
+    best = tmp_path / "runs" / "train" / "weights" / "best.pt"
+    win._animal_annotator_window.track_videos_requested.emit(best)
+    qtbot.addWidget(win._pose_batch_window)
+    assert win._pose_batch_window.isVisible()
+    assert chosen == [best]

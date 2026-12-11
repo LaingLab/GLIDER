@@ -381,6 +381,91 @@ def _mask_unplaced(xy, cf, conf: float) -> np.ndarray:
     return xy
 
 
+class _HostArray(np.ndarray):
+    """A numpy array that answers ``.cpu().numpy()`` like a torch tensor.
+
+    Lets a point synthesised from a mask or a box travel through the same
+    ranking and decoding code as a YOLO-pose keypoint, rather than through a
+    second copy of it that could drift.
+    """
+
+    def cpu(self):
+        return self
+
+    def numpy(self):
+        return np.asarray(self)
+
+
+@dataclass
+class _PointKeypoints:
+    xy: Any  # (N, 1, 2)
+    conf: Any  # (N, 1)
+
+
+@dataclass
+class _PointResult:
+    """One segmentation/detection ``Results``, reshaped as a one-keypoint pose."""
+
+    keypoints: _PointKeypoints | None
+    boxes: Any
+
+
+def _polygon_centroid(polygon) -> np.ndarray | None:
+    """Area centroid of a mask outline, or ``None`` when the outline is empty.
+
+    The outline's area centroid is the centre of the pixels it encloses, which
+    is what "where the animal is" means for a mask. The mean of the vertices
+    is not: Ultralytics spends more vertices on a curvy nose than on a
+    straight flank, and the mean slides toward the nose.
+    """
+    pts = np.asarray(polygon, dtype=float).reshape(-1, 2)
+    pts = pts[np.isfinite(pts).all(axis=1)]
+    if len(pts) == 0:
+        return None
+    x, y = pts[:, 0], pts[:, 1]
+    x1, y1 = np.roll(x, -1), np.roll(y, -1)
+    cross = x * y1 - x1 * y
+    area = cross.sum() / 2.0
+    if len(pts) < 3 or abs(area) < 1e-9:
+        return pts.mean(axis=0)  # a sliver: its points are all there is
+    return np.array([((x + x1) * cross).sum(), ((y + y1) * cross).sum()]) / (6.0 * area)
+
+
+def as_point_result(result) -> _PointResult:
+    """A segmentation or detection result as one keypoint per detection.
+
+    The point is the mask's centroid, or the box centre where a detection
+    came with no usable mask (and always, for a detection model). Its
+    confidence is the detection's, so the CSV's likelihood column means the
+    same thing it does for a pose model: how sure the model is it is there.
+    """
+    boxes = getattr(result, "boxes", None)
+    if boxes is None or boxes.conf is None or boxes.conf.shape[0] == 0:
+        return _PointResult(keypoints=None, boxes=boxes)
+    points = np.array(boxes.xywh.cpu().numpy(), dtype=float)[:, :2]
+    masks = getattr(result, "masks", None)
+    outlines = getattr(masks, "xy", None) if masks is not None else None
+    if outlines is not None:
+        for index, outline in enumerate(list(outlines)[: len(points)]):
+            centre = _polygon_centroid(outline)
+            if centre is not None:
+                points[index] = centre
+    conf = np.asarray(boxes.conf.cpu().numpy(), dtype=float)
+    return _PointResult(
+        keypoints=_PointKeypoints(
+            xy=points[:, None, :].view(_HostArray), conf=conf[:, None].view(_HostArray)
+        ),
+        boxes=boxes,
+    )
+
+
+def _point_source(task: str) -> str:
+    """How the one tracked point was found, for the CSV's sidecar."""
+    if task == "segment":
+        return "mask centroid (box centre where the mask was empty)"
+    return "box centre"
+
+
 def _track_stream(model_path, video_path, *, conf, device, verbose):
     """Ultralytics ByteTrack, streaming one Results per frame.
 
@@ -423,12 +508,19 @@ def infer_video_tracks(
     gate_settings=None,
     max_travel_px_per_frame: float = 40.0,
     min_fragment_frames: int = 5,
+    task: str | None = None,
 ):
     """Track ``n_animals`` through a video and return a :class:`PoseTracks`.
 
     YOLO only. DeepLabCut and SLEAP models reach here as single-instance
     architectures with nowhere to put a second animal, and are refused by name
     rather than silently returning one arbitrary mouse in slot 0.
+
+    ``task`` ``"segment"`` or ``"detect"`` tracks each animal as one point --
+    its mask centroid, or box centre -- named ``keypoint_names[0]`` (default
+    :data:`~glider.vision.pose.spec.CENTROID`). ``None`` is a pose model, as
+    before: the model is loaded inside the tracking seam, so its task cannot
+    be read here without loading it twice, and the caller already knows it.
 
     ``arena`` re-ranks candidates in-arena-first and then keeps the best
     ``n_animals`` of them, which is the faithful generalisation of what
@@ -440,11 +532,25 @@ def infer_video_tracks(
 
     from glider.vision.pose.consolidate import Fragment, consolidate
     from glider.vision.pose.device import resolve_device
-    from glider.vision.pose.spec import PoseModelError, identify_pose_model
+    from glider.vision.pose.spec import (
+        POINT_TASKS,
+        PoseModelError,
+        identify_pose_model,
+        point_keypoint_names,
+        unsupported_task_reason,
+    )
     from glider.vision.video_source import video_resolution
 
     model_path, video_path = Path(model_path), Path(video_path)
-    keypoint_names = list(keypoint_names)
+    reason = unsupported_task_reason(model_path.name, task)
+    if reason:
+        raise PoseModelError(reason)
+    point_model = task in POINT_TASKS
+    keypoint_names = (
+        point_keypoint_names(keypoint_names, model_path.name, task)
+        if point_model
+        else list(keypoint_names)
+    )
     n_kpts = len(keypoint_names)
     if n_animals < 1:
         raise ValueError(f"n_animals must be at least 1; got {n_animals}")
@@ -498,6 +604,8 @@ def infer_video_tracks(
         if progress_cb is not None:
             progress_cb(n_frames, total_frames)
 
+        if point_model:
+            r = as_point_result(r)
         kp = getattr(r, "keypoints", None)
         if kp is None or kp.xy is None or kp.xy.shape[0] == 0 or r.boxes is None:
             continue
@@ -556,8 +664,12 @@ def infer_video_tracks(
             },
         }
     )
+    if point_model:
+        tracks.metadata["tracked_point"] = {"task": task, "from": _point_source(task)}
     for slot in tracks:
         tracks[slot].metadata["resolution"] = resolution
+        if point_model:
+            tracks[slot].metadata["tracked_point"] = tracks.metadata["tracked_point"]
     tracks.metadata["stitched"] = {s: sorted(f) for s, f in result.stitched.items()}
     return tracks
 
@@ -580,8 +692,9 @@ def infer_video(
     arena: ArenaCalibration | None = None,
     gate_settings: ArenaGateSettings | None = None,
     min_body_fraction: float | None = DEFAULT_MIN_BODY_FRACTION,
+    task: str | None = None,
 ) -> PoseData:
-    """Run an Ultralytics YOLO-pose model over a video and return PoseData.
+    """Run an Ultralytics YOLO model over a video and return PoseData.
 
     Parameters
     ----------
@@ -640,6 +753,13 @@ def infer_video(
         take the track from the animal. See
         :func:`glider.vision.pose.body_size.pick_by_size`. Also a re-ranking,
         not a filter. ``None`` keeps the confidence/arena ranking alone.
+    task
+        The YOLO task, ``None`` to take the checkpoint's own. A
+        ``"segment"`` or ``"detect"`` model is tracked as one point per frame
+        -- the mask centroid, or the box centre -- named
+        ``keypoint_names[0]`` (default ``"centroid"``), with the detection's
+        confidence as its likelihood. ``min_body_fraction`` does not apply to
+        one point, which has no span, and is ignored.
 
     Returns
     -------
@@ -656,7 +776,13 @@ def infer_video(
     For multi-detection frames, the highest box-confidence detection is kept
     unless it is too small to be the animal (``min_body_fraction``).
     """
-    from glider.vision.pose.spec import PoseModelError, identify_pose_model
+    from glider.vision.pose.spec import (
+        POINT_TASKS,
+        PoseModelError,
+        identify_pose_model,
+        point_keypoint_names,
+        unsupported_task_reason,
+    )
 
     model_path = Path(model_path)
     video_path = Path(video_path)
@@ -692,12 +818,17 @@ def infer_video(
             "Ultralytics is required for infer_video(). " "Install with: pip install glider[vision]"
         ) from e
 
-    if not keypoint_names:
+    # Checked before the checkpoint is loaded, as it always was, so a pose run
+    # with no names fails in milliseconds. A segmentation or detection run
+    # says so through ``task`` (run_batch does), or passes its one name.
+    if not keypoint_names and task not in POINT_TASKS:
         raise PoseModelError(
             f"{model_path.name} is a YOLO checkpoint, which does not record "
-            "body-part names. Pass keypoint_names in the model's training order."
+            "body-part names. Pass keypoint_names in the model's training order "
+            "(or, for a segmentation or detection model, task='segment' or "
+            "task='detect')."
         )
-    keypoint_names = list(keypoint_names)
+    keypoint_names = list(keypoint_names or [])
     n_kpts = len(keypoint_names)
 
     if fps is None:
@@ -744,6 +875,19 @@ def infer_video(
     model = YOLO(str(model_path))
     model.to(resolved_device)
 
+    if task is None:
+        task = getattr(model, "task", None)
+        task = task if isinstance(task, str) else None
+    reason = unsupported_task_reason(model_path.name, task)
+    if reason:
+        raise PoseModelError(reason)
+    point_model = task in POINT_TASKS
+    if point_model:
+        keypoint_names = point_keypoint_names(keypoint_names, model_path.name, task)
+        n_kpts = len(keypoint_names)
+        # One point has no span, so there is no size to rank or gate by.
+        min_body_fraction = None
+
     results_iter = model.predict(
         source=str(video_path),
         stream=True,
@@ -773,6 +917,8 @@ def infer_video(
         if cancel_cb is not None and cancel_cb():
             raise PoseCancelledError(f"inference cancelled after {len(xy_rows)} frames")
 
+        if point_model:
+            r = as_point_result(r)
         if (
             getattr(r, "keypoints", None) is None
             or r.keypoints.xy is None
@@ -827,6 +973,8 @@ def infer_video(
         # the canvas they were measured on to place them.
         "resolution": resolution,
     }
+    if point_model:
+        metadata["tracked_point"] = {"task": task, "from": _point_source(task)}
     if min_body_fraction is not None:
         from glider.vision.pose.body_size import pick_by_size
 

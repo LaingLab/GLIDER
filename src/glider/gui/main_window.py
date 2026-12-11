@@ -430,7 +430,10 @@ class MainWindow(QMainWindow):
     _device_link_changed = Signal(str, object)
     # The node the running flow is executing; fires on the flow loop thread
     # when that setting is on.
-    _node_active_changed = Signal(str, bool)
+    # (node_id, active, box): box is "" outside a multi-box run.
+    _node_active_changed = Signal(str, bool, str)
+    # A box of a multi-box run finished (queued from the flow thread).
+    _box_finished = Signal(str)
     _session_dirtied = Signal()
     # Core session replaced; queued so it is safe from the flow loop thread.
     _session_replaced = Signal(object)
@@ -624,9 +627,6 @@ class MainWindow(QMainWindow):
         # Rehearse is starting the experiment / started the one now running.
         self._rehearsal_starting = False
         self._rehearsal_started_run = False
-        # The no-hardware demo is playing; its run opens in Session Review.
-        self._demo_run_pending = False
-        self._demo_run_folder: Path | None = None
 
         # Experiment dialog
         self._experiment_dialog: ExperimentDialog | None = None
@@ -1319,7 +1319,6 @@ class MainWindow(QMainWindow):
         self._landing_page.new_requested.connect(self._on_landing_new)
         self._landing_page.open_requested.connect(self._on_landing_open)
         self._landing_page.recent_requested.connect(self._on_landing_recent)
-        self._landing_page.demo_requested.connect(self._on_landing_demo)
 
     def _wire_tab_bar(self) -> None:
         """Connect the tabs to the stack, in both directions.
@@ -1442,74 +1441,6 @@ class MainWindow(QMainWindow):
         if self._load_experiment_path(path):
             self._leave_landing()
 
-    def _on_landing_demo(self) -> None:
-        """*Try the Demo*: open the no-hardware demo and run it once.
-
-        Builds on what is already here rather than a demo-only path: the
-        experiment is an ordinary ``.glider`` (a mock board, a Zone Input
-        node, an LED), loaded the way *Open* loads one, and the bundled clip
-        is played by the rehearsal mechanism -- the same one Rehearse uses --
-        so what the demo shows is how a real run behaves. When the clip ends
-        the run stops and :meth:`_finish_demo` opens it in Session Review.
-        """
-        from glider import demo
-        from glider.first_run import default_data_dir
-
-        video = demo.demo_video_path()
-        if not video.is_file():
-            QMessageBox.warning(
-                self,
-                "Demo",
-                f"The demo video is missing from this install:\n{video}\n\n"
-                "Reinstall GLIDER, or open the demo from a source checkout.",
-            )
-            return
-        if not self._check_save():
-            return
-        folder = default_data_dir() / "Demo"
-        try:
-            path = demo.write_demo_experiment(folder, recording_directory=folder / "runs")
-        except OSError as e:
-            QMessageBox.critical(self, "Demo", f"Could not write the demo to {folder}: {e}")
-            return
-        if not self._load_experiment_path(str(path)):
-            return
-        # The Dashboard: the camera view, run controls and the LED in one place.
-        self.switch_to_runner()
-        if self._camera_panel is None:
-            return
-        self._demo_run_pending = True
-        if not self._camera_panel.rehearse(str(video), show_tracking=True):
-            self._demo_run_pending = False
-            self._show_status_message("The demo could not start tracking", 6000)
-
-    def _finish_demo(self, folder: Path | None) -> None:
-        """Open the demo's run in Session Review, with the clip beside it."""
-        from glider import demo
-
-        if folder is None or not folder.is_dir():
-            return
-        try:
-            demo.adopt_demo_video(folder)
-        except OSError:
-            # Review still opens on the tracking and events; only the picture
-            # is missing.
-            logger.warning("Could not copy the demo video into %s", folder, exc_info=True)
-        from glider.gui.behavior.availability import behavior_available
-
-        if not behavior_available():
-            # Session Review needs the behavior extra; say where the run is.
-            self._notify_user(
-                "Demo finished",
-                f"The run is saved in {folder}. Install glider[behavior] to open it "
-                "in Session Review.",
-                level="info",
-            )
-            return
-        self._open_session_review()
-        self._session_review_window.open_path(folder)
-        self._show_status_message(f"Demo run saved to {folder}", 8000)
-
     def _build_help_button(self) -> QToolButton:
         """The round "?" in the menu bar's right corner.
 
@@ -1617,6 +1548,7 @@ class MainWindow(QMainWindow):
         self._graph_view = NodeGraphView()
         self._graph_view.setMinimumSize(*_GRAPH_MIN_SIZE)
         self._graph_view.dry_run_requested.connect(self._on_dry_run_clicked)
+        self._graph_view.dry_run_speed_changed.connect(self._on_dry_run_speed_changed)
 
         # Create node editor controller
         self._node_editor = NodeEditorController(
@@ -2776,6 +2708,12 @@ class MainWindow(QMainWindow):
             self._animal_annotator_window = AnimalAnnotatorWindow(
                 parent=None, settings=self._settings
             )
+            # Training ends on a model; Batch Pose is where it gets used. The
+            # Train dialog's "Track videos with this model..." hands the
+            # best.pt over, so the next step is one click, not a file hunt.
+            self._animal_annotator_window.track_videos_requested.connect(
+                self._open_pose_batch_with_model
+            )
         self._animal_annotator_window.show()
         self._animal_annotator_window.raise_()
         self._animal_annotator_window.activateWindow()
@@ -2796,6 +2734,22 @@ class MainWindow(QMainWindow):
         self._pose_batch_window.show()
         self._pose_batch_window.raise_()
         self._pose_batch_window.activateWindow()
+
+    def _open_pose_batch_with_model(self, model_path) -> None:
+        """Open Batch Pose with a freshly trained model already chosen.
+
+        Batch Pose needs the vision extra, as training did; the menu item is
+        greyed out without it, and this path respects the same probe.
+        """
+        from glider.gui.pose_batch.availability import pose_batch_available
+
+        if not pose_batch_available():
+            self._show_status_message(
+                "Batch Pose Tracking needs the vision extra: pip install glider[vision]", 8000
+            )
+            return
+        self._open_pose_batch()
+        self._pose_batch_window.set_model(Path(model_path))
 
     def _open_multi_camera(self) -> None:
         """Open (or re-surface) the Multi-Camera Recording window.
@@ -3050,9 +3004,17 @@ class MainWindow(QMainWindow):
         # loop thread this fires there, and the graph must be touched here.
         # From the GUI thread (the default) the signal delivers directly.
         self._node_active_changed.connect(self._on_node_active_changed)
+        # The box is read here, on the flow's side: the callback runs inside
+        # the task that entered the node, which carries its box.
+        from glider.core.flow_engine import current_box
+
         self._core.flow_engine.on_node_active(
-            lambda node_id, active: self._node_active_changed.emit(node_id, active)
+            lambda node_id, active: self._node_active_changed.emit(
+                node_id, active, current_box() or ""
+            )
         )
+        self._core.flow_engine.on_box_complete(lambda box: self._box_finished.emit(box))
+        self._box_finished.connect(self._on_box_finished)
         self._core.hardware_manager.on_connection_change(
             lambda board_id, state: self._hardware_connection_changed.emit(board_id, state)
         )
@@ -3300,9 +3262,24 @@ class MainWindow(QMainWindow):
         self._run_async(self._core.pause_experiment())
         self._show_hardware_disconnection_dialog(board_id, state)
 
-    @Slot(str, bool)
-    def _on_node_active_changed(self, node_id: str, active: bool) -> None:
-        self._graph_view.set_node_active(node_id, active)
+    @Slot(str, bool, str)
+    def _on_node_active_changed(self, node_id: str, active: bool, box: str = "") -> None:
+        if not box:
+            self._graph_view.set_node_active(node_id, active)
+            return
+        from glider.gui.styles.colors import box_color_for
+
+        boxes = self._core.flow_engine.box_names()
+        self._graph_view.set_node_active(node_id, active, box_color_for(box, boxes))
+
+    @Slot(str)
+    def _on_box_finished(self, box: str) -> None:
+        """One box of a multi-box run reached its End: say which are left."""
+        running = self._core.flow_engine.boxes_running
+        if running:
+            self._show_status_message(f"{box} finished. Still running: {', '.join(running)}", 15000)
+        else:
+            self._show_status_message(f"{box} finished. All boxes done.", 15000)
 
     @Slot(str, object)
     def _on_device_link_change(self, device_id: str, state) -> None:
@@ -4923,37 +4900,69 @@ class MainWindow(QMainWindow):
         if getattr(self, "_graph_view", None) is None or self._core.session is None:
             return
 
-        from glider.gui.node_graph.dry_run import DryRun, plan_walk
+        from glider.gui.node_graph.dry_run import DryRun, build_sim_graph, plan_walk
 
         session = self._core.session
 
-        def function_name(node_id: str) -> str:
+        def settings(node_id: str) -> dict:
             config = session.get_node(node_id)
-            return ((config.state or {}).get("function_name") or "") if config else ""
+            return dict(config.state or {}) if config else {}
 
-        order = plan_walk(self._graph_view.nodes, self._graph_view.connections, function_name)
-        if not order:
+        def function_name(node_id: str) -> str:
+            return settings(node_id).get("function_name") or ""
+
+        view = self._graph_view
+        if not plan_walk(view.nodes, view.connections, function_name):
             self._show_status_message(
                 "Nothing to walk: add a Start Experiment node and wire it up", 5000
             )
             return
 
         self.switch_to_builder()  # the walk is on the Dashboard's canvas
-        dry_run = DryRun(self._graph_view, order, parent=self)
-        dry_run.stepped.connect(self._on_dry_run_step)
+        graph = build_sim_graph(view.nodes, view.connections, settings)
+        dry_run = DryRun(view, graph, speed=view.dry_run_speed, parent=self)
+        dry_run.progressed.connect(self._on_dry_run_progress)
         dry_run.finished.connect(self._on_dry_run_finished)
         self._dry_run = dry_run
+        self._dry_run_shown_second = -1
         self._set_dry_running(True)
         dry_run.start()
+        self._on_dry_run_progress(0.0)
 
-    def _on_dry_run_step(self, index: int, total: int, node_id: str) -> None:
-        item = self._graph_view.nodes.get(node_id) if self._graph_view else None
-        name = item.title if item is not None else node_id
-        self._show_status_message(f"Dry run {index}/{total}: {name}", 0)
+    def _on_dry_run_speed_changed(self, speed: float) -> None:
+        running = getattr(self, "_dry_run", None)
+        if running is not None and running.running:
+            running.set_speed(speed)
+            self._dry_run_shown_second = -1
+            self._on_dry_run_progress(running.elapsed)
+
+    def _on_dry_run_progress(self, elapsed: float) -> None:
+        dry_run = getattr(self, "_dry_run", None)
+        if dry_run is None or not dry_run.running:
+            return
+        second = int(elapsed)
+        if second == getattr(self, "_dry_run_shown_second", -1):
+            return  # the status line shows whole seconds
+        self._dry_run_shown_second = second
+        minutes, seconds = divmod(second, 60)
+        hours, minutes = divmod(minutes, 60)
+        clock = f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes}:{seconds:02d}"
+        text = f"Dry run {clock}"
+        if dry_run.speed != 1:
+            text += f" at {dry_run.speed:g}×"
+        sim = dry_run.simulator
+        if sim.boxes:
+            running = sim.boxes_running
+            text += " · running: " + (", ".join(running) if running else "none")
+        self._show_status_message(text, 0)
 
     def _on_dry_run_finished(self) -> None:
         self._set_dry_running(False)
-        self._show_status_message("Dry run finished", 3000)
+        dry_run = getattr(self, "_dry_run", None)
+        if dry_run is not None and dry_run.simulator.done:
+            self._show_status_message(f"Dry run finished after {dry_run.elapsed:.1f} s", 5000)
+        else:
+            self._show_status_message("Dry run stopped", 3000)
 
     def _set_dry_running(self, running: bool) -> None:
         action = getattr(self, "_dry_run_action", None)
@@ -5141,10 +5150,7 @@ class MainWindow(QMainWindow):
                 finally:
                     self._core.rehearsal_feed = False
             if self._core.state.name != "RUNNING":
-                self._demo_run_pending = False
                 return
-            if getattr(self, "_demo_run_pending", False):
-                self._demo_run_folder = self._live_run_folder
             self._rehearsal_started_run = started_here
             # Node start()s run as tasks the flow engine just scheduled; let
             # them subscribe before the first frame arrives.
@@ -5159,10 +5165,6 @@ class MainWindow(QMainWindow):
         started_here, self._rehearsal_started_run = self._rehearsal_started_run, False
         if started_here and self._core.state.name == "RUNNING":
             await self._stop_async()
-        if getattr(self, "_demo_run_pending", False):  # tests build windows without __init__
-            self._demo_run_pending = False
-            folder, self._demo_run_folder = self._demo_run_folder, None
-            self._finish_demo(folder)
 
     @Slot()
     def _on_stop_clicked(self) -> None:

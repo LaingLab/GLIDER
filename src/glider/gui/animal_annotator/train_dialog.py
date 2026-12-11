@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, QProcessEnvironment, QUrl
+from PySide6.QtCore import QProcess, QProcessEnvironment, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtWidgets import (
     QComboBox,
@@ -32,7 +32,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from glider.gui.animal_annotator.availability import TRAINING_DEPS_NOTICE, training_available
 from glider.gui.animal_annotator.style import muted, secondary, studio_stylesheet
+from glider.gui.widgets.eta import EtaTracker
 from glider.vision.training.dataset import DatasetError, export_dataset
 from glider.vision.training.project import StudioProject
 
@@ -70,6 +72,9 @@ def train_script() -> str:
 class TrainDialog(QDialog):
     """Settings, Start/Stop, a live log, and where the trained model went."""
 
+    #: Path to the run's ``best.pt``: track videos with it.
+    track_videos_requested = Signal(object)
+
     def __init__(self, project: StudioProject, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Train Model")
@@ -79,6 +84,8 @@ class TrainDialog(QDialog):
         self._run_dir: Path | None = None
         self._data_yaml: Path | None = None
         self._partial = ""
+        self._best: Path | None = None
+        self._eta = EtaTracker()
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(20, 18, 20, 16)
@@ -148,6 +155,13 @@ class TrainDialog(QDialog):
         self._open_btn.setEnabled(False)
         self._open_btn.clicked.connect(self._open_folder)
         buttons.addWidget(self._open_btn)
+        # Training's next step. Without it the run ended on a path to a .pt
+        # file and the user had to find Batch Pose and that file themselves.
+        self._track_btn = secondary(QPushButton("Track videos with this model…"))
+        self._track_btn.setToolTip("Open Batch Pose with the trained model, to track your videos")
+        self._track_btn.setEnabled(False)
+        self._track_btn.clicked.connect(self._track_videos)
+        buttons.addWidget(self._track_btn)
         buttons.addStretch()
         self._close_btn = QPushButton("Close")
         self._close_btn.setFlat(True)
@@ -169,7 +183,12 @@ class TrainDialog(QDialog):
 
     def _check_ready(self) -> None:
         counts = self._project.counts()
-        if counts["labelled"] == 0:
+        if not training_available():
+            self._status.setText(
+                f"Training needs Ultralytics, which isn't installed. {TRAINING_DEPS_NOTICE}"
+            )
+            self._start_btn.setEnabled(False)
+        elif counts["labelled"] == 0:
             self._status.setText("Annotate some images first: there is nothing to train on yet.")
             self._start_btn.setEnabled(False)
         else:
@@ -203,6 +222,14 @@ class TrainDialog(QDialog):
             self._start()
 
     def _start(self) -> None:
+        if not training_available():
+            # Checked again here, not only when the dialog opened: a process
+            # started without Ultralytics can only fail, after the export.
+            self._status.setText(
+                f"Training needs Ultralytics, which isn't installed. {TRAINING_DEPS_NOTICE}"
+            )
+            self._start_btn.setEnabled(False)
+            return
         try:
             result = export_dataset(self._project)
         except (DatasetError, OSError) as e:
@@ -235,6 +262,9 @@ class TrainDialog(QDialog):
         self._progress.setValue(0)
         self._progress.setFormat("Starting…")
         self._progress.setVisible(True)
+        self._eta.reset()
+        self._best = None
+        self._track_btn.setEnabled(False)
         self._set_running(True)
         self._status.setText("Training. You can keep labelling in the annotator meanwhile.")
         process.start(sys.executable, ["-c", _SCRIPT, json.dumps(args)])
@@ -271,8 +301,14 @@ class TrainDialog(QDialog):
         match = _EPOCH.match(line)
         if match and int(match.group(2)) == self._progress.maximum():
             epoch = int(match.group(1))
+            total = self._progress.maximum()
             self._progress.setValue(epoch)
-            self._progress.setFormat(f"Epoch {epoch} of {self._progress.maximum()}")
+            # "12/100" is printed while epoch 12 runs, so 11 are complete. The
+            # tracker starts on the first epoch line, after start-up (weights
+            # download, dataset caching), so that time does not count as an epoch.
+            eta = self._eta.text(epoch - 1, total)
+            text = f"Epoch {epoch} of {total}"
+            self._progress.setFormat(f"{text} · {eta}" if eta else text)
 
     def _on_error(self, error: QProcess.ProcessError) -> None:
         if error == QProcess.ProcessError.FailedToStart:
@@ -292,10 +328,17 @@ class TrainDialog(QDialog):
         self._set_running(False)
         best = self._run_dir / "weights" / "best.pt" if self._run_dir else None
         self._open_btn.setEnabled(bool(self._run_dir and self._run_dir.exists()))
-        if ok and best is not None and best.exists():
+        # A stopped run can have a best.pt too (saved after each improving
+        # epoch), and tracking with it is a fair thing to want.
+        self._best = best if best is not None and best.exists() else None
+        self._track_btn.setEnabled(self._best is not None)
+        if ok and self._best is not None:
             self._progress.setValue(self._progress.maximum())
             self._progress.setFormat("Done")
-            self._status.setText(f"Done. The trained model is {best}")
+            self._status.setText(
+                f"Done. The trained model is saved in the run folder as {best}. "
+                "Track videos with this model… opens it in Batch Pose to track your videos."
+            )
         elif "No module named 'ultralytics'" in self._log.toPlainText():
             self._status.setText(
                 "Training needs Ultralytics and PyTorch, which aren't installed in this Python."
@@ -306,6 +349,10 @@ class TrainDialog(QDialog):
                 "Training stopped before it finished; the log above says why. "
                 "Weights saved so far are in the run folder."
             )
+
+    def _track_videos(self) -> None:
+        if self._best is not None:
+            self.track_videos_requested.emit(self._best)
 
     def _open_folder(self) -> None:
         if self._run_dir is not None:

@@ -87,7 +87,6 @@ nav:
   - Getting Started:
       - getting-started/index.md
       - Installation: getting-started/installation.md
-      - Try Without Hardware: getting-started/try-without-hardware.md
       - Your First Experiment: getting-started/first-experiment.md
       - How GLIDER Works: getting-started/concepts.md
   - Building Experiments:
@@ -102,6 +101,7 @@ nav:
       - camera-behavior/index.md
       - Camera & Recording: camera-behavior/camera.md
       - Tracking: camera-behavior/tracking.md
+      - Animal Annotator: camera-behavior/animal-annotator.md
       - Pose Models: camera-behavior/pose-models.md
       - Behavior Analysis: camera-behavior/behavior.md
       - Closed-loop Rehearsal: camera-behavior/rehearsal.md

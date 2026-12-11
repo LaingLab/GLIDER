@@ -48,6 +48,8 @@ class PoseBatchWorker(QObject):
         n_animals=1,
         pup_model=None,
         litter_size=0,
+        model_task=None,
+        zone_keypoint=None,
     ):
         super().__init__()
         self._videos = list(videos)
@@ -71,6 +73,14 @@ class PoseBatchWorker(QObject):
         # The optional pup segmentation pass; run_batch skips it without a model.
         self._pup_model = pup_model
         self._litter_size = litter_size
+        # A segmentation or detection model tracks one point, which run_batch
+        # names itself; zones are then scored from that point. Forwarded only
+        # when set, so a pose run calls run_batch exactly as before.
+        self._extra = {
+            key: value
+            for key, value in (("model_task", model_task), ("zone_keypoint", zone_keypoint))
+            if value is not None
+        }
         self._cancel = threading.Event()
         self._last_emit = 0.0
 
@@ -92,7 +102,9 @@ class PoseBatchWorker(QObject):
             self.video_progress.emit(0, 0)
             self.log.emit(f"{position} {name}")
         elif event.kind is kind.WROTE:
-            self.log.emit(f"    wrote {event.output.name}")
+            # The full path: the name alone left people searching for a file
+            # that had been written beside its video all along.
+            self.log.emit(f"    wrote {event.output}")
         elif event.kind is kind.SKIPPED and event.message:
             self.log.emit(f"    {event.message}")  # a part kept, e.g. its pups file
         elif event.kind is kind.SKIPPED:
@@ -103,7 +115,8 @@ class PoseBatchWorker(QObject):
             self.log.emit("Cancelled.")
 
     def _on_frame(self, done: int, total: int) -> None:
-        now = time.monotonic()
+        # perf_counter, not monotonic: on Windows monotonic ticks every 15.6 ms.
+        now = time.perf_counter()
         # Always emit the final frame so the bar lands on 100%.
         if now - self._last_emit >= _PROGRESS_INTERVAL_S or (total and done >= total):
             self._last_emit = now
@@ -129,6 +142,7 @@ class PoseBatchWorker(QObject):
                 n_animals=self._n_animals,
                 pup_model=self._pup_model,
                 litter_size=self._litter_size,
+                **self._extra,
             )
         except Exception as e:  # surface as a UI message, never crash the thread
             self.failed.emit(short_reason(e))

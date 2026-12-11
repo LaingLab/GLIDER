@@ -109,6 +109,10 @@ class NodeItem(QGraphicsRectItem):
         # Lit while the running flow is executing this node (see set_active).
         self._active = False
         self._active_gen = 0
+        # The box the lit node is running for, in a multi-box run (None: the
+        # ordinary green). And a Start node's own box, drawn while idle.
+        self._active_color: QColor | None = None
+        self._box_color: QColor | None = None
 
         # Setup (order matters: create header before updating size)
         self._create_header()
@@ -299,7 +303,7 @@ class NodeItem(QGraphicsRectItem):
 
         # Border
         if self._active:
-            pen = QPen(colors.Q_SUCCESS, self._border_width + 2)
+            pen = QPen(self._active_color or colors.Q_SUCCESS, self._border_width + 2)
         elif self.isSelected():
             pen = QPen(self._selected_border_color, self._border_width + 1)
         else:
@@ -308,6 +312,14 @@ class NodeItem(QGraphicsRectItem):
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRoundedRect(rect, self.CORNER_RADIUS, self.CORNER_RADIUS)
+
+        # A boxed Start node: a stripe in its box's colour under the header,
+        # so the box each chain runs for is visible before the run.
+        if self._box_color is not None:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(self._box_color))
+            painter.drawRect(QRectF(1, self.HEADER_HEIGHT - 3, rect.width() - 2, 4))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
 
         # Subtitle: what the node is bound to
         if self._subtitle:
@@ -340,15 +352,33 @@ class NodeItem(QGraphicsRectItem):
     # A node that runs and fires in the same tick would never get painted lit.
     ACTIVE_LINGER_MS = 400
 
-    def set_active(self, active: bool) -> None:
+    @property
+    def box_color(self) -> QColor | None:
+        return self._box_color
+
+    def set_box_color(self, color: QColor | None) -> None:
+        """Mark this node as a box's Start, in that box's colour (None: none)."""
+        if color == self._box_color:
+            return
+        self._box_color = QColor(color) if color is not None else None
+        self.update()
+
+    @property
+    def active_color(self) -> QColor | None:
+        return self._active_color
+
+    def set_active(self, active: bool, color: QColor | None = None) -> None:
         """Light the border while the flow executes this node.
 
-        Going inactive lingers briefly so instant nodes still visibly flash;
-        re-activating within the linger cancels the pending clear.
+        *color* is the box the node is running for in a multi-box run; None
+        lights it in the usual green. Going inactive lingers briefly so
+        instant nodes still visibly flash; re-activating within the linger
+        cancels the pending clear.
         """
         if active:
             self._active_gen += 1
             self._active = True
+            self._active_color = QColor(color) if color is not None else None
             self.update()
             return
         gen = self._active_gen

@@ -15,6 +15,7 @@ from glider.vision.training.splits import (
     leak_notice,
     leaky_videos,
     split_counts,
+    video_split,
 )
 from tests.unit.vision.test_annotator_core import MOUSE, _clip, _label_all
 
@@ -186,3 +187,67 @@ def test_one_video_empty_val_message_does_not_mention_a_val_video(project, tmp_p
         export_dataset(project)
     assert "a val video" not in str(e.value)
     assert "label more frames" in str(e.value)
+
+
+# ----------------------------------------------------------------------
+# a small project with every labelled frame in one split (LL-63)
+# ----------------------------------------------------------------------
+
+
+def _two_videos(project):
+    """arena (added alone: per-frame splits) then arena2 (held out whole: val)."""
+    project.videos["arena"] = "/v/arena.avi"
+    a = _frames("arena", 20)
+    project.frames.extend(a)
+    assign_splits(project, a)
+    b = _add(project, "arena2", 10)
+    return a, b
+
+
+def test_video_split_reports_a_whole_video(project):
+    a, b = _two_videos(project)
+    assert video_split(project, "arena2") == "val"
+    assert video_split(project, "arena") == ""  # split per frame
+    assert video_split(project, "nothing") == ""
+
+
+def test_labelling_only_the_held_out_video_names_the_videos(project):
+    from glider.vision.training.dataset import DatasetError, export_dataset
+
+    _, b = _two_videos(project)
+    _label_all(project, b)
+    with pytest.raises(DatasetError) as e:
+        export_dataset(project)
+    message = str(e.value)
+    assert message.startswith(
+        "All 10 labelled frames are in validation (from arena2.avi, a validation video)."
+    )
+    assert "Label some frames from arena.avi, which is in training" in message
+    assert "Move to Train" in message
+
+
+def test_empty_split_message_with_no_video_to_label(project):
+    from glider.vision.training.dataset import empty_split_message
+
+    for v in ("a", "b"):
+        _add(project, v, 3)
+    for f in project.frames:
+        f.split = "val"
+    labelled = project.frames[:4]
+    message = empty_split_message(project, labelled, "train")
+    assert "(from a.avi, a validation video; b.avi, a validation video)" in message
+    assert "No other video has frames in training" in message
+    assert message.endswith("use Move to Train.")
+
+
+def test_empty_split_message_singular_and_mixed(project):
+    from glider.vision.training.dataset import empty_split_message
+
+    _add(project, "a", 4)
+    _add(project, "b", 4)
+    for f in project.frames:
+        f.split = "train"
+    project.frames[0].split = "test"
+    message = empty_split_message(project, [project.frames[0]], "val")
+    assert message.startswith("The one labelled frame is in test (from a.avi, with frames in")
+    assert "No other video has frames in validation" in message

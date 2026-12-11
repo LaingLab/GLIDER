@@ -490,3 +490,17 @@ def capture_menu_exec(monkeypatch):
         monkeypatch.setattr(module, "QMenu", _CapturingMenu)
 
     return install
+
+
+@pytest.fixture(autouse=True)
+def _no_plugin_camera_backends():
+    """No installed camera plugin (glider-spinnaker) and no real camera behind it.
+
+    A dev machine with the plugin and a camera attached would otherwise add
+    that camera to every test that lists cameras.
+    """
+    from glider.vision import camera_backends
+
+    camera_backends.set_camera_backends([])
+    yield
+    camera_backends.set_camera_backends(None)

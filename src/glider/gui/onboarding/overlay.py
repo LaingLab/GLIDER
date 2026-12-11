@@ -54,6 +54,10 @@ class TourOverlay(QWidget):
 
     # --- Public API (driven by Tour) ---
 
+    def detach(self) -> None:
+        """Stop following the host. Called before the overlay is deleted."""
+        self._host.removeEventFilter(self)
+
     def show_step(
         self,
         target: QWidget | None,
@@ -123,7 +127,14 @@ class TourOverlay(QWidget):
     def eventFilter(self, obj, event):  # noqa: N802 (Qt signature)
         from PySide6.QtCore import QEvent
 
-        if obj is self._host and event.type() in (
+        # Read defensively: while the host or this overlay is being torn down,
+        # Qt can still deliver an event here after PySide has cleared this
+        # wrapper's attributes, and an AttributeError raised from inside
+        # eventFilter is reported as an error from the Qt event loop.
+        host = self.__dict__.get("_host")
+        if host is None:
+            return super().eventFilter(obj, event)
+        if obj is host and event.type() in (
             QEvent.Type.Resize,
             QEvent.Type.Move,
         ):
