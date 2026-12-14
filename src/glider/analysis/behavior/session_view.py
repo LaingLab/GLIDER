@@ -548,8 +548,13 @@ class SessionView:
         )
         from glider.analysis._io import keypoints_beside
 
+        # A pose model run over the raw video afterwards covers every frame, so
+        # it outranks what the rig managed live (every Nth frame, or nothing at
+        # all on a rig that only logged heartbeats).
+        if session.raw_video_path is not None:
+            view._load_recording_poses(Path(session.raw_video_path))
         keypoints_csv = keypoints_beside(getattr(session, "tracking_path", None))
-        if keypoints_csv is not None:
+        if view.xy is None and keypoints_csv is not None:
             view._load_live_keypoints(keypoints_csv, rows)
         if view.xy is None:
             view._load_centroid(rows)
@@ -609,6 +614,40 @@ class SessionView:
             except ValueError as e:
                 logger.warning("pups not loaded: %s", e)
         return view
+
+    def _load_recording_poses(self, video: Path) -> None:
+        """A pose CSV tracked offline from a recording's raw video, if any.
+
+        The CSV is indexed by video frame and a recording view by tracking
+        frame, which is ``first_video_frame`` ahead, so the poses shift by that
+        much. The rate stays the tracking CSV's: it is the rig's measurement,
+        where the pose sidecar only repeats the video header.
+        """
+        from glider.vision.pose.batch import find_pose_csv
+        from glider.vision.pose.dlc import from_dlc_csv, resolution_for_csv
+
+        try:
+            pose_csv = find_pose_csv(video)
+        except OSError:
+            return
+        if pose_csv is None:
+            return
+        try:
+            pose = from_dlc_csv(pose_csv)
+        except Exception as e:  # noqa: BLE001 - poses are optional
+            logger.info("poses in %s are not usable: %s", pose_csv.name, e)
+            return
+        if pose.xy is None or not len(pose.xy) or not np.isfinite(pose.xy).any():
+            return
+        offset = max(0, int(self.first_video_frame))
+        xy = np.full((offset + len(pose.xy), *pose.xy.shape[1:]), np.nan)
+        xy[offset:] = pose.xy
+        self.xy = xy
+        self.keypoint_names = list(pose.keypoint_names)
+        self.pose_path = pose_csv
+        self.resolution = resolution_for_csv(pose_csv)
+        if self.keypoint_names:
+            self.body_axis = (0, len(self.keypoint_names) - 1)
 
     def _load_live_keypoints(self, csv_path: Path, rows: pd.DataFrame) -> None:
         """The pose model's keypoints, as the rig logged them live, by frame.

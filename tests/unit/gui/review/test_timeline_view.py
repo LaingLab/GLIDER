@@ -637,6 +637,14 @@ def test_column_coverage_is_exact():
     assert _column_coverage(a, b, 4).tolist() == pytest.approx([0.5, 0.5, 1.0, 0.35])
 
 
+def test_column_coverage_with_no_span_inside_one_column():
+    """bincount of nothing is int64 even with weights; the float sums must still add."""
+    from glider.gui.review.timeline import _column_coverage
+
+    a, b = np.array([0.5, 2.25]), np.array([1.5, 3.75])
+    assert _column_coverage(a, b, 4).tolist() == pytest.approx([0.5, 0.5, 0.75, 0.75])
+
+
 def test_a_behaviour_lane_is_tall_enough_to_read(view):
     view.set_timeline(_timeline())
     assert view.lane_rect("tracking").height() >= 40
