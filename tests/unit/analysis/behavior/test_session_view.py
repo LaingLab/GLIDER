@@ -628,6 +628,38 @@ def _open(folder):
 
 
 class TestFromRecording:
+    @staticmethod
+    def _offline_poses(folder, n=40):
+        """Poses tracked from rec.mp4 after the run; video frame i sits at x = i."""
+        from glider.vision.pose.core import PoseData
+        from glider.vision.pose.dlc import to_dlc_csv
+
+        _clip(folder / "rec.mp4", n=n)
+        xy = np.zeros((n, len(NAMES), 2))
+        xy[:, :, 0] = np.arange(n)[:, None]
+        # A downloaded model keeps the browser's " (1)" in its name.
+        path = folder / "recDLC_mmv2 (1).csv"
+        to_dlc_csv(PoseData(xy, np.ones((n, len(NAMES))), NAMES, 30.0), path)
+        return path
+
+    def test_poses_tracked_from_the_video_afterwards_are_the_pose(self, tmp_path):
+        # A rig that logged only heartbeats: no live detections, no centre.
+        folder = _recording(tmp_path / "r", [(f, -1, "", "", "", "") for f in (1, 900)])
+        pose_csv = self._offline_poses(folder)
+        view = _open(folder)
+        assert view.keypoint_names == list(NAMES)
+        assert view.pose_path == pose_csv
+        # Tracking frame 1 is video frame 0.
+        assert view.first_video_frame == 1
+        assert view.xy[1, 0, 0] == 0.0 and view.xy[40, 0, 0] == 39.0
+        assert np.isnan(view.xy[0]).all()
+
+    def test_offline_poses_outrank_the_live_keypoints(self, tmp_path):
+        folder = _recording(tmp_path / "r", _walk(5))
+        _keypoints(folder, [(f, 0, [(1.0, 1.0)] * 3) for f in range(1, 6)])
+        self._offline_poses(folder)
+        assert _open(folder).keypoint_names == list(NAMES)
+
     def test_labels_and_frames_come_from_tracking(self, tmp_path):
         rows = _walk(10, state="rest") + _walk(10, start=11, state="walk")
         view = _open(_recording(tmp_path / "r", rows))

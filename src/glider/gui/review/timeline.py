@@ -165,7 +165,9 @@ def _column_coverage(a: np.ndarray, b: np.ndarray, width: int) -> np.ndarray:
     c0, c1 = a.astype(int), b.astype(int)
     n = width + 2
     one = c0 == c1
-    cover = np.bincount(c0[one], (b - a)[one], minlength=n)
+    # Float from the start: bincount of an empty selection comes back int64
+    # even with weights, and the float sums added below cannot cast into it.
+    cover = np.bincount(c0[one], (b - a)[one], minlength=n).astype(float)
     c0, c1, a, b = c0[~one], c1[~one], a[~one], b[~one]
     cover += np.bincount(c0, c0 + 1 - a, minlength=n) + np.bincount(c1, b - c1, minlength=n)
     # Columns wholly inside a span: +1 from the one after its first to its last.
