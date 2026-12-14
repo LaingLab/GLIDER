@@ -260,13 +260,22 @@ def test_overlays_toggle_like_chips(qtbot):
     assert chips == ["Video", "Poses", "Trail"]
     assert "Overlays" in transport.overlays_btn.text()
     entries = [a for a in transport.overlays_menu.actions() if a.isCheckable()]
-    assert [a.text() for a in entries] == ["Zones", "Arena", "HUD", "Distances", "Pups", "Heatmap"]
+    assert [a.text() for a in entries] == [
+        "Zones",
+        "Arena",
+        "HUD",
+        "Distances",
+        "Pups",
+        "Objects",
+        "Heatmap",
+    ]
     assert entries == [
         transport.zones_on,
         transport.arena_on,
         transport.hud_on,
         transport.distances_on,
         transport.pups_on,
+        transport.objects_on,
         transport.heatmap_on,
     ]
     seen = []
@@ -392,3 +401,36 @@ class TestDistanceOverlay:
         qtbot.addWidget(transport)
         assert transport.distances_on.text() == "Distances"
         assert not transport.distances_on.isChecked()
+
+
+def _grid_view():
+    from glider.analysis.behavior.session_view import ObjectTrack
+
+    xy = np.full((300, 2), np.nan)
+    xy[:, 0], xy[:, 1] = 400.0, 300.0
+    boxes = np.tile([300.0, 250.0, 500.0, 350.0], (300, 1))
+    grid = ObjectTrack(name="grid", path=Path("vDLC_grid.csv"), xy=xy, boxes=boxes)
+    return _view(objects=[grid])
+
+
+def test_an_object_is_drawn_as_its_box(canvas):
+    canvas.set_view(_grid_view())
+    canvas.set_show_poses(False)
+    canvas.set_trail(5.0, False)
+    image = canvas.render_frame()
+    colour = QColor(colors.OBJECTS[0])
+    # The box's left edge, somewhere down its dashed line.
+    edge = [image.pixelColor(300, y) for y in range(255, 345)]
+    assert colour in edge
+    # Outlined, not filled: inside the box (clear of the dot) is the canvas.
+    assert image.pixelColor(340, 330) == QColor(colors.CANVAS)
+    canvas.set_show_objects(False)
+    image = canvas.render_frame()
+    assert colour not in [image.pixelColor(300, y) for y in range(255, 345)]
+
+
+def test_the_objects_toggle_is_in_the_overlays_menu(qtbot):
+    transport = Transport()
+    qtbot.addWidget(transport)
+    assert transport.objects_on in transport.overlays_menu.actions()
+    assert transport.objects_on.isChecked()

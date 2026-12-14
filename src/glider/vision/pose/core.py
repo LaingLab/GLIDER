@@ -459,6 +459,19 @@ def as_point_result(result) -> _PointResult:
     )
 
 
+#: Where :func:`infer_video` leaves a point model's boxes, ``(n_frames, 4)``
+#: ``x1, y1, x2, y2`` in pixels, NaN where nothing was detected.
+BOXES_METADATA_KEY = "boxes_xyxy"
+
+
+def _box_xyxy(boxes, index: int) -> np.ndarray:
+    """Detection *index*'s box as ``x1, y1, x2, y2``, or NaNs if it has none."""
+    try:
+        return np.asarray(boxes.xyxy[index].cpu().numpy(), dtype=float).reshape(4)
+    except Exception:  # noqa: BLE001 - a box is a nicety; the point is the data
+        return np.full(4, np.nan)
+
+
 def _point_source(task: str) -> str:
     """How the one tracked point was found, for the CSV's sidecar."""
     if task == "segment":
@@ -911,6 +924,9 @@ def infer_video(
     # Every frame's ranked candidates, for the size pass after the loop.
     candidates_xy: list[list[np.ndarray]] = []
     candidates_cf: list[list[np.ndarray]] = []
+    # A point model's one point is a box centre or mask centroid; the box it
+    # came from is kept beside it, so a viewer can draw the object's extent.
+    box_rows: list[np.ndarray] = []
 
     for r in results_iter:
         # Checked before decoding so a cancel doesn't pay for one more frame.
@@ -928,6 +944,8 @@ def infer_video(
             conf_rows.append(np.zeros(n_kpts))
             candidates_xy.append([])
             candidates_cf.append([])
+            if point_model:
+                box_rows.append(np.full(4, np.nan))
         else:
             # Every detection, best first by confidence -- preferring one
             # inside the arena, when there is an arena to prefer. Which one is
@@ -959,6 +977,10 @@ def infer_video(
             candidates_cf.append(frame_cf)
             xy_rows.append(frame_xy[0])
             conf_rows.append(frame_cf[0])
+            if point_model:
+                # A point model has no size pass (min_body_fraction is None),
+                # so order[0] is the detection whose point was kept.
+                box_rows.append(_box_xyxy(r.boxes, order[0]))
 
         # Single loop tail: undetected frames count toward progress too.
         if progress_cb is not None:
@@ -975,6 +997,9 @@ def infer_video(
     }
     if point_model:
         metadata["tracked_point"] = {"task": task, "from": _point_source(task)}
+        # An array, not JSON: run_batch takes it out of the metadata and
+        # writes it to its own _boxes.npz (see boxes_output_path).
+        metadata[BOXES_METADATA_KEY] = np.stack(box_rows, axis=0) if box_rows else np.zeros((0, 4))
     if min_body_fraction is not None:
         from glider.vision.pose.body_size import pick_by_size
 

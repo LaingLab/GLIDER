@@ -148,6 +148,7 @@ class KeypointCanvas(QWidget):
         self._retrieval = None
         self._nest_at = None
         self._show_pups = True
+        self._show_objects = True
 
     def set_view(self, view: SessionView | None) -> None:
         self._close_reader()
@@ -382,6 +383,11 @@ class KeypointCanvas(QWidget):
         def to_widget(point):
             return QPointF(point[0] * scale + dx, point[1] * scale + dy)
 
+        if self._show_objects and self._view.objects:
+            painter.save()
+            self._paint_objects(painter, to_widget)
+            painter.restore()
+
         if self._show_trail and self._view.xy is not None:
             trail = self._view.trail(self._frame, self._trail_s)
             if trail is not None and len(trail) > 1:
@@ -517,6 +523,37 @@ class KeypointCanvas(QWidget):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(path)
         painter.fillPath(path, colour)
+
+    def _paint_objects(self, painter, to_widget) -> None:
+        """Each tracked object's box, or its point where no box was kept, named.
+
+        Painted before the animal's trail and keypoints, and as an outline
+        rather than a fill, so an animal standing on the object stays on top.
+        """
+        font = painter.font()
+        font.setBold(True)
+        painter.setFont(font)
+        for i, track in enumerate(self._view.objects):
+            point, box = track.at(self._frame)
+            if point is None:
+                continue
+            colour = QColor(colors.OBJECTS[i % len(colors.OBJECTS)])
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            if box is not None:
+                rect = QRectF(to_widget(box[:2]), to_widget(box[2:])).normalized()
+                painter.setPen(QPen(colour, 2, Qt.PenStyle.DashLine))
+                painter.drawRect(rect)
+                at = rect.topLeft() + QPointF(4, -6)
+            else:
+                at = to_widget(point) + QPointF(10, -8)
+            painter.setPen(QPen(QColor(colors.CANVAS), 1))
+            painter.setBrush(QBrush(colour))
+            painter.drawEllipse(to_widget(point), 4, 4)
+            self._paint_label(painter, at, track.name, colour)
+
+    def set_show_objects(self, enabled: bool) -> None:
+        self._show_objects = bool(enabled)
+        self.update()
 
     def _paint_pups(self, painter, to_widget, arena: QRectF) -> None:
         """The nest in force, each pup's numbered outline, and the dam's nose.
@@ -859,7 +896,7 @@ class Transport(QFrame):
         self.overlays_btn = QToolButton()
         self.overlays_btn.setObjectName("OverlaysMenu")
         self.overlays_btn.setText("Overlays ▾")
-        self.overlays_btn.setToolTip("Zones, arena, HUD, distances, pups and the heatmap")
+        self.overlays_btn.setToolTip("Zones, arena, HUD, distances, pups, objects and the heatmap")
         self.overlays_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.overlays_menu = QMenu(self.overlays_btn)
         self.overlays_menu.setToolTipsVisible(True)
@@ -874,6 +911,11 @@ class Transport(QFrame):
             "Distances", "Label keypoint pairs with their distance in video pixels", False
         )
         self.pups_on = overlay("Pups", "Draw the nest, each pup and the dam's nose line", True)
+        self.objects_on = overlay(
+            "Objects",
+            "Draw what detection models tracked beside the animal (a shock grid, a lever)",
+            True,
+        )
         self.heatmap_on = overlay("Heatmap", "Where the animal spent the selected range", False)
         self.overlays_menu.addSeparator()
         # Filled by the window each time they open: they list the session's keypoints.
