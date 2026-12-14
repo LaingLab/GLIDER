@@ -135,6 +135,9 @@ NOSE = "#6fb0e0"
 # One colour per retrieval_session.STATES entry.
 PUP_STATES = {"out": "#2b3746", "contact": "#6fb0e0", "carried": "#a98be8", "in nest": "#e0b44a"}
 
+# === Tracked objects (Session Review overlay): one colour per object, in turn ===
+OBJECTS = ("#5ad1c4", "#f39a5b", "#b4d766", "#c9a2f0")
+
 # === QColor versions for QPainter usage ===
 Q_CANVAS = QColor(CANVAS)
 Q_CHROME = QColor(CHROME)

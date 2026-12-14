@@ -31,7 +31,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
     from glider.vision.pose.tracks import PoseTracks
     from glider.vision.zones import ZoneConfiguration
 
-from glider.vision.pose.core import DEFAULT_MIN_BODY_FRACTION
+from glider.vision.pose.core import BOXES_METADATA_KEY, DEFAULT_MIN_BODY_FRACTION
 
 logger = logging.getLogger(__name__)
 
@@ -58,10 +58,14 @@ __all__ = [
     "EventKind",
     "FilterSettings",
     "animals_dir",
+    "boxes_for_csv",
+    "boxes_output_path",
     "discover_videos",
     "dlc_output_path",
+    "find_object_tracks",
     "find_pose_csv",
     "find_pose_csvs",
+    "is_point_track",
     "raw_output_path",
     "run_batch",
 ]
@@ -241,6 +245,26 @@ def dlc_output_path(video: Path, model: Path) -> Path:
     return video.parent / f"{_output_stem(video, model)}.csv"
 
 
+def boxes_output_path(video: Path, model: Path) -> Path:
+    """A detection or segmentation model's boxes, beside its CSV.
+
+    ``.npz`` rather than ``.csv`` so that no pose-CSV glob can ever mistake it
+    for keypoints. Holds ``xyxy`` -- ``(n_frames, 4)`` ``x1, y1, x2, y2`` in
+    video pixels, NaN where nothing was detected -- indexed by video frame
+    like the CSV. The boxes are the model's own; the CSV's point may since
+    have been gated or smoothed, so a reader draws a box only where the
+    point survived.
+    """
+    video = Path(video)
+    return video.parent / f"{_output_stem(video, model)}_boxes.npz"
+
+
+def boxes_for_csv(pose_csv: Path | str) -> Path:
+    """The ``_boxes.npz`` that belongs to a batch-written point-track CSV."""
+    pose_csv = Path(pose_csv)
+    return pose_csv.with_name(f"{pose_csv.stem}_boxes.npz")
+
+
 def animals_dir(pose_csv: Path | str) -> Path:
     """Where a multi-animal session's per-animal CSVs live.
 
@@ -264,6 +288,25 @@ def raw_output_path(video: Path, model: Path) -> Path:
     """
     video = Path(video)
     return video.parent / f"{_output_stem(video, model)}_raw.csv"
+
+
+def _write_boxes(path: Path, boxes) -> None:
+    """Save a point model's boxes beside its CSV, or remove a stale file.
+
+    Best-effort, like the CSV's sidecar: the CSV is the result, the boxes only
+    let a viewer draw the object's extent. A run that produced none (a pose
+    model, now, under a name a point model once used) leaves no old boxes
+    behind to be drawn around the wrong points.
+    """
+    import numpy as np
+
+    try:
+        if boxes is None:
+            path.unlink(missing_ok=True)
+            return
+        np.savez_compressed(path, xyxy=np.asarray(boxes, dtype=np.float32))
+    except OSError as e:
+        logger.warning("could not write %s: %s", path.name, e)
 
 
 def _drop_stale_single(primary: Path, *, raw_is_current: bool) -> None:
@@ -507,6 +550,19 @@ def find_pose_csv(video: Path | str, search_dir: Path | str | None = None) -> Pa
     if len(matches) == 1:
         return matches[0]
 
+    # An object tracked by a detection or segmentation model (a shock grid, a
+    # lever) is one point per frame, written beside the animal's keypoints
+    # under the same naming. Run after the pose model, it is the newest file,
+    # and newest-wins alone would hand it to every reader as the animal's
+    # pose. A keypoint track outranks a point track whatever their ages; an
+    # animal tracked *only* as a point (a segmentation model on the mouse)
+    # still wins, since then nothing outranks it.
+    keypoint_tracks = [p for p in matches if not is_point_track(p)]
+    if keypoint_tracks and len(keypoint_tracks) < len(matches):
+        matches = keypoint_tracks
+        if len(matches) == 1:
+            return matches[0]
+
     chosen = max(matches, key=_mtime)
     logger.info(
         "%s has %d pose CSVs (%s); using the most recent, %s",
@@ -573,6 +629,46 @@ def _pick_animals_dir(directory: Path, video: Path) -> Path | None:
         chosen.name,
     )
     return chosen
+
+
+def is_point_track(pose_csv: Path | str) -> bool:
+    """Whether a pose CSV holds one point per frame from a detection or
+    segmentation model, as its sidecar records (``tracked_point``).
+
+    A CSV with no sidecar is taken for keypoints: that is what every file
+    written before point models existed holds.
+    """
+    from glider.vision.pose.dlc import read_pose_meta
+
+    meta = read_pose_meta(pose_csv)
+    return bool(meta and meta.get("tracked_point"))
+
+
+def find_object_tracks(
+    video: Path | str, *, exclude: Path | str | None = None, search_dir: Path | str | None = None
+) -> list[Path]:
+    """Every point-track CSV beside *video*, oldest first, less *exclude*.
+
+    These are the objects a detection or segmentation model followed through
+    the video -- a shock grid, a nest -- as opposed to the animal. *exclude*
+    is the CSV already in use as the animal's pose, so an animal tracked only
+    as a point is not drawn a second time as an object.
+    """
+    from glider.vision.pose.dlc import NOT_POSE_SUFFIXES
+
+    video = Path(video)
+    directory = Path(search_dir) if search_dir is not None else video.parent
+    if not directory.is_dir():
+        return []
+    skip = Path(exclude).resolve() if exclude is not None else None
+    found = [
+        p
+        for p in directory.glob(f"{glob.escape(video.stem)}DLC_*.csv")
+        if not p.stem.endswith(NOT_POSE_SUFFIXES)
+        and (skip is None or p.resolve() != skip)
+        and is_point_track(p)
+    ]
+    return sorted(found, key=_mtime)
 
 
 def find_pose_csvs(video: Path | str, search_dir: Path | str | None = None) -> list[Path]:
@@ -1019,6 +1115,9 @@ def run_batch(
                     min_body_fraction=min_body_fraction,
                     **task_kwargs,
                 )
+                # Out of the metadata at once: it is an array, and every copy
+                # of the pose below would otherwise carry it along.
+                boxes = pose.metadata.pop(BOXES_METADATA_KEY, None)
                 decode_warning = str(pose.metadata.get("decode_warning") or "")
                 gating = gate is not None and arena is not None
                 sized, size_report = pose, None
@@ -1074,6 +1173,7 @@ def run_batch(
                 # behind.
                 pose.metadata["model"] = model_id
                 to_dlc_csv(pose, primary)
+                _write_boxes(boxes_output_path(video, model_path), boxes)
                 _drop_stale_ungated(primary)
                 _drop_stale_animals_dir(primary)
                 zone_warning = _score_zones(video, pose, zones, zone_keypoint)

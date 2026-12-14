@@ -361,6 +361,71 @@ class SegmentStats:
 
 
 @dataclass
+class ObjectTrack:
+    """An object a detection or segmentation model followed: a point per
+    frame, and the box around it where the batch kept one.
+
+    Both are indexed by session frame (already shifted, like ``xy``) and NaN
+    where the object was not seen. A box is NaN wherever its point is, so a
+    point blanked by the arena gate never leaves its box drawn behind.
+    """
+
+    name: str
+    path: Path
+    xy: np.ndarray  # (n_frames, 2)
+    boxes: np.ndarray | None = None  # (n_frames, 4) x1, y1, x2, y2
+
+    @classmethod
+    def load(cls, csv_path: Path | str, *, offset: int = 0) -> ObjectTrack | None:
+        """Read a point-track CSV and its ``_boxes.npz``; None if unusable."""
+        from glider.vision.pose.batch import boxes_for_csv
+        from glider.vision.pose.dlc import from_dlc_csv
+
+        csv_path = Path(csv_path)
+        try:
+            pose = from_dlc_csv(csv_path)
+        except Exception as e:  # noqa: BLE001 - objects are optional
+            logger.info("object track %s is not usable: %s", csv_path.name, e)
+            return None
+        if pose.xy is None or not len(pose.xy) or not np.isfinite(pose.xy).any():
+            return None
+        n = offset + len(pose.xy)
+        xy = np.full((n, 2), np.nan)
+        xy[offset:] = pose.xy[:, 0, :]
+        boxes = None
+        npz = boxes_for_csv(csv_path)
+        if npz.is_file():
+            try:
+                with np.load(npz) as data:
+                    raw = np.asarray(data["xyxy"], dtype=float)
+            except (OSError, KeyError, ValueError) as e:
+                logger.info("boxes in %s are not usable: %s", npz.name, e)
+            else:
+                if raw.ndim == 2 and raw.shape[1] == 4:
+                    boxes = np.full((n, 4), np.nan)
+                    m = min(len(raw), len(pose.xy))
+                    boxes[offset : offset + m] = raw[:m]
+                    boxes[~np.isfinite(xy).all(axis=1)] = np.nan
+        return cls(name=_object_name(csv_path), path=csv_path, xy=xy, boxes=boxes)
+
+    def at(self, frame: int) -> tuple[np.ndarray | None, np.ndarray | None]:
+        """``(point, box)`` on *frame*, each None where there is none."""
+        if not 0 <= frame < len(self.xy) or not np.isfinite(self.xy[frame]).all():
+            return None, None
+        box = None
+        if self.boxes is not None and np.isfinite(self.boxes[frame]).all():
+            box = self.boxes[frame]
+        return self.xy[frame], box
+
+
+def _object_name(csv_path: Path) -> str:
+    """The model's name, from ``<video>DLC_<model>.csv``: what the reviewer
+    called the object when they trained it (``grid_bbox_train19``)."""
+    stem = csv_path.stem
+    return stem.split("DLC_", 1)[1] if "DLC_" in stem else stem
+
+
+@dataclass
 class SessionView:
     """Everything loadable about one analyzed session."""
 
@@ -405,6 +470,10 @@ class SessionView:
     # purpose: ``centroid()`` averages every keypoint, so a pup there would
     # drag the adult's centre toward the litter.
     pups: PupTracks | None = None
+    # Objects a detection or segmentation model followed through the video (a
+    # shock grid, a lever), drawn over the animal. Apart from ``xy`` for the
+    # same reason as the pups: they are not the animal.
+    objects: list[ObjectTrack] = field(default_factory=list)
     # When each frame really happened, ``(frames, ms)`` rising, where the
     # session knows: a live recording's tracking, or the frame map of the
     # recording an ethogram was paired with. Without it a frame is 1 / fps
@@ -501,6 +570,8 @@ class SessionView:
         view._load_scale(calibration_master, video, ethogram_csv)
         view._load_applied_thresholds(ethogram_csv)
         view._load_video(ethogram_csv, video)
+        if view.video_path is not None:
+            view._load_object_tracks(view.video_path)
         return view
 
     @classmethod
@@ -561,6 +632,8 @@ class SessionView:
         video = session.raw_video_path or session.annotated_video_path
         if video is not None:
             view._load_video(Path(session.directory), video)
+        if session.raw_video_path is not None:
+            view._load_object_tracks(Path(session.raw_video_path))
         if view.resolution is None:
             view.resolution = _calibration_resolution(session.metadata)
         view.px_per_mm = _recording_scale(session.metadata, view.resolution)
@@ -608,6 +681,7 @@ class SessionView:
             view._load_poses(video, poses)
         view._load_scale(None, video, video)
         view._load_video(video, video)
+        view._load_object_tracks(video)
         if pups_path(video).is_file():
             try:
                 view.pups = load_pups(pups_path(video))
@@ -648,6 +722,25 @@ class SessionView:
         self.resolution = resolution_for_csv(pose_csv)
         if self.keypoint_names:
             self.body_axis = (0, len(self.keypoint_names) - 1)
+
+    def _load_object_tracks(self, video: Path) -> None:
+        """Every point track beside *video* but the animal's own, as objects.
+
+        Indexed by video frame, so shifted by ``first_video_frame`` like the
+        offline poses. A track that cannot be read is skipped, not fatal: an
+        object is context for the animal, not the data under review.
+        """
+        from glider.vision.pose.batch import find_object_tracks
+
+        try:
+            paths = find_object_tracks(video, exclude=self.pose_path)
+        except OSError:
+            return
+        offset = max(0, int(self.first_video_frame))
+        for path in paths:
+            track = ObjectTrack.load(path, offset=offset)
+            if track is not None:
+                self.objects.append(track)
 
     def _load_live_keypoints(self, csv_path: Path, rows: pd.DataFrame) -> None:
         """The pose model's keypoints, as the rig logged them live, by frame.

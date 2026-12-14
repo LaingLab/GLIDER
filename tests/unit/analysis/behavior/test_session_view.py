@@ -909,3 +909,71 @@ class TestBoutOnsets:
 
     def test_unscored_frames_are_not_a_behaviour(self):
         assert "unscored" not in self._view().bout_onsets(0, 11)
+
+
+class TestObjectTracks:
+    """A shock grid tracked by a detection model, drawn beside the mouse."""
+
+    @staticmethod
+    def _grid(folder, n=40, *, boxes=True):
+        from glider.vision.pose.core import PoseData
+        from glider.vision.pose.dlc import to_dlc_csv
+
+        xy = np.zeros((n, 1, 2))
+        xy[:, 0, 0] = 300.0 + np.arange(n)
+        xy[:, 0, 1] = 200.0
+        xy[7] = np.nan  # the gate blanked it
+        path = folder / "recDLC_grid_bbox_train19.csv"
+        to_dlc_csv(
+            PoseData(
+                xy,
+                np.ones((n, 1)),
+                ["centroid"],
+                30.0,
+                metadata={"tracked_point": {"task": "detect", "from": "box centre"}},
+            ),
+            path,
+        )
+        if boxes:
+            xyxy = np.stack(
+                [xy[:, 0, 0] - 50, xy[:, 0, 1] - 20, xy[:, 0, 0] + 50, xy[:, 0, 1] + 20], axis=1
+            )
+            xyxy[7] = (1, 2, 3, 4)  # the model saw it; the CSV no longer does
+            np.savez_compressed(folder / "recDLC_grid_bbox_train19_boxes.npz", xyxy=xyxy)
+        return path
+
+    def test_a_recording_draws_the_grid_beside_the_mouse(self, tmp_path):
+        folder = _recording(tmp_path / "r", [(f, -1, "", "", "", "") for f in (1, 900)])
+        mouse = TestFromRecording._offline_poses(folder)
+        self._grid(folder)
+        view = _open(folder)
+        # The grid is newer, and still not the animal.
+        assert view.pose_path == mouse
+        assert [o.name for o in view.objects] == ["grid_bbox_train19"]
+        grid = view.objects[0]
+        # Shifted like the poses: tracking frame 1 is video frame 0.
+        point, box = grid.at(1)
+        assert point.tolist() == [300.0, 200.0]
+        assert box.tolist() == [250.0, 180.0, 350.0, 220.0]
+        assert grid.at(0) == (None, None)
+        # A point the gate blanked takes its box with it.
+        assert grid.at(8) == (None, None)
+
+    def test_without_boxes_the_point_is_still_there(self, tmp_path):
+        folder = _recording(tmp_path / "r", _walk(5))
+        TestFromRecording._offline_poses(folder)
+        self._grid(folder, boxes=False)
+        point, box = _open(folder).objects[0].at(3)
+        assert point is not None and box is None
+
+    def test_a_bare_video_finds_its_objects(self, tmp_path):
+        folder = tmp_path / "v"
+        _clip(folder / "rec.mp4", n=40)
+        self._grid(folder)
+        view = SessionView.from_video(folder / "rec.mp4")
+        # Nothing else was tracked, so the grid is the pose, not an object too.
+        assert view.pose_path == folder / "recDLC_grid_bbox_train19.csv"
+        assert view.objects == []
+
+    def test_a_session_with_none_has_none(self, tmp_path):
+        assert _open(_recording(tmp_path / "r", _walk(5))).objects == []
