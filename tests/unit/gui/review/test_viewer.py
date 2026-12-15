@@ -267,6 +267,7 @@ def test_overlays_toggle_like_chips(qtbot):
         "Distances",
         "Pups",
         "Objects",
+        "Object distance",
         "Heatmap",
     ]
     assert entries == [
@@ -276,6 +277,7 @@ def test_overlays_toggle_like_chips(qtbot):
         transport.distances_on,
         transport.pups_on,
         transport.objects_on,
+        transport.object_distance_on,
         transport.heatmap_on,
     ]
     seen = []
@@ -434,3 +436,37 @@ def test_the_objects_toggle_is_in_the_overlays_menu(qtbot):
     qtbot.addWidget(transport)
     assert transport.objects_on in transport.overlays_menu.actions()
     assert transport.objects_on.isChecked()
+
+
+def test_object_distance_is_measured_to_the_edge_or_the_centre(canvas):
+    view = _grid_view()  # a still box 300..500 x 250..350, centre (400, 300)
+    body = np.tile([250.0, 300.0], (300, 1))
+    body[5] = (450.0, 300.0)  # on the grid
+    canvas.set_view(view)
+    canvas.set_object_distance(body, "edge")
+    ((name, start, end, px),) = canvas.object_distance_at(0)
+    assert name == "grid" and end.tolist() == [300.0, 300.0] and px == 50.0
+    assert canvas.object_distance_at(5)[0][3] == 0.0
+    canvas.set_object_distance(body, "centre")
+    assert canvas.object_distance_at(0)[0][3] == 150.0
+    canvas.set_object_distance(None)
+    assert canvas.object_distance_at(0) == []
+
+
+def test_the_distance_line_is_drawn(canvas):
+    canvas.set_view(_grid_view())
+    canvas.set_show_poses(False)
+    canvas.set_trail(5.0, False)
+    canvas.set_show_objects(False)
+    canvas.set_object_distance(np.tile([100.0, 300.0], (300, 1)), "edge")
+    background = QColor(colors.CANVAS)
+
+    def line():
+        # Along the dotted line from (100, 300) to the box's edge at (300, 300),
+        # clear of the label above it.
+        image = canvas.render_frame()
+        return sum(image.pixelColor(x, 300) != background for x in range(110, 290))
+
+    assert line() > 30
+    canvas.set_show_object_distance(False)
+    assert line() == 0
