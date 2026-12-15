@@ -149,6 +149,11 @@ class KeypointCanvas(QWidget):
         self._nest_at = None
         self._show_pups = True
         self._show_objects = True
+        # Distance to each object: the animal's body point per frame (None:
+        # nothing to measure from) and what it is measured to.
+        self._object_body = None
+        self._object_target = "edge"
+        self._show_object_distance = True
 
     def set_view(self, view: SessionView | None) -> None:
         self._close_reader()
@@ -387,6 +392,10 @@ class KeypointCanvas(QWidget):
             painter.save()
             self._paint_objects(painter, to_widget)
             painter.restore()
+        if self._show_object_distance and self._view.objects and self._object_body is not None:
+            painter.save()
+            self._paint_object_distance(painter, to_widget)
+            painter.restore()
 
         if self._show_trail and self._view.xy is not None:
             trail = self._view.trail(self._frame, self._trail_s)
@@ -550,6 +559,66 @@ class KeypointCanvas(QWidget):
             painter.setBrush(QBrush(colour))
             painter.drawEllipse(to_widget(point), 4, 4)
             self._paint_label(painter, at, track.name, colour)
+
+    def set_object_distance(self, body, target: str = "edge") -> None:
+        """Measure from *body* -- ``(n_frames, 2)`` px, or None for nothing --
+        to each object's ``"centre"`` or nearest ``"edge"``."""
+        self._object_body = None if body is None else np.asarray(body, dtype=float)
+        self._object_target = target
+        self.update()
+
+    def set_show_object_distance(self, enabled: bool) -> None:
+        self._show_object_distance = bool(enabled)
+        self.update()
+
+    def object_distance_at(self, frame: int) -> list[tuple[str, np.ndarray, np.ndarray, float]]:
+        """``(name, from, to, distance)`` per object on *frame*, distance in px.
+
+        What the overlay draws, as numbers: the body point, the point it is
+        measured to (the object's centre, or the nearest point of its box --
+        the body point itself while inside), and the length between them.
+        """
+        from glider.analysis.behavior.object_distance import nearest_on_box
+
+        body = self._object_body
+        if self._view is None or body is None or not 0 <= frame < len(body):
+            return []
+        start = body[frame]
+        if not np.isfinite(start).all():
+            return []
+        out = []
+        for track in self._view.objects:
+            point, box = track.at(frame)
+            if point is None:
+                continue
+            if self._object_target == "edge" and box is not None:
+                end = nearest_on_box(start[None], box[None])[0]
+            else:
+                end = point
+            out.append((track.name, start, end, float(np.hypot(*(end - start)))))
+        return out
+
+    def _paint_object_distance(self, painter, to_widget) -> None:
+        """A dotted line from the body point to each object, its length beside it.
+
+        In centimetres where the session has a scale, pixels otherwise. While
+        the point is inside the box the edge distance is 0 and there is no
+        line to draw, so the label alone says so, at the body point.
+        """
+        px_per_mm = self._view.px_per_mm
+        for i, (name, start, end, px) in enumerate(self.object_distance_at(self._frame)):
+            colour = QColor(colors.OBJECTS[i % len(colors.OBJECTS)])
+            a, b = to_widget(start), to_widget(end)
+            pen = QPen(colour, 1.5, Qt.PenStyle.DotLine)
+            painter.setPen(pen)
+            if px > 0:
+                painter.drawLine(a, b)
+                painter.setBrush(QBrush(colour))
+                painter.drawEllipse(b, 3, 3)
+            text = f"{px / px_per_mm / 10:.1f} cm" if px_per_mm else f"{px:.0f} px"
+            if px == 0:
+                text = f"on {name}"
+            self._paint_label(painter, (a + b) / 2 + QPointF(6, -6), text, colour)
 
     def set_show_objects(self, enabled: bool) -> None:
         self._show_objects = bool(enabled)
@@ -916,6 +985,9 @@ class Transport(QFrame):
             "Draw what detection models tracked beside the animal (a shock grid, a lever)",
             True,
         )
+        self.object_distance_on = overlay(
+            "Object distance", "Line and distance from a body point to each object", True
+        )
         self.heatmap_on = overlay("Heatmap", "Where the animal spent the selected range", False)
         self.overlays_menu.addSeparator()
         # Filled by the window each time they open: they list the session's keypoints.
@@ -924,6 +996,12 @@ class Transport(QFrame):
         self.point_menu = self.overlays_menu.addMenu("Measured from")
         self.point_menu.menuAction().setToolTip("The keypoints the heatmap and zones use")
         self.point_menu.setToolTipsVisible(True)
+        # Filled by the window: the session's keypoints, and centre or edge.
+        self.object_menu = self.overlays_menu.addMenu("Object distance from")
+        self.object_menu.menuAction().setToolTip(
+            "The body point object distances are measured from, and to the "
+            "object's centre or its box's nearest edge"
+        )
         row.addWidget(self.overlays_btn)
         self.rate = QLabel("1×")
         self.rate.setFont(data_font(9))

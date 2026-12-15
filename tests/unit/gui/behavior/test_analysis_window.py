@@ -4137,6 +4137,7 @@ class TestTheTopBar:
             "Current frame (PNG)…",
             "Retrieval tables (CSV)…",
             "Nest distance per frame (CSV)…",
+            "Object distance per frame (CSV)…",
         ]
         inspector_buttons = [b.text() for b in win._inspector.findChildren(QPushButton)]
         assert not [t for t in inspector_buttons if "Export" in t or "Epoch" in t]
@@ -4325,3 +4326,89 @@ class TestDeclutterTooltips:
         sessions = win._view_actions["sessions"]
         assert "two or more" in sessions.toolTip()
         assert win._view_btn.menu().toolTipsVisible()
+
+
+class TestObjectDistance:
+    """A grid a detection model tracked beside the mouse, measured from the nose."""
+
+    @staticmethod
+    def _video(tmp_path, n=30):
+        from glider.vision.pose.core import PoseData
+        from glider.vision.pose.dlc import to_dlc_csv
+
+        folder = tmp_path / "v"
+        folder.mkdir()
+        video = folder / "rec.avi"
+        writer = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"MJPG"), 15.0, (64, 48))
+        for _ in range(n):
+            writer.write(np.zeros((48, 64, 3), np.uint8))
+        writer.release()
+        # The nose at x = 10 for the first half, then on the grid at x = 40.
+        xy = np.full((n, len(NAMES), 2), 24.0)
+        xy[:, 0, 0] = np.where(np.arange(n) < n // 2, 10.0, 40.0)
+        to_dlc_csv(PoseData(xy, np.ones((n, len(NAMES))), NAMES, 15.0), folder / "recDLC_m.csv")
+        grid = np.tile([[45.0, 24.0]], (n, 1))[:, None, :]
+        to_dlc_csv(
+            PoseData(
+                grid,
+                np.ones((n, 1)),
+                ["centroid"],
+                15.0,
+                metadata={"tracked_point": {"task": "detect", "from": "box centre"}},
+            ),
+            folder / "recDLC_grid.csv",
+        )
+        np.savez_compressed(
+            folder / "recDLC_grid_boxes.npz", xyxy=np.tile([30.0, 14.0, 60.0, 34.0], (n, 1))
+        )
+        return video
+
+    def _win(self, qtbot, tmp_path, monkeypatch):
+        monkeypatch.setattr(
+            "glider.gui.behavior.analysis_window._settings",
+            lambda: QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat),
+        )
+        win = AnalysisWindow()
+        qtbot.addWidget(win)
+        win.load_video(self._video(tmp_path))
+        return win
+
+    def test_the_overlay_and_its_menu_appear_with_an_object(self, qtbot, tmp_path, monkeypatch):
+        win = self._win(qtbot, tmp_path, monkeypatch)
+        t = win._transport
+        assert t.object_distance_on.isVisible() and t.object_menu.menuAction().isVisible()
+        menu = win._object_distance_menu()
+        checked = [a.text() for a in menu.actions() if a.isChecked()]
+        # The nose by default, to the nearest edge.
+        assert checked == ["nose", "Nearest edge of the box"]
+        ((name, _start, _end, px),) = win._canvas.object_distance_at(0)
+        assert name == "grid" and px == 20.0
+
+    def test_the_range_columns_follow_the_chosen_point(self, qtbot, tmp_path, monkeypatch):
+        win = self._win(qtbot, tmp_path, monkeypatch)
+        row = win.range_rows(0.0, 2.0)[0]
+        assert row["obj_grid_on_frac"] == pytest.approx(0.5)
+        assert row["obj_grid_edge_min_px"] == 0.0
+        win._set_object_point("tail_base")  # at x = 24: 6 px short of the grid
+        row = win.range_rows(0.0, 2.0)[0]
+        assert row["obj_grid_on_frac"] == 0.0
+        assert row["obj_grid_edge_mean_px"] == pytest.approx(6.0)
+
+    def test_the_per_frame_export(self, qtbot, tmp_path, monkeypatch):
+        win = self._win(qtbot, tmp_path, monkeypatch)
+        out = tmp_path / "out"
+        out.mkdir()
+        monkeypatch.setattr(
+            "glider.gui.behavior.analysis_window.QFileDialog.getExistingDirectory",
+            lambda *a, **k: str(out),
+        )
+        win._export_object_distance()
+        written = pd.read_csv(out / "rec_object_distance.csv")
+        assert list(written.columns) == [
+            "frame",
+            "time_s",
+            "grid_centre_px",
+            "grid_edge_px",
+            "grid_inside",
+        ]
+        assert written["grid_inside"].sum() == 15

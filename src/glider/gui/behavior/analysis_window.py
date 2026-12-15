@@ -514,12 +514,17 @@ class AnalysisWindow(QMainWindow):
 
         self._panels = PanelHost(load_review_panels())
         # Measures from plugins (glider.range_metrics): extra epoch/bin columns.
+        from glider.analysis.behavior.object_distance import ObjectDistanceMetrics
         from glider.analysis.range_extensions import (
             RangeMetricHost,
             load_range_metric_providers,
         )
 
-        self._range_metrics = RangeMetricHost(load_range_metric_providers())
+        # Distance to each tracked object is built in, but rides the same host:
+        # its columns then reach the epoch table and every range export alike.
+        self._range_metrics = RangeMetricHost(
+            [ObjectDistanceMetrics(self._object_point), *load_range_metric_providers()]
+        )
         side = [p for p in self._panels.panels if p.placement == "side"]
         self._top_split = QSplitter(Qt.Orientation.Horizontal)
         for widget in [self._pool, viewer, *(p.widget() for p in side), self._inspector]:
@@ -742,6 +747,7 @@ class AnalysisWindow(QMainWindow):
                 ("Current frame (PNG)…", self._export_frame),
                 ("Retrieval tables (CSV)…", self._export_retrieval),
                 ("Nest distance per frame (CSV)…", self._export_nest_distance),
+                ("Object distance per frame (CSV)…", self._export_object_distance),
             ],
         )
         self._export_window_action = export_actions[0]
@@ -891,6 +897,10 @@ class AnalysisWindow(QMainWindow):
         t.pups_on.toggled.connect(self._canvas.set_show_pups)
         t.objects_on.setVisible(False)  # shown for a session with objects (_adopt)
         t.objects_on.toggled.connect(self._canvas.set_show_objects)
+        t.object_distance_on.setVisible(False)
+        t.object_distance_on.toggled.connect(self._canvas.set_show_object_distance)
+        t.object_menu.menuAction().setVisible(False)
+        t.object_menu.aboutToShow.connect(lambda: self._object_distance_menu(t.object_menu))
         t.trail_on.toggled.connect(self._apply_trail)
         t.heatmap_on.toggled.connect(self._apply_heatmap)
         t.zones_on.toggled.connect(self._canvas.set_show_zones)
@@ -1625,7 +1635,11 @@ class AnalysisWindow(QMainWindow):
         self._canvas.set_hud_names(self._bar.behavior_order())
         self._bar.set_hidden(_settings().value(self._hidden_key(), [], type=list) or [])
         self._canvas.set_view(view)
-        self._transport.objects_on.setVisible(bool(view.objects))
+        has_objects = bool(view.objects)
+        self._transport.objects_on.setVisible(has_objects)
+        self._transport.object_distance_on.setVisible(has_objects)
+        self._transport.object_menu.menuAction().setVisible(has_objects)
+        self._show_object_distance()
         found = self._arena_for(self._shown)
         self._canvas.set_arena(found[0] if found else None)
         self._inspector.set_has_arena(found is not None)
@@ -2365,6 +2379,152 @@ class AnalysisWindow(QMainWindow):
             action.setChecked(name in current)
             action.toggled.connect(lambda on, n=name: self._toggle_body_point(n, on))
         return menu
+
+    # ------------------------------------------------------------------
+    # distance to tracked objects
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _object_point_key(names) -> str:
+        """Per keypoint set, like the body point: a model's sessions share it."""
+        joined = "|".join(names)
+        return f"review/object_point/{hashlib.sha1(joined.encode('utf-8')).hexdigest()[:16]}"
+
+    def _object_point(self, view=None) -> str:
+        """The body point object distances are measured from, for *view*.
+
+        The nose where the keypoint set has one -- what touches an object
+        first -- and the centroid otherwise, until the reviewer picks another.
+        A saved name the set does not have falls back the same way.
+        """
+        from glider.analysis.behavior.spatial import CENTROID
+
+        target = view if view is not None else self._view
+        if target is None:
+            return CENTROID
+        names = list(target.keypoint_names)
+        saved = _settings().value(self._object_point_key(names), "", type=str)
+        if saved == CENTROID or saved in names:
+            return saved
+        return "nose" if "nose" in names else CENTROID
+
+    def _object_target(self) -> str:
+        """What the overlay measures to: ``centre`` or ``edge`` (the default)."""
+        saved = _settings().value("review/object_target", "edge", type=str)
+        return saved if saved in ("centre", "edge") else "edge"
+
+    def _set_object_point(self, point: str) -> None:
+        if self._view is None:
+            return
+        _settings().setValue(self._object_point_key(self._view.keypoint_names), point)
+        self._after_object_setting()
+
+    def _set_object_target(self, target: str) -> None:
+        _settings().setValue("review/object_target", target)
+        self._after_object_setting()
+
+    def _after_object_setting(self) -> None:
+        """Redraw the line and recompute the range columns that name the point."""
+        self._invalidate_cohort_cache()
+        self._show_object_distance()
+        # Choosing what to measure is asking to see it.
+        self._transport.object_distance_on.setChecked(True)
+        self._fill_epochs()
+
+    def _show_object_distance(self) -> None:
+        """Hand the canvas the shown animal's body point and the chosen target."""
+        from glider.analysis.behavior.spatial import SpatialError, describe_point, position_track
+
+        view = self._view
+        if view is None or not view.objects or view.xy is None:
+            self._canvas.set_object_distance(None, self._object_target())
+            return
+        point = self._object_point(view)
+        try:
+            track = position_track(view, point)
+        except SpatialError:
+            track = None
+        self._canvas.set_object_distance(track, self._object_target())
+        self._transport.object_distance_on.setToolTip(
+            f"Line and distance from {describe_point(point)} to each object's "
+            f"{'nearest edge' if self._object_target() == 'edge' else 'centre'}. "
+            "Overlays ▸ Object distance from chooses both."
+        )
+
+    def _object_distance_menu(self, menu: QMenu | None = None) -> QMenu:
+        """The body point object distances are measured from, and to what."""
+        from glider.analysis.behavior.spatial import CENTROID
+
+        menu = QMenu(self) if menu is None else menu
+        menu.clear()
+        current = self._object_point()
+        names = list(self._view.keypoint_names) if self._view is not None else []
+        for label, value in [("Centroid (all keypoints)", CENTROID), *((n, n) for n in names)]:
+            if value == CENTROID and names == [CENTROID]:
+                continue
+            action = menu.addAction(label, lambda v=value: self._set_object_point(v))
+            action.setCheckable(True)
+            action.setChecked(value == current)
+        menu.addSeparator()
+        note = menu.addAction("Measured to")
+        note.setEnabled(False)
+        target = self._object_target()
+        for label, value in (("Nearest edge of the box", "edge"), ("Object centre", "centre")):
+            action = menu.addAction(label, lambda v=value: self._set_object_target(v))
+            action.setCheckable(True)
+            action.setChecked(value == target)
+        return menu
+
+    def _export_object_distance(self) -> None:
+        """``<stem>_object_distance.csv`` per session with objects: every frame, every object."""
+        from glider.analysis.behavior.object_distance import object_distance_frame
+        from glider.analysis.behavior.spatial import SpatialError
+
+        sessions = [
+            (i, view)
+            for i, (_p, view) in enumerate(self._cohort)
+            if view.objects and view.xy is not None
+        ]
+        if not sessions:
+            QMessageBox.information(
+                self,
+                "Object distance",
+                "No session has a tracked object. Run a detection model over the video "
+                "in Batch Pose Tracking first.",
+            )
+            return
+        folder = QFileDialog.getExistingDirectory(self, "Export object distance per frame")
+        if not folder:
+            return
+        folder = Path(folder)
+        taken: set[str] = set()
+        written, skipped = 0, []
+        try:
+            for index, view in sessions:
+                stem = name = self._cohort[index][0].stem
+                n = 1
+                while name.casefold() in taken:
+                    n += 1
+                    name = f"{stem} ({n})"
+                taken.add(name.casefold())
+                try:
+                    frame = object_distance_frame(view, self._object_point(view))
+                except SpatialError as e:
+                    skipped.append(f"{self._ids[index]} ({e})")
+                    continue
+                frame.to_csv(folder / f"{name}_object_distance.csv", index=False)
+                written += 1
+        except OSError as e:
+            QMessageBox.critical(
+                self,
+                "Object distance",
+                describe_failure(f"Could not write to {folder}", e, next_step=WRITE_NEXT_STEP),
+            )
+            return
+        note = f"; skipped {', '.join(skipped)}" if skipped else ""
+        self.statusBar().showMessage(
+            f"Wrote {written} object distance file(s) to {folder}{note}", 10000
+        )
 
     def _remember_hidden(self, keys: list) -> None:
         # Only on a change: _adopt's own set_hidden echoes the saved list back.
