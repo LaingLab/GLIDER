@@ -42,6 +42,10 @@ jobs:
       # listed here, the plugins' source and the `src = [...]` import-root
       # config in the root pyproject were only ever exercised on a developer's
       # machine.
+      # The repository is public: no recordings, pose output or weights.
+      - name: No lab data tracked
+        run: python tools/check_data_files.py
+
       - name: Ruff
         run: uv run ruff check src tests plugins
 

@@ -205,3 +205,35 @@ motion_cache/
 
 # Screenshot pack from tools/screenshot_pack.py: regenerable, hundreds of PNGs.
 /screenshots/
+
+# ---------------------------------------------------------------------------
+# Lab data never enters this repository: it is public. Recordings, pose
+# output, tracked boxes and trained weights live on the lab share. The three
+# assets that are deliberately tracked are re-admitted below, and CI
+# (tools/check_data_files.py) fails any tracked file that slips past these.
+# ---------------------------------------------------------------------------
+/runs/
+/weights/
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.h264
+*.mjpeg
+*.npz
+*.npy
+*.pt
+*.pth
+*.onnx
+*.h5
+*.slp
+*.pkl
+*DLC_*.csv
+*.meta.json
+*_tracking.csv
+*_events.csv
+*_timing.csv
+*_keypoints.csv
+!/examples/assets/tiger.mp4
+!/models/model_small.pt
+!/models/model_medium.pt
