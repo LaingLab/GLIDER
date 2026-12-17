@@ -234,19 +234,39 @@ class PiGPIOBoard(BaseBoard):
             logger.error(f"Failed to set pin mode: {e}")
             raise
 
+    @staticmethod
+    def _input_level(device: Any, active: bool) -> int:
+        """The wire level (1 = HIGH) for an input in the given active state.
+
+        gpiozero reports inputs as active/inactive, and a pull-up input is
+        active-low: a pin held at ground reads 1. GLIDER reports the level
+        instead, as Telemetrix does on an Arduino, so the same wiring reads
+        the same on both boards (a button to ground with INPUT_PULLUP reads
+        0 while pressed).
+        """
+        active_low = getattr(device, "pull_up", False) is True
+        return int(active) ^ int(active_low)
+
     def _setup_input_callback(self, pin: int, device: Any) -> None:
         """Set up callbacks for input devices."""
 
-        def on_change():
-            value = device.value
-            with self._pin_values_lock:
-                self._pin_values[pin] = value
-            # Use call_soon_threadsafe to marshal back to main event loop
-            if self._event_loop is not None:
-                self._event_loop.call_soon_threadsafe(lambda: self._notify_callbacks(pin, value))
+        def make_handler(active: bool):
+            def on_change():
+                value = self._input_level(device, active)
+                with self._pin_values_lock:
+                    self._pin_values[pin] = value
+                # Use call_soon_threadsafe to marshal back to main event loop
+                if self._event_loop is not None:
+                    self._event_loop.call_soon_threadsafe(
+                        lambda: self._notify_callbacks(pin, value)
+                    )
 
-        device.when_activated = on_change
-        device.when_deactivated = on_change
+            return on_change
+
+        # Each edge carries its own level rather than re-reading device.value,
+        # which a bouncing contact may already have changed again.
+        device.when_activated = make_handler(True)
+        device.when_deactivated = make_handler(False)
 
     async def write_digital(self, pin: int, value: bool) -> None:
         """Write a digital value to a pin."""
@@ -275,9 +295,17 @@ class PiGPIOBoard(BaseBoard):
             raise ValueError(f"Pin {pin} not configured")
 
         value = await asyncio.to_thread(lambda: device.value)
+        if self._pin_modes.get(pin) in (
+            PinMode.INPUT,
+            PinMode.INPUT_PULLUP,
+            PinMode.INPUT_PULLDOWN,
+        ):
+            level = bool(self._input_level(device, bool(value)))
+        else:
+            level = bool(value)  # outputs are active-high: value is the level
         with self._pin_values_lock:
-            self._pin_values[pin] = bool(value)
-        return bool(value)
+            self._pin_values[pin] = level
+        return level
 
     async def write_analog(self, pin: int, value: int) -> None:
         """Write a PWM value to a pin (0-255 mapped to 0-1)."""
@@ -328,7 +356,13 @@ class PiGPIOBoard(BaseBoard):
             if self._pin_modes.get(pin) in input_modes:
                 continue
             try:
-                if hasattr(device, "off"):
+                if self._pin_types.get(pin) == PinType.SERVO:
+                    # gpiozero's Servo has no off(), and value 0 is not "off"
+                    # for it: it is the centre position, so the e-stop would
+                    # swing the servo there and hold it. detach() stops the
+                    # pulses, matching the Arduino e-stop (pin forced LOW).
+                    await asyncio.to_thread(device.detach)
+                elif hasattr(device, "off"):
                     await asyncio.to_thread(device.off)
                 elif hasattr(device, "value"):
                     await asyncio.to_thread(lambda d=device: setattr(d, "value", 0))

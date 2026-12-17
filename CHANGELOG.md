@@ -417,6 +417,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A pull-up input reads the same on a Raspberry Pi as on an Arduino.** On a
+  Pi, a digital input with the pull-up on read inverted: a pin held at ground
+  read HIGH, because gpiozero reports such an input as active-low. It now
+  reads the wire level, as the Arduino always has, so a button wired to
+  ground reads LOW while pressed on both boards. **A Pi experiment built
+  around the old reading needs its HIGH and LOW conditions swapped** for
+  pull-up inputs; inputs without the pull-up are unchanged.
+- **The emergency stop releases a servo on a Raspberry Pi.** It used to drive
+  every Pi servo to its centre position and hold it there, since value 0 means
+  centre to gpiozero. It now stops the pulses, as it already did on an
+  Arduino.
+- **Reading an Arduino digital input no longer logs an error each time.** The
+  read asked telemetrix-aio for a call it does not have, logged the failure,
+  and returned the last reported value. It now returns that value directly.
 - **A folder of Batch Pose videos opens in Session Review.** Videos tracked by
   Batch Pose (a video beside its `DLC_` CSV) are now sessions of a cohort, as
   pup-tracked videos already were, and Open recording folder on a folder that

@@ -597,26 +597,17 @@ class TelemetrixBoard(BaseBoard):
         self._notify_output_change(pin, PinType.DIGITAL, bool(value))
 
     async def read_digital(self, pin: int) -> bool:
-        """Read a digital value from a pin."""
+        """Read a digital value from a pin.
+
+        telemetrix-aio has no digital read call: the firmware reports every
+        input change, and _digital_callback keeps the cache current. This
+        returns that cached value, as read_analog does. (It used to call a
+        ``digital_read`` that the library does not have, which logged an error
+        on every read before falling back to the same cache.)
+        """
         if not self.is_connected or self._telemetrix_thread is None:
             raise RuntimeError("Board not connected")
 
-        # Perform a live read from the hardware
-        # telemetrix-aio's digital_read returns a list [pin, value, timestamp]
-        try:
-            result = await asyncio.to_thread(self._call_telemetrix, "digital_read", pin)
-            if result and len(result) > 1:
-                value = bool(result[1])
-                with self._pin_values_lock:
-                    self._pin_values[pin] = value  # Update cache
-                return value
-        except Exception as e:
-            logger.error(f"Error during live digital read on pin {pin}: {e}")
-            # Fallback to cached value on error
-            with self._pin_values_lock:
-                return bool(self._pin_values.get(pin, False))
-
-        # Fallback to cached value if live read fails
         with self._pin_values_lock:
             return bool(self._pin_values.get(pin, False))
 
