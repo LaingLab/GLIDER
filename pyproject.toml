@@ -123,6 +123,10 @@ dev = [
     "black>=23.0.0",
     "ruff>=0.1.0",
     "mypy>=1.0.0",
+    # Pure Python, so it installs on any OS: the HAL tests run PiGPIOBoard on
+    # its MockFactory pins with no Pi attached. lgpio (the real backend) stays
+    # in [rpi] only.
+    "gpiozero>=2.0",
     # Pull the full PC + ML + I2C surface for development so dev installs can
     # exercise every code path without remembering individual extras.
     "GLIDER[pc,vision,i2c,behavior,pose-onnx,mcp]",
