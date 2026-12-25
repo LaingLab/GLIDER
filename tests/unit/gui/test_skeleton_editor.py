@@ -46,11 +46,11 @@ def test_builtins_are_valid_and_mouse_comes_first():
     assert counts == {"Mouse": 7, "Person": 17, "Hand": 21, "Quadruped": 17, "Box": 4}
 
 
-def test_default_colours_follow_the_ultralytics_palette():
+def test_default_colors_follow_the_ultralytics_palette():
     t = SkeletonTemplate("x")
     for i in range(3):
         t.add_keypoint(0.1 * i, 0.5)
-    assert t.colours == list(POSE_PALETTE[:3])
+    assert t.colors == list(POSE_PALETTE[:3])
     assert t.names == ["point_0", "point_1", "point_2"]
 
 
@@ -91,7 +91,7 @@ def test_template_round_trips(tmp_path):
     t = builtin_templates()[2]
     t.save(tmp_path / "h.json")
     back = SkeletonTemplate.load(tmp_path / "h.json")
-    assert back.names == t.names and back.colours == t.colours
+    assert back.names == t.names and back.colors == t.colors
 
 
 def test_unreadable_custom_template_is_skipped(templates_dir):
@@ -105,22 +105,22 @@ def test_unreadable_custom_template_is_skipped(templates_dir):
 # ----------------------------------------------------------------------
 
 
-def test_project_keeps_template_colours(tmp_path):
+def test_project_keeps_template_colors(tmp_path):
     hand = builtin_templates()[2]
     p = StudioProject.create(
-        tmp_path / "p", "Hands", hand.names, colours=hand.colours, template_name="Hand"
+        tmp_path / "p", "Hands", hand.names, colors=hand.colors, template_name="Hand"
     )
     again = StudioProject.load(p.folder)
-    assert again.keypoint_colours == hand.colours
+    assert again.keypoint_colors == hand.colors
     assert again.template_name == "Hand"
 
 
-def test_keypoint_count_is_frozen_once_labelled(tmp_path):
+def test_keypoint_count_is_frozen_once_labeled(tmp_path):
     from glider.vision.training.project import FrameRecord
 
     mouse = builtin_templates()[0]
     p = StudioProject.create(tmp_path / "p", "M", mouse.names)
-    p.apply_template(mouse.names[:-1], [])  # nothing labelled yet: fine
+    p.apply_template(mouse.names[:-1], [])  # nothing labeled yet: fine
     assert len(p.keypoint_names) == 6
     p.frames.append(FrameRecord("v_f000000", "v", 0))
     p.write_instances(p.frames[0], [PoseInstance([(0.5, 0.5, VISIBLE)] * 6)])

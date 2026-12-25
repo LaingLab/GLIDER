@@ -5,18 +5,18 @@ like. A rear and a hunched sit can put seven keypoints in nearly the same
 place, and grooming forepaws are not tracked at all. The image lane adds what
 the camera sees around the animal, in four steps per frame:
 
-1. **Crop.** A ``crop_px`` square around the body centre, spanning
+1. **Crop.** A ``crop_px`` square around the body center, spanning
    ``crop_body_lengths`` body lengths (2.2 ≈ the 20 cm crop of the research
-   pipeline for an adult mouse). Both the centre and the scale are *causal*:
-   the centre carries forward over undetected frames and the scale is a
+   pipeline for an adult mouse). Both the center and the scale are *causal*:
+   the center carries forward over undetected frames and the scale is a
    running median of the body length over the frames seen so far, so the live
    path and an offline run crop every frame identically.
 2. **Mask.** A YOLO segmentation model (``mouse_seg.pt``) masks the animal:
-   the mask under the crop centre, else the largest one.
+   the mask under the crop center, else the largest one.
 3. **Encode.** 19 mask-shape descriptors; DINOv2 ViT-S/14 on the masked crop
    (CLS + mean patch token, 768 values); and the neck of a YOLO pose model
    (``mmv2.pt`` layer 19, 128 channels) pooled inside the mask.
-4. **Reduce and window.** The two learned embeddings are standardised and
+4. **Reduce and window.** The two learned embeddings are standardized and
    projected to ``dims`` principal components fitted on the *training*
    sessions only (:class:`ImageLaneArtifact`, stored in the model bundle).
    Each frame then gets its value, the mean and std over a ``window``-frame
@@ -85,8 +85,8 @@ SEG_MODEL_NAME = "mouse_seg.pt"
 NECK_MODEL_NAME = "mmv2.pt"
 
 _BODY_KERNEL = (9, 9)  # opening that strips the tail before measuring body area
-_TAIL_KERNEL = (17, 17)  # opening that strips the tail before the centre width
-_GREY = (128, 128, 128)
+_TAIL_KERNEL = (17, 17)  # opening that strips the tail before the center width
+_GRAY = (128, 128, 128)
 _DINO_MEAN = (0.485, 0.456, 0.406)
 _DINO_STD = (0.229, 0.224, 0.225)
 #: CLS + mean patch token width of each DINOv2 backbone.
@@ -114,13 +114,13 @@ class ImageLaneConfig:
     dino_model: str = "dinov2_vits14"
     crop_px: int = 320
     crop_body_lengths: float = 2.2
-    #: Keypoint the crop centres on; ``None`` = centroid of the visible ones.
+    #: Keypoint the crop centers on; ``None`` = centroid of the visible ones.
     center_keypoint: int | None = None
     #: Principal components kept per learned embedding.
     dims: int = 32
     #: Frames in the lane's rolling window.
     window: int = 5
-    #: Centred window (offline only) instead of past-only.
+    #: Centered window (offline only) instead of past-only.
     center: bool = False
 
     def to_dict(self) -> dict:
@@ -200,10 +200,10 @@ def has_lane_columns(columns: Sequence[str]) -> bool:
 
 
 class CropTracker:
-    """Causal crop centre and scale, fed one frame's keypoints at a time.
+    """Causal crop center and scale, fed one frame's keypoints at a time.
 
     The same object drives the offline extraction and the live worker, which
-    is what makes their crops identical. The centre is the chosen keypoint (or
+    is what makes their crops identical. The center is the chosen keypoint (or
     the centroid of the visible keypoints), carried forward when the frame has
     none. The scale is the running median body length over the last
     :data:`SCALE_HISTORY` frames that had one — a rear shortens the body, and a
@@ -217,7 +217,7 @@ class CropTracker:
         self._center: np.ndarray | None = None
 
     def push(self, keypoints: np.ndarray) -> tuple[np.ndarray, float] | None:
-        """``(centre_xy, px_per_crop_px)`` for this frame, or None before the first fix."""
+        """``(center_xy, px_per_crop_px)`` for this frame, or None before the first fix."""
         kp = np.asarray(keypoints, dtype=np.float64)
         ci = self.config.center_keypoint
         if ci is None:
@@ -239,7 +239,7 @@ class CropTracker:
 
 
 def crop_at(frame: np.ndarray, center: np.ndarray, scale: float, px: int) -> np.ndarray:
-    """``px`` x ``px`` crop of ``frame`` centred on ``center``, magnified by ``scale``."""
+    """``px`` x ``px`` crop of ``frame`` centered on ``center``, magnified by ``scale``."""
     import cv2
 
     m = np.float32([[scale, 0, px / 2 - scale * center[0]], [0, scale, px / 2 - scale * center[1]]])
@@ -254,7 +254,7 @@ def crop_at(frame: np.ndarray, center: np.ndarray, scale: float, px: int) -> np.
 
 
 def _center_width(mask: np.ndarray, uv: tuple[float, float]) -> float | None:
-    """Distance from the crop centre to the outline, tail removed (crop px)."""
+    """Distance from the crop center to the outline, tail removed (crop px)."""
     import cv2
 
     body = cv2.morphologyEx(
@@ -391,7 +391,7 @@ class ImageLaneEncoder:
             masked = []
             for c, m in zip(crops, masks, strict=True):
                 c2 = c.copy()
-                c2[~m] = _GREY
+                c2[~m] = _GRAY
                 masked.append(cv2.resize(c2, (224, 224), interpolation=cv2.INTER_AREA))
             xd = torch.from_numpy(np.stack(masked)).to(self.device)
             xd = xd.permute(0, 3, 1, 2).float()[:, [2, 1, 0]] / 255
@@ -557,7 +557,7 @@ class ImageLaneArtifact:
     def fit(
         cls, raws: Sequence[np.ndarray], config: ImageLaneConfig, *, stride: int = 5
     ) -> ImageLaneArtifact:
-        """Standardise + PCA each learned block over every ``stride``-th finite frame."""
+        """Standardize + PCA each learned block over every ``stride``-th finite frame."""
         if not raws:
             raise ValueError("the image lane needs at least one training session to fit on")
         width = raws[0].shape[1]
@@ -688,7 +688,7 @@ class StreamingImageLane:
     def __init__(self, artifact: ImageLaneArtifact, history: int = 32):
         if artifact.config.center:
             raise ValueError(
-                "this model's image lane uses a centred window, which reads frames "
+                "this model's image lane uses a centered window, which reads frames "
                 "after the one it describes; retrain with a past-only lane for live use"
             )
         self.artifact = artifact

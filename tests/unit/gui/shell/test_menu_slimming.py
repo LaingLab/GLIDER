@@ -255,7 +255,7 @@ def test_a_relocated_row_still_names_the_menu_it_came_from(qtbot, main_window_fa
 
 def test_the_palette_reads_a_relocated_actions_enabled_state_live(qtbot, main_window_factory):
     """Sourcing from the real actions has to survive them leaving the bar: the
-    palette re-reads on every open, so a command greys the moment the app says
+    palette re-reads on every open, so a command grays the moment the app says
     it cannot be run."""
     window = _builder(qtbot, main_window_factory)
     connect_all = next(

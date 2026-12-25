@@ -190,7 +190,7 @@ class CameraPreviewTile(QFrame):
         """Caption this tile with the operator's name for the arena.
 
         Falls back to the camera id rather than rendering an empty header,
-        because a tile with no caption is worse than one labelled cam_3.
+        because a tile with no caption is worse than one labeled cam_3.
         """
         self._camera_label.setText(name or self._camera_id)
 

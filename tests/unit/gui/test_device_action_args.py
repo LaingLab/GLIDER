@@ -331,7 +331,7 @@ def test_a_link_refresh_keeps_typed_argument_values(qtbot):
     assert panel._action_args("pulse") == [250, 30]
 
 
-def test_a_dropped_link_greys_the_argument_fields_too(qtbot):
+def test_a_dropped_link_grays_the_argument_fields_too(qtbot):
     device = _Device()
     panel = _panel(qtbot, device)
     assert panel._action_arg_widgets["pulse"]["period_ms"][0].isEnabled()

@@ -47,7 +47,7 @@ VIDEO_FILTER = "Video files (" + " ".join(f"*{e}" for e in sorted(VIDEO_EXTS)) +
 
 #: Blanked share above which a video is called out rather than merely logged.
 #: On the cohort this was built for the bad sessions ran 3-34%, so a session
-#: past this is a tracking problem to look at, not a result to analyse.
+#: past this is a tracking problem to look at, not a result to analyze.
 _GATE_WARN = 0.10
 
 __all__ = [
@@ -399,7 +399,7 @@ def _drop_orphaned_animal_slots(out_dir: Path, kept_slots: set[int]) -> None:
     ``primary`` could not do this; per-animal files can.
 
     Touches the per-animal pose CSVs, their own rate sidecars, and their own
-    ``_ethogram.csv`` -- an orphaned slot's ethogram is behaviour scored from
+    ``_ethogram.csv`` -- an orphaned slot's ethogram is behavior scored from
     pose data that no longer exists, and leaving it behind is indistinguishable
     from a live animal's scores to anything that globs
     ``_animals/*_ethogram.csv``. A *kept* slot's ethogram is left alone even
@@ -454,7 +454,7 @@ def find_pose_csv(video: Path | str, search_dir: Path | str | None = None) -> Pa
     """The pose CSV belonging to *video*, or ``None`` if there isn't one.
 
     Lives here because this module owns the output naming, and every reader
-    downstream has to recognise what :func:`run_batch` wrote. Looks in
+    downstream has to recognize what :func:`run_batch` wrote. Looks in
     *search_dir* (default: the video's own directory) for either naming in
     use across GLIDER:
 
@@ -1169,7 +1169,7 @@ def run_batch(
                         median_window=filtering.median_window,
                     )
                 # Written only after inference returns a complete PoseData,
-                # so a cancelled or failed video never leaves a partial CSV
+                # so a canceled or failed video never leaves a partial CSV
                 # behind.
                 pose.metadata["model"] = model_id
                 to_dlc_csv(pose, primary)

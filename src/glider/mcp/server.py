@@ -30,7 +30,7 @@ server never connects hardware or runs an experiment; the user runs it in
 GLIDER.
 
 Analyzing: find_recordings, then session_summary on a recording folder; it
-gives time per behavioural state and names the states, zones and event sources
+gives time per behavioral state and names the states, zones and event sources
 the other tools accept. Pass out_csv for long tables. Never report a number you
 did not get from a tool.
 """

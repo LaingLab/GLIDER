@@ -206,7 +206,7 @@ def clamp_translation(zone: Zone, dx: float, dy: float) -> tuple[float, float]:
 
     A zone dragged off the image can no longer be grabbed to drag it back, so
     moves stop at the frame edge. Rectangles and polygons keep their whole
-    outline inside; a circle keeps its centre inside, because its outline
+    outline inside; a circle keeps its center inside, because its outline
     depends on the frame's aspect ratio, which this module does not know.
 
     A zone that already hangs over an edge (loaded from elsewhere, or placed
@@ -244,16 +244,16 @@ def translate_zone(zone: Zone, dx: float, dy: float, clamp: bool = True) -> None
 
 def sized_zone_vertices(
     shape: ZoneShape,
-    centre: tuple[float, float],
+    center: tuple[float, float],
     width_px: float,
     height_px: float,
     frame_size: tuple[int, int],
 ) -> list[tuple[float, float]]:
     """Normalized vertices of a rectangle or circle of a given pixel size.
 
-    ``centre`` is normalized; ``frame_size`` is ``(width, height)`` in pixels.
+    ``center`` is normalized; ``frame_size`` is ``(width, height)`` in pixels.
     A circle uses ``width_px`` as its diameter and stores its radius point
-    straight to the right of the centre, so its pixel radius -- which is how
+    straight to the right of the center, so its pixel radius -- which is how
     :func:`draw_zones` and :func:`circle_contains` measure it -- is exact on
     any aspect ratio.
     """
@@ -262,7 +262,7 @@ def sized_zone_vertices(
         raise ValueError("Frame size must be positive")
     if width_px <= 0 or (shape == ZoneShape.RECTANGLE and height_px <= 0):
         raise ValueError("Zone size must be positive")
-    cx, cy = centre
+    cx, cy = center
     if shape == ZoneShape.CIRCLE:
         return [(cx, cy), (cx + width_px / 2 / w, cy)]
     if shape == ZoneShape.RECTANGLE:
@@ -274,7 +274,7 @@ def sized_zone_vertices(
 def arena_sized_zone_vertices(
     arena: Any,
     shape: ZoneShape,
-    centre: tuple[float, float],
+    center: tuple[float, float],
     width_cm: float,
     height_cm: float,
 ) -> list[tuple[float, float]]:
@@ -282,14 +282,14 @@ def arena_sized_zone_vertices(
 
     ``arena`` is anything with ``to_arena_cm``/``to_image`` (an
     :class:`glider.vision.arena.ArenaCalibration`). The shape is laid out in
-    centimetres around the floor point under ``centre`` and mapped back to the
+    centimeters around the floor point under ``center`` and mapped back to the
     image, so under perspective a square comes out as the quadrilateral the
-    camera actually sees -- the same correction ``centre_zone_vertices`` makes.
+    camera actually sees -- the same correction ``center_zone_vertices`` makes.
     A circle becomes a 48-gon for the same reason.
     """
     if width_cm <= 0 or (shape == ZoneShape.RECTANGLE and height_cm <= 0):
         raise ValueError("Zone size must be positive")
-    ((cx, cy),) = arena.to_arena_cm([centre])
+    ((cx, cy),) = arena.to_arena_cm([center])
     if shape == ZoneShape.CIRCLE:
         r = width_cm / 2
         floor = [

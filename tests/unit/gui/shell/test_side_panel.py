@@ -1,7 +1,7 @@
 """What a side panel guarantees, collapsed and expanded.
 
 **Every test here runs against a shown panel.** That is not stylistic: Qt
-installs focus, default-button behaviour and final geometry on the *show*
+installs focus, default-button behavior and final geometry on the *show*
 event, and the width assertions below are meaningless without it. On an earlier
 branch 36 dialog tests passed against never-shown widgets, two of them while
 asserting the opposite of reality.
@@ -164,7 +164,7 @@ def test_a_tab_widget_survives_being_collapsed(panel, qtbot):
 
 
 def test_the_collapsed_state_is_published_for_the_stylesheet(panel):
-    """desktop.qss selects on this property; Python sets no colour."""
+    """desktop.qss selects on this property; Python sets no color."""
     assert panel.property("state") == "expanded"
 
     panel.toggle()
@@ -173,7 +173,7 @@ def test_the_collapsed_state_is_published_for_the_stylesheet(panel):
 
 
 def test_nothing_in_the_panel_sets_its_own_stylesheet(panel):
-    """A widget-level stylesheet out-prioritises the application stylesheet and
+    """A widget-level stylesheet out-prioritizes the application stylesheet and
     silently blocks all future theming. That trap has cost this project once."""
     offenders = [
         w.objectName() or type(w).__name__ for w in panel.findChildren(QWidget) if w.styleSheet()

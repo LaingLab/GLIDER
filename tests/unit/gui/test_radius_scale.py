@@ -130,8 +130,8 @@ class TestOneLoader:
     Three places did: ``ViewManager.apply_stylesheet``, and two test fixtures.
     They worked only because the sheets happened to hold no tokens. The moment
     one did, Qt refused to parse the sheet, dropped *all* of it, and the
-    failure surfaced as a widget being the wrong colour - several steps from
-    the cause, and only because a test happened to assert on that colour.
+    failure surfaced as a widget being the wrong color - several steps from
+    the cause, and only because a test happened to assert on that color.
     """
 
     def test_no_one_reads_a_qss_file_directly(self):

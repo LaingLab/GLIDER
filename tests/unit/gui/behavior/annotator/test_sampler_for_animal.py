@@ -112,10 +112,10 @@ def test_zones_to_clips_carries_the_zones_animal():
     assert [c.individual for c in clips] == [0, 1, 2]
 
 
-def test_render_more_stays_on_the_animal_the_pass_is_labelling(tmp_path):
+def test_render_more_stays_on_the_animal_the_pass_is_labeling(tmp_path):
     """ "Render more" used to route through propose_clips_multi, which always
-    returns individual=0: a labeller mid-pass on animal 1 pressed the button
-    and was silently labelling animal 0 -- and every zone they then created
+    returns individual=0: a labeler mid-pass on animal 1 pressed the button
+    and was silently labeling animal 0 -- and every zone they then created
     was stamped with the wrong animal.
 
     The session's own CSV is animal 0's on purpose: that is what window.py's

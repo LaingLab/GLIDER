@@ -177,7 +177,7 @@ class ExactFrameReader:
 
     ``cap.set(CAP_PROP_POS_FRAMES, n)`` is exact only on all-keyframe codecs.
     On a long-GOP mp4 it lands near ``n`` -- measured at -5 to +8 frames on a
-    30 fps session -- and ``get(CAP_PROP_POS_FRAMES)`` afterwards still returns
+    30 fps session -- and ``get(CAP_PROP_POS_FRAMES)`` afterward still returns
     ``n``, so it cannot say where the decoder really is. Seeking to an earlier
     frame and grabbing forward inherits the same error, and seeking by
     ``CAP_PROP_POS_MSEC`` misses by exactly as much.

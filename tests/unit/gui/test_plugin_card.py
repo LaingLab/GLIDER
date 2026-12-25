@@ -77,7 +77,7 @@ def test_a_plugin_on_disk_that_did_not_load_is_not_called_an_install_failure(qtb
 
 
 def test_the_version_can_be_corrected_after_an_install(qtbot):
-    """pip resolves the version; the catalogue only advertises one. The label was
+    """pip resolves the version; the catalog only advertises one. The label was
     written once in `__init__` and never again."""
     card = PluginCard(ENTRY, state="available")
     qtbot.addWidget(card)

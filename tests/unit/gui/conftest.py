@@ -71,7 +71,7 @@ def main_window_factory(qtbot, tmp_path):
             ``MainWindow.closeEvent`` asks ``_check_save``, which puts up a
             *modal* "Save changes?" box, and pytest-qt closes every registered
             widget from a teardown hook that runs before any fixture finalizer
-            -- so nothing a fixture or a test body does afterwards can get in
+            -- so nothing a fixture or a test body does afterward can get in
             front of it. A test that leaves unsaved work behind (a graph edit
             is one) would otherwise hang the whole run instead of ending, and
             it would hang hardest on the run where it *failed*.

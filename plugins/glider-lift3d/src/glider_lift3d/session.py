@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
 GRID = 48  # surface cells per side: 4.2 mm each over the 20 cm crop
 #: 2: the grid covers the whole 320 px crop (version 1 covered its top-left 288 px
 #: while claiming 20 cm, so its cells were 3.75 mm, not 4.2) and spine points are in
-#: cell-centre coordinates. Older sidecars are not read: their geometry differs.
+#: cell-center coordinates. Older sidecars are not read: their geometry differs.
 FORMAT_VERSION = 2
 COLUMNS = [
     "frame",
@@ -135,10 +135,10 @@ def downsample(height: np.ndarray, grid: int = GRID) -> np.ndarray:
 
 
 def to_grid_coords(points_px: np.ndarray, grid: int = GRID) -> np.ndarray:
-    """Crop pixel coordinates to grid coordinates where cell ``i`` is centred on ``i``.
+    """Crop pixel coordinates to grid coordinates where cell ``i`` is centered on ``i``.
 
     The surface panel and :func:`curvature.spine_profile` treat a cell index as the
-    cell's centre. Pixel ``u`` (centred on ``u``) lies at ``u + 0.5`` in edge
+    cell's center. Pixel ``u`` (centered on ``u``) lies at ``u + 0.5`` in edge
     coordinates, and cell ``i`` spans ``[i, i + 1)`` cells; a plain ``u * grid / px``
     puts every spine point about half a cell off the surface it is drawn on.
     """

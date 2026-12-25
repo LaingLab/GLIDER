@@ -1,6 +1,6 @@
 """The Experiment tab: lazy sections, and the dialogs that learned to embed.
 
-The lazy-build and reset behaviour is the part worth pinning down. A section
+The lazy-build and reset behavior is the part worth pinning down. A section
 built against the previous session keeps editing an object nothing reads any
 more -- edits that appear to work and are silently discarded, which is the
 worst failure mode this page could have.
@@ -238,7 +238,7 @@ def test_new_experiment_resets_the_tab(qtbot, main_window_factory):
 
 
 def test_plugins_section_says_so_before_discovery_has_run(qtbot):
-    """An empty catalogue reads as 'no plugins exist' rather than 'not asked
+    """An empty catalog reads as 'no plugins exist' rather than 'not asked
     yet' -- which is why this says something instead of showing a blank list."""
     from glider.gui.panels.plugins_section import PluginsSection
 
@@ -249,7 +249,7 @@ def test_plugins_section_says_so_before_discovery_has_run(qtbot):
     assert "has not started yet" in section.status_text()
 
 
-def test_plugins_section_reports_a_catalogue_it_cannot_read(qtbot, monkeypatch):
+def test_plugins_section_reports_a_catalog_it_cannot_read(qtbot, monkeypatch):
     """build_for raises rather than reporting, precisely so the reason lands on
     the section instead of in a modal thrown over the tab."""
     import asyncio

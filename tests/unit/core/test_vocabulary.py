@@ -3,7 +3,7 @@
 Case-insensitive de-duplication is the whole point of this module, not a
 nicety -- "Control" and "control" splitting one treatment group into two is
 the failure that makes a cohort comparison silently wrong, and no downstream
-code can tell the two apart afterwards.
+code can tell the two apart afterward.
 """
 
 import json
@@ -117,7 +117,7 @@ def test_a_large_file_loads_in_linear_time(tmp_path):
     """``load`` must not be quadratic in the number of terms.
 
     It used to call ``add`` once per entry, and ``add`` re-derives the
-    comparison key of every entry already read. The key normalises Unicode,
+    comparison key of every entry already read. The key normalizes Unicode,
     case-folds and strips invisible characters, so the constant is not small
     either: 5 000 terms took about three seconds, and both ``SubjectDialog``
     and ``LabSetupDialog`` call ``load`` on the GUI thread in ``__init__``, so
@@ -202,7 +202,7 @@ def test_add_reports_whether_it_changed_anything(tmp_path):
 def test_unicode_spellings_of_one_name_are_one_entry(tmp_path):
     """Same class of bug as Control/control, through a different door.
 
-    macOS favours decomposed forms, Windows composed ones, so one lab typing
+    macOS favors decomposed forms, Windows composed ones, so one lab typing
     the same strain on two machines produces two strings that a dropdown
     renders identically. Written as explicit escapes so this file's own
     encoding cannot quietly make the test vacuous.
@@ -238,7 +238,7 @@ def test_unknown_list_name_is_refused(tmp_path):
     vocab = load(tmp_path)
 
     try:
-        vocab.add("colours", "red")
+        vocab.add("colors", "red")
     except KeyError:
         return
     raise AssertionError("expected KeyError for an unknown list")
@@ -337,7 +337,7 @@ def test_other_invisible_formatting_characters_do_not_fork_an_entry(tmp_path):
 
     Same family and same failure as U+200B..U+200F -- they render as nothing,
     ``str.strip()`` ignores them and NFKC keeps them -- so covering one block
-    and not its neighbour just moves the invisible duplicate one code point
+    and not its neighbor just moves the invisible duplicate one code point
     along.
     """
     for invisible in ("\u2060", "\u2062", "\u2066", "\u206a", "\u206f"):

@@ -425,7 +425,7 @@ def test_an_embedded_frame_is_mis_framed_by_a_mid_frame_flush(cache, reader_for)
     in-flight head by its payload-type bits, which duplicates the parser
     knowledge ``frames`` isolates and would hold real stalls open. If a future
     change does prevent it, this test should fail and be rewritten to the
-    better behaviour -- that is the point of pinning it.
+    better behavior -- that is the point of pinning it.
     """
     inner = _event(32, 7)
     outer = _frame(3, 33, 0x01, bytes([0]) + inner + bytes(4))

@@ -65,7 +65,7 @@ def is_legacy_bundle_error(exc: BaseException) -> bool:
 
 
 # Reconstructing these triggers numba recompilation of the fitted nearest-
-# neighbour index, which breaks across umap/pynndescent/numba versions.
+# neighbor index, which breaks across umap/pynndescent/numba versions.
 _EMBEDDING_ONLY_PACKAGES = frozenset({"umap", "pynndescent", "numba"})
 
 

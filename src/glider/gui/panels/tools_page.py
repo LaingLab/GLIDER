@@ -13,13 +13,13 @@ monitor, often the second one. So this page is a set of front doors rather than
 an attempt to inline them -- the thing that was missing was never the window,
 it was any sign that the window existed.
 
-**A card says why a tool is unavailable, where the menu could only grey out.**
-Three of the five need an optional dependency stack, and a greyed menu item
+**A card says why a tool is unavailable, where the menu could only gray out.**
+Three of the five need an optional dependency stack, and a grayed menu item
 with a tooltip is a dead end you have to hover to read. On a card there is room
-to print the install line, so "Behavior Analysis is greyed out" stops being a
+to print the install line, so "Behavior Analysis is grayed out" stops being a
 support question.
 
-**No colour is set from Python here**: every part carries an ``objectName`` and
+**No color is set from Python here**: every part carries an ``objectName`` and
 ``desktop.qss`` owns the appearance. The card glyphs are the exception, and
 they live in :mod:`~glider.gui.widgets.pastel_glyphs`.
 """
@@ -177,7 +177,7 @@ class ToolsPage(QWidget):
     def _build_card(self, card: ToolCard) -> QFrame:
         frame = QFrame()
         frame.setObjectName("toolCard")
-        # Read by desktop.qss, which greys the whole card rather than only the
+        # Read by desktop.qss, which grays the whole card rather than only the
         # text: a card that looks live and does nothing is worse than one that
         # plainly says it is not ready.
         frame.setProperty("available", "true" if card.available else "false")

@@ -373,7 +373,7 @@ class DeviceControlPanel(QWidget):
         drive it from instead.
 
         Buttons are dead while the link is down. Offering a press that is
-        certain to fail is worse than greying it.
+        certain to fail is worse than graying it.
 
         Always clears the previous device's buttons and argument fields first,
         even for a device the panel drives through DigitalOutput/PWMOutput's

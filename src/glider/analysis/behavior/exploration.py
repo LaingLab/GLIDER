@@ -1,14 +1,14 @@
 """How much of the arena the animal covered, on a grid laid over the drawn floor.
 
 Exploration is the share of an N x N grid of floor cells the animal entered.
-The grid is laid out in centimetres on the floor and mapped into the image
+The grid is laid out in centimeters on the floor and mapped into the image
 through the arena's homography, so under a tilted camera the far cells are
 drawn smaller -- they are the same patch of floor as the near ones, which is
 what makes "7 of 9 cells" mean the same thing in every video. A grid drawn
 straight over the pixels would give the near wall more floor per cell than the
 far wall, and a coverage figure that depends on where the camera sat.
 
-A round arena keeps only the cells whose centre is on the floor, so a corner
+A round arena keeps only the cells whose center is on the floor, so a corner
 of the bounding box that is empty air never counts against the animal; a plus
 maze likewise keeps the cells on its arms.
 
@@ -134,9 +134,9 @@ def find_session_arena(session_path: Path | str, view=None):
 # ----------------------------------------------------------------------
 
 
-def _to_cm(arena, normalised: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Floor centimetres for ``(n, 2)`` normalised image points; NaN where unmappable."""
-    pts = np.asarray(normalised, dtype=np.float64).reshape(-1, 2)
+def _to_cm(arena, normalized: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Floor centimeters for ``(n, 2)`` normalized image points; NaN where unmappable."""
+    pts = np.asarray(normalized, dtype=np.float64).reshape(-1, 2)
     h = arena.homography()
     w = pts[:, 0] * h[2, 0] + pts[:, 1] * h[2, 1] + h[2, 2]
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -164,7 +164,7 @@ def floor_cells(arena, n: int) -> np.ndarray:
 
 
 def grid_segments(arena, n: int, samples: int = 48) -> list[list[tuple[float, float]]]:
-    """The grid's interior lines as normalised image polylines, clipped to the floor.
+    """The grid's interior lines as normalized image polylines, clipped to the floor.
 
     Each line is sampled along its length and broken where it leaves the
     floor, so the same code clips a round arena's chords and a plus maze's
@@ -195,7 +195,7 @@ def grid_segments(arena, n: int, samples: int = 48) -> list[list[tuple[float, fl
 
 
 def cell_polygon(arena, n: int, col: int, row: int) -> list[tuple[float, float]]:
-    """One cell's four corners, as normalised image points."""
+    """One cell's four corners, as normalized image points."""
     cw, ch = _cell_size(arena, n)
     x0, y0 = col * cw, row * ch
     return arena.to_image([(x0, y0), (x0 + cw, y0), (x0 + cw, y0 + ch), (x0, y0 + ch)])

@@ -208,7 +208,7 @@ class FieldTags(QWidget):
             return
         editor, self._editor = self._editor, None
         # Disconnect first: hiding a focused editor loses focus, and the
-        # resulting editingFinished must not commit a cancelled edit.
+        # resulting editingFinished must not commit a canceled edit.
         editor.editingFinished.disconnect()
         editor.hide()
         editor.deleteLater()

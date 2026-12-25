@@ -20,7 +20,7 @@ written before the dialog opens, so they cannot double-offer. See
 **Re-entry is required, not optional.** The person doing first launch is often
 not the person who knows the lab's strains, so the knowledge arrives after the
 only chance to enter it unless Experiment -> Lab Setup... reopens the same
-dialog afterwards.
+dialog afterward.
 
 Every test injects its own ``QSettings`` file, so nothing here reads or writes
 the developer's real settings, and nothing depends on whether this machine has

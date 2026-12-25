@@ -87,12 +87,12 @@ def test_untracked_last_frames_do_not_misalign_the_video(tmp_path):
     assert view.video_is_aligned
 
 
-def _centre_zone():
+def _center_zone():
     config = ZoneConfiguration()
     config.add_zone(
         Zone(
-            id="centre",
-            name="centre",
+            id="center",
+            name="center",
             shape=ZoneShape.RECTANGLE,
             vertices=[(0.25, 0.25), (0.75, 0.75)],
         )
@@ -103,7 +103,7 @@ def _centre_zone():
 def test_zone_latency_counts_from_the_range_start_not_the_first_tracked_row():
     fps = 10.0
     n = 2000  # a 200 s epoch
-    xs = np.where(np.arange(n) < 250, 10.0, 320.0)  # enters the centre at 25 s
+    xs = np.where(np.arange(n) < 250, 10.0, 320.0)  # enters the center at 25 s
     xy = np.zeros((n, 1, 2))
     xy[:, 0, 0] = xs
     xy[:, 0, 1] = 240.0
@@ -116,8 +116,8 @@ def test_zone_latency_counts_from_the_range_start_not_the_first_tracked_row():
         keypoint_names=["centroid"],
         resolution=(640, 480),
     )
-    row = zone_occupancy(view, _centre_zone(), start_frame=0, end_frame=n - 1)
-    row = row.set_index("zone").loc["centre"]
+    row = zone_occupancy(view, _center_zone(), start_frame=0, end_frame=n - 1)
+    row = row.set_index("zone").loc["center"]
     assert row["latency_s"] == pytest.approx(25.0)
     assert row["fraction"] == pytest.approx(0.875)
 
@@ -132,6 +132,6 @@ def test_zone_occupancy_without_a_window_keeps_its_old_anchor():
         resolution=(640, 480),
     )
     view.xy[:, 0, 1] = 240.0
-    row = zone_occupancy(view, _centre_zone()).set_index("zone").loc["centre"]
+    row = zone_occupancy(view, _center_zone()).set_index("zone").loc["center"]
     assert row["latency_s"] == pytest.approx(0.0)
     assert row["fraction"] == pytest.approx(1.0)

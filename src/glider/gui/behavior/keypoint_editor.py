@@ -6,7 +6,7 @@ with nothing raising. Typing it from memory is how that happens. Here the
 schema is arranged on a figure instead, saved, and reloaded.
 
 The silhouette is drawn in code rather than shipped as an image: it needs no
-third-party asset or licence, always renders, and scales cleanly. It is a
+third-party asset or license, always renders, and scales cleanly. It is a
 diagram, not a photograph — its only job is to make "which one is index 3"
 answerable at a glance.
 """
@@ -45,11 +45,11 @@ from glider.gui.styles import colors
 logger = logging.getLogger(__name__)
 
 # The figure occupies this square in scene coordinates; keypoints are stored
-# normalised 0-1 and mapped onto it.
+# normalized 0-1 and mapped onto it.
 _FIG = 520.0
 _DOT = 9.0
 
-# Okabe-Ito, so neighbouring points stay distinguishable for colourblind users.
+# Okabe-Ito, so neighboring points stay distinguishable for colorblind users.
 _PALETTE = [
     "#0072B2",
     "#E69F00",
@@ -98,7 +98,7 @@ def _thicken(path: QPainterPath, width: float) -> QPainterPath:
 
 
 class _PointItem(QGraphicsEllipseItem):
-    """A draggable keypoint. Reports its normalised position on release."""
+    """A draggable keypoint. Reports its normalized position on release."""
 
     def __init__(self, index: int, editor: KeypointEditorDialog):
         super().__init__(-_DOT, -_DOT, 2 * _DOT, 2 * _DOT)
@@ -243,8 +243,8 @@ class KeypointEditorDialog(QDialog):
         font.setBold(True)
         for i, kp in enumerate(self._schema.keypoints):
             item = _PointItem(i, self)
-            colour = QColor(_PALETTE[i % len(_PALETTE)])
-            item.setBrush(QBrush(colour))
+            color = QColor(_PALETTE[i % len(_PALETTE)])
+            item.setBrush(QBrush(color))
             # The selected point gets a bright ring rather than a heavier black
             # outline, which would vanish against the dark figure.
             item.setPen(

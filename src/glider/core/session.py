@@ -11,7 +11,7 @@ properties of the same session, so separating them takes deliberate effort
 rather than inattention.
 
 This is phase 1 of the project-structure work: resolution only. It reads the canonical layout *and* the flat folders that already exist,
-because real cohorts cannot be asked to reorganise before they can be read.
+because real cohorts cannot be asked to reorganize before they can be read.
 
 An artifact that is not there resolves to ``None``, never to a path that does
 not exist. A non-existent path reads as an answer and fails later, somewhere
@@ -31,7 +31,7 @@ __all__ = ["Session"]
 _SESSIONS_DIR = "sessions"
 
 #: Folders that have held analysis outputs, in preference order. "analysis" is
-#: canonical; "final_outputs" is what an earlier reorganisation left behind.
+#: canonical; "final_outputs" is what an earlier reorganization left behind.
 _ANALYSIS_DIRS = ("analysis", "final_outputs")
 
 #: Immediate subfolders are searched for media as well as the root, because a
@@ -52,7 +52,7 @@ def _spelling_variants(session_id: str) -> list[str]:
     """The ways one session id has been written in existing cohorts.
 
     ``Test 1`` also appears as ``test1`` (summaries, zones) and ``Test_1``
-    (anything that sanitised the space). Recognising them is not an endorsement
+    (anything that sanitized the space). Recognizing them is not an endorsement
     - the canonical layout uses one spelling - but a flat folder full of the
     others still has to be readable.
     """
@@ -258,7 +258,7 @@ class Session:
         """The animal recorded here, from the project manifest, or ``None``.
 
         ``None`` means the manifest does not say - not that the session is
-        unlabelled in some recoverable way. Inferring the mapping from the
+        unlabeled in some recoverable way. Inferring the mapping from the
         recordings themselves is what agreed with the truth on 0 of 15 videos.
         """
         from glider.core.project import Project

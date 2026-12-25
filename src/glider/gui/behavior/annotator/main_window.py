@@ -90,7 +90,7 @@ RESERVED_LABELS: tuple[str, ...] = (MULTI_BEHAVIOR, UNCLEAR)
 # the short proposed clip, so the labeler needs reach into the context.
 TRIM_PAD_SECONDS = 1.0
 
-#: Side of the vocabulary colour dot, in pixels. Named so its corner radius can
+#: Side of the vocabulary color dot, in pixels. Named so its corner radius can
 #: be derived from it rather than written out halved beside it, which is how a
 #: dot ends up an oval when someone resizes it.
 _DOT_SIDE = 10
@@ -119,7 +119,7 @@ class _SpeedWorker(QObject):
     """Parses one video's pose CSV off the UI thread.
 
     Parsing a 17 MB CSV takes a second or two. Doing that inline once per
-    video turns a labelling session into thirty short freezes, which reads as
+    video turns a labeling session into thirty short freezes, which reads as
     the application hanging rather than as work being done.
 
     Deliberately self-contained: it is given the paths it needs and reports
@@ -177,7 +177,7 @@ def clamp_clip_index(clip_number: int, n_clips: int) -> int | None:
 
 
 class AnnotatorWindow(QMainWindow):
-    """Clip-by-clip labelling UI."""
+    """Clip-by-clip labeling UI."""
 
     def __init__(
         self,
@@ -196,7 +196,7 @@ class AnnotatorWindow(QMainWindow):
     ):
         """``fps`` is the rate the clips were sampled at; None reads it from
         the sessions (pose sidecars, then video headers). ``fps_note`` says why
-        it is a guess when it is one, and stays on screen while labelling."""
+        it is a guess when it is one, and stays on screen while labeling."""
         super().__init__()
         self.setWindowTitle("Behavior Annotator")
         self.resize(1280, 800)
@@ -228,7 +228,7 @@ class AnnotatorWindow(QMainWindow):
         # A file that won't parse is not the same as a file that isn't there.
         # load_csv already returns an empty store for a missing path (the
         # normal first-run case, which must stay saveable). A *malformed* file
-        # holds labelling work we can't read, and save_csv truncates, so the
+        # holds labeling work we can't read, and save_csv truncates, so the
         # first keypress would destroy it. Record the failure instead and
         # refuse to write over that path for the rest of the session.
         self.load_errors: dict[Path, str] = {}
@@ -244,7 +244,7 @@ class AnnotatorWindow(QMainWindow):
         self.pose_csvs: dict[Path, Path] = {Path(v): Path(p) for v, p in (pose_csvs or {}).items()}
         # Per video, every animal's pose CSV in slot order -- what
         # find_pose_csvs returns. Empty for a single-animal session, which is
-        # supported: no overlay, labelling unaffected.
+        # supported: no overlay, labeling unaffected.
         self.pose_tracks: dict[Path, list[Path]] = {
             Path(v): [Path(p) for p in paths] for v, paths in (pose_tracks or {}).items()
         }
@@ -265,7 +265,7 @@ class AnnotatorWindow(QMainWindow):
         self._video_rates: dict[Path, float | None] = {}
 
         # Map proposed-clip index → the BehaviorZone it produced. This is
-        # how a clip is recognised as "labeled" now that a saved zone's
+        # how a clip is recognized as "labeled" now that a saved zone's
         # trimmed bounds no longer equal the proposed clip's bounds. Seeded
         # from existing annotations by overlap so resuming a session shows
         # already-labeled clips as done.
@@ -328,7 +328,7 @@ class AnnotatorWindow(QMainWindow):
         title_row.addWidget(self.big_label)
         main.addLayout(title_row)
         # A guessed frame rate makes every duration and the trim pad wrong by
-        # the same factor, so it is said where the labeller is looking, and
+        # the same factor, so it is said where the labeler is looking, and
         # it stays: a status-bar message would scroll away.
         self.fps_warning = QLabel(f"⚠ {self.fps_note}" if self.fps_note else "")
         self.fps_warning.setWordWrap(True)
@@ -756,7 +756,7 @@ class AnnotatorWindow(QMainWindow):
             for z in zones:
                 store.remove(z)
         # Unbind clips from the removed zones. Left bound, they still showed
-        # the label, counted as labelled, were skipped by next-unlabelled, and
+        # the label, counted as labeled, were skipped by next-unlabeled, and
         # a later trim change wrote the removed label back into the CSV.
         removed = {id(z) for zones in zones_using_by_video.values() for z in zones}
         for idx in [i for i, z in self._clip_zone.items() if id(z) in removed]:
@@ -792,7 +792,7 @@ class AnnotatorWindow(QMainWindow):
             "Merge behaviors?",
             f"Merge {', '.join(sources)} into {target!r}?\n\n"
             f"{n_zones} zone(s) across {len(self.stores)} video(s) will be "
-            f"relabelled and the source behavior(s) removed from the "
+            f"relabeled and the source behavior(s) removed from the "
             f"vocabulary. This can't be undone.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
         )
@@ -825,7 +825,7 @@ class AnnotatorWindow(QMainWindow):
         self.clip.setFocus()
 
     # ------------------------------------------------------------------
-    # Clip labelling
+    # Clip labeling
     # ------------------------------------------------------------------
     def _apply_label(self, label: str) -> None:
         if not self.clips or self.current >= len(self.clips):
@@ -1001,7 +1001,7 @@ class AnnotatorWindow(QMainWindow):
         Only zones belonging to the clip's own ``individual`` are eligible.
         Two animals' zones legitimately overlap — the sampler deliberately
         proposes animal 1's clips over frames where animal 0 is already
-        labelled — and binding across animals would make the next keypress
+        labeled — and binding across animals would make the next keypress
         ``store.remove`` the other animal's annotation. Legacy single-animal
         zones and clips are both 0, so nothing changes for them.
         """
@@ -1034,10 +1034,10 @@ class AnnotatorWindow(QMainWindow):
         """Decode this video's per-animal CSVs once, then serve from cache.
 
         A CSV that will not parse costs the overlay for that video, never the
-        labelling session — the same policy _load_speed_now already applies to
+        labeling session — the same policy _load_speed_now already applies to
         the speed trace. Unlike the speed trace, the loss is not obvious: the
         animals in this assay are visually identical, so the overlay is the
-        only thing saying which one the clip is about, and a labeller left
+        only thing saying which one the clip is about, and a labeler left
         with two unmarked mice and no explanation labels whichever they guess.
         So the reason is recorded and said out loud rather than swallowed.
 
@@ -1069,7 +1069,7 @@ class AnnotatorWindow(QMainWindow):
                         f"no subject overlay for {video.name} — "
                         f"{self.track_errors[video]}. Every animal is drawn "
                         f"the same, so check which one this clip is about "
-                        f"before labelling.",
+                        f"before labeling.",
                         0,
                     )
         return self._tracks[video]
@@ -1078,8 +1078,8 @@ class AnnotatorWindow(QMainWindow):
         """Draw every animal, subject highlighted. Never raises.
 
         The animals in a social assay are visually identical, so this is the
-        only thing telling the labeller which one is the subject. A failure
-        here costs the overlay, never the labelling session.
+        only thing telling the labeler which one is the subject. A failure
+        here costs the overlay, never the labeling session.
         """
         try:
             clip = self.clips[self.current]
@@ -1106,7 +1106,7 @@ class AnnotatorWindow(QMainWindow):
         Separated from the threading so the expensive work is testable
         synchronously and the worker below is a thin shell around it. Failure
         is recorded rather than raised: a session with one unreadable pose CSV
-        must keep labelling, just without a trace for that video.
+        must keep labeling, just without a trace for that video.
         """
         video = Path(video)
         pose_csv = self.pose_csvs.get(video)
@@ -1262,12 +1262,12 @@ class AnnotatorWindow(QMainWindow):
         self._render_more_clips(max(1, n))
 
     def _render_more_clips(self, n: int) -> None:
-        """Sample up to ``n`` fresh clips that avoid already-labelled spans
+        """Sample up to ``n`` fresh clips that avoid already-labeled spans
         and aren't already in the list, append them, and jump to the first.
 
         Re-samples with a fresh seed (the injected sampler advances its own
         seed per call) up to a few times to reach ``n`` survivors before
-        giving up — heavily-labelled videos may yield fewer."""
+        giving up — heavily-labeled videos may yield fewer."""
         if self._clip_sampler is None:
             return
         existing_keys = {(c.video_path, c.start_frame, c.end_frame) for c in self.clips}
@@ -1280,7 +1280,7 @@ class AnnotatorWindow(QMainWindow):
             # silently, for the whole folder.
             try:
                 sampled = self._clip_sampler(n)
-            except Exception as exc:  # noqa: BLE001 - shown to the labeller
+            except Exception as exc:  # noqa: BLE001 - shown to the labeler
                 logger.warning("Render more failed: %s", exc)
                 QMessageBox.warning(
                     self,
@@ -1297,7 +1297,7 @@ class AnnotatorWindow(QMainWindow):
                 key = (c.video_path, c.start_frame, c.end_frame)
                 if key in existing_keys:
                     continue
-                if self._center_in_labelled_zone(c):
+                if self._center_in_labeled_zone(c):
                     continue
                 existing_keys.add(key)
                 collected.append(c)
@@ -1305,7 +1305,7 @@ class AnnotatorWindow(QMainWindow):
                     break
         if not collected:
             self.statusBar().showMessage(
-                "no new clips found (already-labelled regions filtered)", 4000
+                "no new clips found (already-labeled regions filtered)", 4000
             )
             return
         first_new = len(self.clips)
@@ -1317,13 +1317,13 @@ class AnnotatorWindow(QMainWindow):
             names = ", ".join(Path(v).name for v in skipped)
             self.statusBar().showMessage(f"skipped (no usable pose windows): {names}", 8000)
 
-    def _center_in_labelled_zone(self, clip: ProposedClip) -> bool:
-        """Is this clip's centre already labelled *for this clip's animal*?
+    def _center_in_labeled_zone(self, clip: ProposedClip) -> bool:
+        """Is this clip's center already labeled *for this clip's animal*?
 
         Only the clip's own animal counts. The annotations file holds every
         animal's zones, and on a multi-animal session they legitimately
-        overlap -- animal 1's unlabelled frames are frequently frames where
-        animal 0 is already labelled. Counting those would reject nearly
+        overlap -- animal 1's unlabeled frames are frequently frames where
+        animal 0 is already labeled. Counting those would reject nearly
         every clip of the second animal's pass. Same rule window.py applies
         when it builds the launch exclusion list.
         """
@@ -1351,7 +1351,7 @@ class AnnotatorWindow(QMainWindow):
             "These annotation files could not be read, so their existing "
             "labels are not shown:\n\n"
             + "\n".join(lines)
-            + "\n\nThey have been left untouched — labelling these videos is "
+            + "\n\nThey have been left untouched — labeling these videos is "
             "disabled so the files aren't overwritten. Move or repair them, "
             "then reopen the annotator."
         )
@@ -1373,7 +1373,7 @@ class AnnotatorWindow(QMainWindow):
         ann_path = self.videos_meta[video]
         if video in self.load_errors:
             # Writing here would truncate a file we could not read, throwing
-            # away whatever labelling it holds.
+            # away whatever labeling it holds.
             self._saved_video = None
             self._save_failures.pop(video, None)
             self._refresh_save_indicator()
@@ -1505,7 +1505,7 @@ class AnnotatorWindow(QMainWindow):
         idx = self.current + 1 if self.clips else 0
         self.progress_label.setText(f"clip {idx} / {n}")
         # The go-to box doubles as a position readout, so it follows every way
-        # of moving -- prev/next, skip, and labelling -- not just typing in it.
+        # of moving -- prev/next, skip, and labeling -- not just typing in it.
         self.goto_spin.setRange(1, max(1, n))
         self.goto_spin.setEnabled(bool(n))
         self.goto_total.setText(f"/ {n}")
@@ -1788,14 +1788,14 @@ CHIP_RADIUS = radius.pill(CHIP_HEIGHT)
 
 
 def _chip_css(color: str) -> str:
-    """A behaviour chip in that behaviour's own colour.
+    """A behavior chip in that behavior's own color.
 
-    The colour is vocabulary data, not theme, so it is used as given -- these
-    are the same hues the ethogram and the annotated video draw the behaviour
+    The color is vocabulary data, not theme, so it is used as given -- these
+    are the same hues the ethogram and the annotated video draw the behavior
     in, and re-mapping them here would break that correspondence.
 
-    The *text* colour is picked per chip: the vocabulary colours are chosen by
-    whoever set the project up, and one fixed text colour cannot be legible on
+    The *text* color is picked per chip: the vocabulary colors are chosen by
+    whoever set the project up, and one fixed text color cannot be legible on
     both amber and crimson.
     """
     return (

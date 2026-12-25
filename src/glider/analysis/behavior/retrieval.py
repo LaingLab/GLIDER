@@ -2,7 +2,7 @@
 
 The assay: pups are scattered outside the nest, the dam is returned, and the
 measure is how fast she brings each one home. Everything here is derived from
-three per-frame signals per pup, all in centimetres and already computed by
+three per-frame signals per pup, all in centimeters and already computed by
 :mod:`glider.analysis.behavior.nest`:
 
 * ``nest_cm``  -- signed distance of the pup's centroid to the nest edge
@@ -46,7 +46,7 @@ class RetrievalSettings:
     # only. Revisit both against hand-scored videos in Phase 2.
     carry_merge_s: float = 0.5  # a carry that pauses this briefly is one carry
     min_carry_cm: float = 2.0  # sniffing over a pup moves it less than this
-    speed_window_s: float = 0.2  # centred window for speed; damps mask jitter
+    speed_window_s: float = 0.2  # centered window for speed; damps mask jitter
     # ponytail: a carry longer than this while hidden is assumed to be the pup
     # buried, not carried. real carries take a few seconds; tune on more videos.
     hidden_carry_max_s: float = 10.0
@@ -84,7 +84,7 @@ def _ffill(values: np.ndarray) -> np.ndarray:
 
 
 def _speed(xy: np.ndarray, fps: float, half: int) -> np.ndarray:
-    """Centred-difference speed in cm/s; NaN where either end is missing."""
+    """Centered-difference speed in cm/s; NaN where either end is missing."""
     n = len(xy)
     speed = np.full(n, np.nan)
     if n > 2 * half:

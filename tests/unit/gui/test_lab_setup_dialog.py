@@ -94,7 +94,7 @@ def test_the_editors_appear_in_the_order_the_vocabulary_declares(dialog):
     assert list(dialog().editors) == list(LISTS)
 
 
-def test_every_editor_is_labelled(dialog):
+def test_every_editor_is_labeled(dialog):
     d = dialog()
 
     for name in LISTS:

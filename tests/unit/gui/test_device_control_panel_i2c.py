@@ -1,7 +1,7 @@
 """DeviceControlPanel must let a GenericI2C device be read.
 
 Regression: GenericI2C was missing from the panel's readable-type allowlist, so
-selecting it left the entire Input Reading group (incl. the Read button) greyed
+selecting it left the entire Input Reading group (incl. the Read button) grayed
 out — the GUI literally could not read an I2C device.
 """
 

@@ -145,7 +145,7 @@ def test_landscape_800x480_fits_and_start_is_on_the_screen(qtbot, main_window_fa
     """Landscape is not tuned, but nothing may push the window past 480 px.
 
     The stack is as tall as its tallest page, so every page counts, whichever
-    is showing. A window pushed taller does not shrink back afterwards.
+    is showing. A window pushed taller does not shrink back afterward.
     """
     w = main_window_factory(desktop_mode=False)
     w.resize(800, 480)

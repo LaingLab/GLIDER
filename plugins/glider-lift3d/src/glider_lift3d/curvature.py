@@ -7,7 +7,7 @@ curvature measure. Lower ``e`` = rounder, more hunched back = more pain. Body le
 the companion measure (and correlated better with grimace: R -0.72 vs -0.58).
 
 Here there is no side camera. The side view is read off the lifted height surface:
-heights sampled along the spine polyline (neck -> withers -> centre -> lumbar -> tail
+heights sampled along the spine polyline (neck -> withers -> center -> lumbar -> tail
 base, from a 10-keypoint model) give ``(distance along spine, height)``, the profile
 the paper's points traced by hand. Two profiles are fitted:
 
@@ -89,7 +89,7 @@ def fit_ellipse_params(x: np.ndarray, y: np.ndarray):
     y = np.asarray(y, float)
     if len(x) < 5:
         return None
-    # Uniform normalisation for conditioning; eccentricity is scale-invariant.
+    # Uniform normalization for conditioning; eccentricity is scale-invariant.
     cx, cy = x.mean(), y.mean()
     scale = max(float(np.sqrt(((x - cx) ** 2 + (y - cy) ** 2).mean())), 1e-9)
     x, y = (x - cx) / scale, (y - cy) / scale
@@ -126,11 +126,11 @@ def fit_ellipse_params(x: np.ndarray, y: np.ndarray):
         return None
     major = int(np.argmax(axes_sq))
     a, b = np.sqrt(axes_sq[major]) * scale, np.sqrt(axes_sq[1 - major]) * scale
-    centre = np.linalg.solve(2 * quad, -np.array([D, E]))
+    center = np.linalg.solve(2 * quad, -np.array([D, E]))
     theta = float(np.arctan2(vec[1, major], vec[0, major]))
     return (
-        float(centre[0] * scale + cx),
-        float(centre[1] * scale + cy),
+        float(center[0] * scale + cx),
+        float(center[1] * scale + cy),
         float(a),
         float(b),
         theta,

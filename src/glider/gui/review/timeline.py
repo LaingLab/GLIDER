@@ -1,6 +1,6 @@
 """The Session Review timeline: track headers, ruler and lanes.
 
-DaVinci Resolve's Edit-page timeline, where each track is a behaviour source or
+DaVinci Resolve's Edit-page timeline, where each track is a behavior source or
 a device instead of audio or video. The models are Qt-free
 (:mod:`glider.analysis.timeline`, :mod:`glider.gui.review.viewport`); this
 module draws them and turns input into frames.
@@ -69,7 +69,7 @@ __all__ = [
     "TimelineView",
     "behavior_order",
     "behavior_qcolor",
-    "lane_colour",
+    "lane_color",
     "swatch",
 ]
 
@@ -92,18 +92,18 @@ DRAG_PX = 3  # movement that turns a click into a drag
 
 
 def behavior_qcolor(name: str, order: list[str] | None = None) -> QColor:
-    """The colour the annotated video would have drawn this behaviour in.
+    """The color the annotated video would have drawn this behavior in.
 
     Shared with the overlay so a bout looks the same wherever it is shown;
-    blank (unscored) frames read as background rather than a colour.
+    blank (unscored) frames read as background rather than a color.
 
-    ``order`` is the behaviours present, which is what makes the colours
+    ``order`` is the behaviors present, which is what makes the colors
     reliably *different*. Without it the palette slot comes from a hash of the
-    name, and a hash has no reason to avoid collisions: two behaviours in one
-    session could land on the same colour, and neighbouring ones routinely
+    name, and a hash has no reason to avoid collisions: two behaviors in one
+    session could land on the same color, and neighboring ones routinely
     landed on adjacent hues. Given the session's own label set, the first N
-    palette entries are handed out in order, and N distinct behaviours get N
-    distinct colours.
+    palette entries are handed out in order, and N distinct behaviors get N
+    distinct colors.
     """
     if not name:
         return QColor(colors.BORDER)
@@ -114,34 +114,34 @@ def behavior_qcolor(name: str, order: list[str] | None = None) -> QColor:
 
 
 def behavior_order(labels) -> list[str]:
-    """The behaviours present, in a stable order.
+    """The behaviors present, in a stable order.
 
     Sorted rather than first-appearance: the same cohort scored twice must
-    colour the same behaviour the same way, and first-appearance makes that
+    color the same behavior the same way, and first-appearance makes that
     depend on which animal happened to groom first.
     """
     return sorted({label for label in labels if label})
 
 
-_ROLE_COLOURS = {
+_ROLE_COLORS = {
     "output": colors.LANE_OUTPUT,
     "motor": colors.LANE_MOTOR,
     "input": colors.LANE_INPUT,
 }
 
 
-def lane_colour(lane: Lane) -> QColor:
+def lane_color(lane: Lane) -> QColor:
     """What a device lane draws in: outputs, motors and inputs kept apart."""
-    return QColor(_ROLE_COLOURS[lane_role(lane)])
+    return QColor(_ROLE_COLORS[lane_role(lane)])
 
 
 def swatch(name: str) -> QColor:
-    """A marker's colour, from its swatch name."""
+    """A marker's color, from its swatch name."""
     return QColor(colors.MARKER_SWATCHES.get(name, colors.MARKER_CYAN))
 
 
 def _behavior_title(source: str) -> tuple[str, str]:
-    """Header name and sub-label for a behaviour lane, from its source."""
+    """Header name and sub-label for a behavior lane, from its source."""
     if source == "ethogram":
         return "Classifier", "ethogram"
     if source.startswith("tracking"):
@@ -202,15 +202,15 @@ def _smaller(font: QFont, by: float = 2.0) -> QFont:
 class RetrievalLanes:
     """A scored pup session as the timeline draws it.
 
-    Pups get their own row kind, not :class:`BehaviorLane`: behaviour lanes
+    Pups get their own row kind, not :class:`BehaviorLane`: behavior lanes
     share one sorted palette, and pup states joining it would reshuffle every
-    behaviour's colour.
+    behavior's color.
     """
 
     pups: list[tuple[str, np.ndarray]]  # name, per-frame index into STATES (-1 blank)
     retrieved_at: dict[str, int]  # name -> frame
     distance: np.ndarray | None  # nose to nest per frame, cm, negative inside
-    flags: list[tuple[int, str, str]]  # video frame, label, hex colour
+    flags: list[tuple[int, str, str]]  # video frame, label, hex color
 
 
 @dataclass(frozen=True)
@@ -218,7 +218,7 @@ class Row:
     """One horizontal band of the timeline, header and lane together."""
 
     kind: str  # "group" | "behavior" | "hardware" | "numeric" | "pup"
-    key: str  # group key, behaviour source, device key, "nose_nest" or pup name
+    key: str  # group key, behavior source, device key, "nose_nest" or pup name
     label: str
     sub: str
     lane: BehaviorLane | Lane | None
@@ -340,9 +340,9 @@ class TimelineView(QWidget):
         return []
 
     def _rebuild_codes(self) -> None:
-        """Label-to-colour-slot per lane, against one shared order.
+        """Label-to-color-slot per lane, against one shared order.
 
-        The order is pooled across lanes so a behaviour is one colour whichever
+        The order is pooled across lanes so a behavior is one color whichever
         source scored it; the per-column majority needs labels as integers.
         """
         lanes = self._behavior_lanes()
@@ -361,7 +361,7 @@ class TimelineView(QWidget):
         self._runs = {}
 
     def behavior_order(self) -> list[str]:
-        """The pooled order the lanes were coloured from (see ``_rebuild_codes``)."""
+        """The pooled order the lanes were colored from (see ``_rebuild_codes``)."""
         return list(self._order)
 
     def _lane_runs(self, lane: BehaviorLane):
@@ -414,7 +414,7 @@ class TimelineView(QWidget):
     def frame_bounds(self) -> tuple[int, int]:
         """``(first, last)`` frame the timeline covers.
 
-        From the frame map when there is one; otherwise the behaviour lanes'
+        From the frame map when there is one; otherwise the behavior lanes'
         own range, which is deliberately not zero -- a windowed run scores
         minutes two to seven, so its ethogram starts at frame 3600.
         """
@@ -491,7 +491,7 @@ class TimelineView(QWidget):
         return QRectF(HEADER_W, TOP_H, self._lane_width(), max(0.0, self.height() - TOP_H))
 
     def lane_rect(self, key: str) -> QRectF | None:
-        """Where a behaviour (by source), device (by key) or retrieval lane (by key) is drawn."""
+        """Where a behavior (by source), device (by key) or retrieval lane (by key) is drawn."""
         for row in self._rows():
             if row.kind != "group" and row.key == key:
                 return QRectF(HEADER_W, row.top, self._lane_width(), row.height)
@@ -789,12 +789,12 @@ class TimelineView(QWidget):
             x0, x1 = self._x_of_seconds(marker.start_s), self._x_of_seconds(marker.end_s)
             if x1 < row_rect.left() or x0 > row_rect.right():
                 continue
-            colour = swatch(marker.color)
+            color = swatch(marker.color)
             bar = QRectF(x0, RULER_H + 2 + sub * MARKER_SUB_H, max(2.0, x1 - x0), MARKER_SUB_H - 3)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(colors.qcolor_with_alpha(colour, 0.32))
+            p.setBrush(colors.qcolor_with_alpha(color, 0.32))
             p.drawRoundedRect(bar, 3, 3)
-            p.fillRect(QRectF(bar.left(), bar.top(), bar.width(), 2), colour)
+            p.fillRect(QRectF(bar.left(), bar.top(), bar.width(), 2), color)
             left = max(x0, row_rect.left()) + 5  # the name sticks to the view's edge
             room = x1 - left - 4
             if room >= 24:
@@ -807,14 +807,14 @@ class TimelineView(QWidget):
                     ),
                 )
 
-        def pennant(x: float, colour: QColor) -> None:
-            p.fillRect(QRectF(x - 0.75, RULER_H + 2, 1.5, MARKER_H - 3), colour)
+        def pennant(x: float, color: QColor) -> None:
+            p.fillRect(QRectF(x - 0.75, RULER_H + 2, 1.5, MARKER_H - 3), color)
             flag = QPainterPath()
             flag.moveTo(x, RULER_H + 2)
             flag.lineTo(x + 9, RULER_H + 6)
             flag.lineTo(x, RULER_H + 10)
             flag.closeSubpath()
-            p.fillPath(flag, colour)
+            p.fillPath(flag, color)
 
         named = self._visible_seconds() <= 90
         for marker in (m for m in self._markers if not m.is_range):
@@ -832,12 +832,12 @@ class TimelineView(QWidget):
         # flag keeps both its name and the top pennant.
         # Placed by frame, as the pup lanes are, so they sit on the same axis.
         flags = sorted(flags, key=lambda flag: flag[0])
-        xs = [self.x_of_frame(frame) for frame, _label, _colour in flags]
-        for x, (_frame, _label, colour) in reversed(list(zip(xs, flags, strict=True))):
-            pennant(x, QColor(colour))
+        xs = [self.x_of_frame(frame) for frame, _label, _color in flags]
+        for x, (_frame, _label, color) in reversed(list(zip(xs, flags, strict=True))):
+            pennant(x, QColor(color))
         clear = -np.inf
         p.setPen(QColor(colors.TEXT_SECONDARY))
-        for x, (_frame, label, _colour) in zip(xs, flags, strict=True):
+        for x, (_frame, label, _color) in zip(xs, flags, strict=True):
             if row_rect.left() - 10 <= x <= row_rect.right() and x + 12 >= clear:
                 p.drawText(QPointF(x + 12, RULER_H + 11), label)
                 clear = x + 12 + metrics.horizontalAdvance(label) + 6
@@ -872,9 +872,9 @@ class TimelineView(QWidget):
             f"{caret}  {row.label.upper()}",
         )
 
-    def _row_colour(self, row: Row) -> QColor:
+    def _row_color(self, row: Row) -> QColor:
         if row.kind == "hardware":
-            return lane_colour(row.lane)
+            return lane_color(row.lane)
         if row.kind == "numeric":
             return QColor(colors.NOSE)
         if row.kind == "pup":
@@ -882,7 +882,7 @@ class TimelineView(QWidget):
         return QColor(colors.TEXT_TERTIARY)
 
     def _paint_lane_header(self, p: QPainter, row: Row) -> None:
-        p.fillRect(QRectF(0, row.top + 1, 3, row.height - 2), self._row_colour(row))
+        p.fillRect(QRectF(0, row.top + 1, 3, row.height - 2), self._row_color(row))
         p.setFont(self.font())
         p.setPen(QColor(colors.TEXT_PRIMARY))
         room = HEADER_W - 96
@@ -907,7 +907,7 @@ class TimelineView(QWidget):
         )
 
     def _uses_clips(self, lane: BehaviorLane) -> bool:
-        """Whether runs are wide enough on screen to draw as labelled clips."""
+        """Whether runs are wide enough on screen to draw as labeled clips."""
         first, following, _codes = self._lane_runs(lane)
         if self._vp is None or not len(first):
             return False
@@ -941,9 +941,9 @@ class TimelineView(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         for i in visible:
             a, b = float(x0[i]), float(x1[i])
-            colour = self._palette[int(codes[i])]
+            color = self._palette[int(codes[i])]
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(colour)
+            p.setBrush(color)
             p.drawRoundedRect(
                 QRectF(a + 0.5, rect.top(), max(1.0, b - a - 1.0), rect.height()), 3, 3
             )
@@ -953,7 +953,7 @@ class TimelineView(QWidget):
                 continue
             name = self._order[int(codes[i]) - 1]
             text = f"{name}  {(following[i] - first[i]) / fps:.1f} s" if room >= 92 else name
-            p.setPen(QColor(readable_text_on(colour.name())))
+            p.setPen(QColor(readable_text_on(color.name())))
             p.drawText(
                 QRectF(left, rect.top(), room, rect.height()),
                 Qt.AlignmentFlag.AlignVCenter,
@@ -964,11 +964,11 @@ class TimelineView(QWidget):
     def _paint_columns(
         self, p: QPainter, lane: BehaviorLane, rect: QRectF, start: float, end: float
     ) -> None:
-        """Zoomed out: one band per pixel column, coloured by what dominates it.
+        """Zoomed out: one band per pixel column, colored by what dominates it.
 
-        Not one rect per run: sub-pixel rects blend by coverage, and every colour
-        became an average of several behaviours. Resolving whole columns keeps
-        each pixel one behaviour's real colour. A column past the lane's own
+        Not one rect per run: sub-pixel rects blend by coverage, and every color
+        became an average of several behaviors. Resolving whole columns keeps
+        each pixel one behavior's real color. A column past the lane's own
         scored frames is left as background -- clamping would invent coverage.
         """
         codes = self._codes.get(lane.source)
@@ -1004,7 +1004,7 @@ class TimelineView(QWidget):
             p.fillRect(QRectF(left + x, rect.top(), 1.0, rect.height()), self._palette[code])
 
     def paint_overview(self, painter: QPainter, rect: QRectF) -> None:
-        """The first behaviour lane across the whole session, for the navigator."""
+        """The first behavior lane across the whole session, for the navigator."""
         lanes = self._behavior_lanes()
         if lanes and self._vp is not None:
             self._paint_columns(painter, lanes[0], rect, self._vp.lo, self._vp.hi)
@@ -1013,14 +1013,14 @@ class TimelineView(QWidget):
         """Held values as bars from the baseline: blocks for switches, stairs for levels."""
         if self._vp is None or not self.uses_ms():
             return
-        colour = lane_colour(lane)
+        color = lane_color(lane)
         inner = rect.adjusted(0, 3, 0, -2)
         baseline = inner.bottom()
         vp = self._vp
         p.save()
         p.setClipRect(rect)
         if lane.binary:
-            self._paint_switches(p, lane, rect, inner, colour)
+            self._paint_switches(p, lane, rect, inner, color)
         else:
             for segment in lane.segments:
                 if segment.level <= 0 or segment.end_ms < vp.start or segment.start_ms > vp.end:
@@ -1029,8 +1029,8 @@ class TimelineView(QWidget):
                 width = max(1.0, x1 - x0)
                 height = inner.height() * segment.level
                 bar = QRectF(x0, baseline - height, width, height)
-                p.fillRect(bar, colors.qcolor_with_alpha(colour, 0.4))
-                p.fillRect(QRectF(x0, baseline - height, width, 1.5), colour)
+                p.fillRect(bar, colors.qcolor_with_alpha(color, 0.4))
+                p.fillRect(QRectF(x0, baseline - height, width, 1.5), color)
                 left = max(x0, rect.left()) + 5
                 if x1 - left >= 30:
                     p.setFont(data_font(8))
@@ -1043,11 +1043,11 @@ class TimelineView(QWidget):
             p.drawLine(QPointF(x, inner.top()), QPointF(x, baseline))
         p.restore()
 
-    def _paint_switches(self, p, lane: Lane, rect: QRectF, inner: QRectF, colour: QColor) -> None:
+    def _paint_switches(self, p, lane: Lane, rect: QRectF, inner: QRectF, color: QColor) -> None:
         """ON spans as blocks; a column holding more than one switch at its ON fraction.
 
         Solid would draw a 10 Hz, 50 % train exactly like a lamp held on for
-        twenty seconds. Vectorised: a whole-session train is 30,000 segments,
+        twenty seconds. Vectorized: a whole-session train is 30,000 segments,
         and a fillRect plus an x_of_axis call for each cost ~60 ms a repaint.
         Spans >= 1 px draw individually; narrower pulses only as columns, and a
         column holding one lone pulse draws it solid, 1 px wide.
@@ -1061,14 +1061,14 @@ class TimelineView(QWidget):
         on = (x1 >= 0) & (x0 <= width) & (lane.values > 0)
         wide = on & (x1 - x0 >= 1)
         for a, b in zip(x0[wide], x1[wide], strict=True):
-            p.fillRect(QRectF(left + a, inner.top(), b - a, inner.height()), colour)
+            p.fillRect(QRectF(left + a, inner.top(), b - a, inner.height()), color)
         starts = x0[(x0 >= 0) & (x0 < width)].astype(int)
         switches = np.bincount(starts, minlength=width)
         pulses = np.bincount(np.clip(x0[on & ~wide], 0, width - 1).astype(int), minlength=width)
         lone = (pulses == 1) & (switches <= 2)  # one pulse's own rise and fall
         busy = (switches > 1) & ~lone
         for column in np.flatnonzero((pulses > 0) & ~busy):
-            p.fillRect(QRectF(left + column, inner.top(), 1.0, inner.height()), colour)
+            p.fillRect(QRectF(left + column, inner.top(), 1.0, inner.height()), color)
         if not busy.any():
             return
         coverage = _column_coverage(x0[on], x1[on], width)
@@ -1077,7 +1077,7 @@ class TimelineView(QWidget):
             x = QRectF(left + column, inner.top(), 1.0, inner.height())
             p.fillRect(x, background)
             if coverage[column] > 0:
-                p.fillRect(x, colors.qcolor_with_alpha(colour, float(coverage[column])))
+                p.fillRect(x, colors.qcolor_with_alpha(color, float(coverage[column])))
 
     def _paint_pup(self, p: QPainter, row: Row, rect: QRectF) -> None:
         """One pup's state per frame, with a ▼ where it was retrieved.
@@ -1231,12 +1231,12 @@ class TimelineView(QWidget):
                 continue
             if row.height < 14:
                 continue
-            # A long behaviour name ran over the lane's own title.
+            # A long behavior name ran over the lane's own title.
             text = _fit_value(metrics, text, dot is not None)
             width = metrics.horizontalAdvance(text) + 12 + (10 if dot is not None else 0)
             chip = QRectF(HEADER_W - 8 - width, row.top + (row.height - 16) / 2, width, 16)
             tone = (
-                self._row_colour(row)
+                self._row_color(row)
                 if active and row.kind == "hardware"
                 else QColor(colors.TEXT_MUTED)
             )
@@ -1259,7 +1259,7 @@ class TimelineView(QWidget):
     def _paint_selection(self, p: QPainter) -> None:
         """Shade what is EXCLUDED, never tint what is chosen.
 
-        Tinting the selection dragged every behaviour inside it toward the
+        Tinting the selection dragged every behavior inside it toward the
         accent -- and the usual selection is the whole session.
         """
         if self._selection is None or self._vp is None:
@@ -1286,8 +1286,8 @@ class TimelineView(QWidget):
         x = self.x_of_frame(self._frame)
         if not HEADER_W <= x <= self.width():
             return
-        colour = QColor(colors.PLAYHEAD)
-        p.setPen(QPen(colour, 1.5))
+        color = QColor(colors.PLAYHEAD)
+        p.setPen(QPen(color, 1.5))
         p.drawLine(QPointF(x, 0), QPointF(x, self.height()))
         head = QPainterPath()
         head.moveTo(x - 6, 0)
@@ -1295,7 +1295,7 @@ class TimelineView(QWidget):
         head.lineTo(x, 9)
         head.closeSubpath()
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        p.fillPath(head, colour)
+        p.fillPath(head, color)
 
     # ------------------------------------------------------------------
     # input

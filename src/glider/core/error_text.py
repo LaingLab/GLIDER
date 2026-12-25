@@ -2,7 +2,7 @@
 
 Every error dialog should say what failed, why, and what to do next, and none
 should show a bare ``str(e)``. :func:`describe_failure` builds that text from
-a sentence naming the failed action and the exception. It recognises the
+a sentence naming the failed action and the exception. It recognizes the
 failures users meet most -- a serial port that is busy or missing, a camera
 that will not open, FFmpeg not installed, a model file that is gone, an
 optional extra that is not installed -- and gives a concrete next step for
@@ -160,7 +160,7 @@ def describe_failure(
         what: The failed action as a sentence, e.g. "Could not connect to arduino_1".
         exc: The exception (or a reason already worded for users), if any.
         next_step: What the user should do, when the caller knows better
-            than the generic advice. A recognised error's own advice wins.
+            than the generic advice. A recognized error's own advice wins.
     """
     what = what.rstrip(".")
     why = None

@@ -1,10 +1,10 @@
-"""Choose frames worth labelling and write them into a project.
+"""Choose frames worth labeling and write them into a project.
 
 Evenly spaced frames are the simple choice, but a session is mostly a mouse
 sitting still, so most of them look alike. ``"diverse"`` reads a larger evenly
 spaced pool and keeps the frames that differ most from those already chosen
-(farthest-point sampling on small greyscale thumbnails), which is what a
-labeller would pick by hand: rearing, grooming, turning, near each wall.
+(farthest-point sampling on small grayscale thumbnails), which is what a
+labeler would pick by hand: rearing, grooming, turning, near each wall.
 """
 
 from __future__ import annotations
@@ -79,9 +79,9 @@ def diverse_indices(thumbs: np.ndarray, indices: list[int], n: int, seed: int = 
 
 
 def _thumbnail(frame: np.ndarray) -> np.ndarray:
-    grey = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame
-    small = cv2.resize(grey, (_THUMB, _THUMB), interpolation=cv2.INTER_AREA).astype(np.float32)
-    # Normalise brightness so a light flicker does not count as a new posture.
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame
+    small = cv2.resize(gray, (_THUMB, _THUMB), interpolation=cv2.INTER_AREA).astype(np.float32)
+    # Normalize brightness so a light flicker does not count as a new posture.
     small -= small.mean()
     norm = float(np.linalg.norm(small))
     return (small / norm if norm > 0 else small).ravel()

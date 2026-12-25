@@ -102,7 +102,7 @@ def test_save_as_preset_syncs_live_settings_first(window, monkeypatch):
 
 
 def test_new_preset_prompts_to_save_once(window, tmp_path, monkeypatch):
-    answers = iter([True, False])  # a second prompt would be cancelled
+    answers = iter([True, False])  # a second prompt would be canceled
     asked = []
     monkeypatch.setattr(window, "_check_save", lambda: asked.append(1) or next(answers))
     window._on_new_preset()

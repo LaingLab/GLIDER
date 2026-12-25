@@ -269,7 +269,7 @@ class NodeEditorController(QObject):
         * a bound device: its name, so a graph says which LED or pump each
           node drives without clicking through them;
         * a node that needs a device and has none: "No device", as a warning;
-        * Behavior Input: which behaviour (and animal) it watches.
+        * Behavior Input: which behavior (and animal) it watches.
         """
         session = self._session
         state = config.state or {}
@@ -344,7 +344,7 @@ class NodeEditorController(QObject):
         return choices
 
     def _box_color_of(self, config):
-        """A boxed Start node's colour, or None for any other node."""
+        """A boxed Start node's color, or None for any other node."""
         if config.node_type != "StartExperiment":
             return None
         from glider.core.flow_engine import session_box_names
@@ -933,7 +933,7 @@ class NodeEditorController(QObject):
                 "Leave empty for one box. To run several boxes at once, add a Start "
                 "for each box and name each one. Each box records its own session "
                 "(video, data, events) into a folder named for it, and nodes light "
-                "up in their box's colour."
+                "up in their box's color."
             )
             info_label.setWordWrap(True)
             info_label.setProperty("textRole", "muted")
@@ -1700,7 +1700,7 @@ class NodeEditorController(QObject):
         if session:
             session.update_node_state(node_id, {prop_name: value})
             logger.info(f"Node {node_id} property '{prop_name}' changed to: {value}")
-            # A box name changes every Start's colour and warning, not just this one's.
+            # A box name changes every Start's color and warning, not just this one's.
             self.refresh_node_subtitles(None if prop_name == "box" else node_id)
 
             if prop_name == "function_name":

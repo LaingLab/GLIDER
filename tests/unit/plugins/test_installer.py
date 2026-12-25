@@ -145,7 +145,7 @@ async def test_the_version_gate(spec, version, ok):
 
 
 # ---------------------------------------------------------------------------
-# A catalogue entry the maintainer got wrong.
+# A catalog entry the maintainer got wrong.
 #
 # The index comes over the network and nothing validates its fields, so a
 # malformed `glider_requires` is data arriving from outside -- not a programming
@@ -381,17 +381,17 @@ async def test_the_real_detectors_agree_with_this_interpreter():
     assert _pip_is_importable() is (importlib.util.find_spec("pip") is not None)
 
 
-# --- catalogue-declared direct requirements ---------------------------------
+# --- catalog-declared direct requirements ---------------------------------
 #
 # glider-harp depends on harp-protocol>=0.5.0rc1, and 0.5.0 is pre-release-only
-# upstream. pip honours a pre-release marker wherever it appears (PEP 440); uv
-# honours it only on a DIRECT requirement, so as a transitive dependency the
+# upstream. pip honors a pre-release marker wherever it appears (PEP 440); uv
+# honors it only on a DIRECT requirement, so as a transitive dependency the
 # resolve fails on every uv-built environment -- which is the documented GLIDER
-# setup. The catalogue entry names the requirement and the installer passes it
+# setup. The catalog entry names the requirement and the installer passes it
 # directly, which flips uv's policy for exactly that package and nothing else.
 
 
-def test_catalogue_requirements_are_passed_directly_to_pip():
+def test_catalog_requirements_are_passed_directly_to_pip():
     cmd = installer_command(
         "glider-harp",
         requirements=("harp-protocol>=0.5.0rc1,<0.6",),
@@ -409,7 +409,7 @@ def test_catalogue_requirements_are_passed_directly_to_pip():
     ]
 
 
-def test_catalogue_requirements_are_passed_directly_to_uv():
+def test_catalog_requirements_are_passed_directly_to_uv():
     cmd = installer_command(
         "glider-harp",
         requirements=("harp-protocol>=0.5.0rc1,<0.6",),
@@ -457,11 +457,11 @@ async def test_an_entry_without_requirements_is_unchanged():
 
 
 def test_a_prerelease_pin_is_named_directly_and_nothing_else_is():
-    """The catalogue's `requirements` field holds up exactly one thing.
+    """The catalog's `requirements` field holds up exactly one thing.
 
-    uv honours a pre-release marker only on a *direct* requirement, so a plugin
+    uv honors a pre-release marker only on a *direct* requirement, so a plugin
     whose dependency pins a pre-release installs under pip and fails under uv
-    unless the catalogue names that pin itself. glider-harp needed this while
+    unless the catalog names that pin itself. glider-harp needed this while
     it pinned `harp-protocol>=0.5.0rc1`.
 
     It no longer does: 0.5.0 final shipped, and the pin moved to `>=0.5.0`. The
@@ -494,19 +494,19 @@ def test_a_prerelease_pin_is_named_directly_and_nothing_else_is():
 
         assert needed <= listed, (
             f"{entry['name']} depends on a pre-release {sorted(needed - listed)}, which "
-            "uv will refuse unless the catalogue names it directly"
+            "uv will refuse unless the catalog names it directly"
         )
         assert listed <= needed, (
-            f"{entry['name']} lists {sorted(listed - needed)} in the catalogue, but the "
+            f"{entry['name']} lists {sorted(listed - needed)} in the catalog, but the "
             "field is only for pre-release pins -- a stale copy re-permits versions the "
             "plugin has since excluded, and a copy without its environment markers "
             "installs on platforms the plugin excluded"
         )
 
 
-# --- argv injection through catalogue tokens ---------------------------------
+# --- argv injection through catalog tokens ---------------------------------
 #
-# `installer_command` splices `package` and the catalogue `requirements`
+# `installer_command` splices `package` and the catalog `requirements`
 # straight into pip/uv argv, so any token starting with `-` becomes an
 # installer OPTION, not a package: a poisoned index entry (or the
 # user-writable plugin_index.json cache, trusted at the same level) turns the
@@ -563,7 +563,7 @@ def test_the_uv_shape_is_guarded_too():
         )
 
 
-def test_the_refusal_names_the_token_and_blames_the_catalogue():
+def test_the_refusal_names_the_token_and_blames_the_catalog():
     with pytest.raises(MalformedEntryError) as excinfo:
         installer_command(
             "glider-harp",
@@ -573,7 +573,7 @@ def test_the_refusal_names_the_token_and_blames_the_catalogue():
         )
 
     assert "'--pre'" in str(excinfo.value)
-    assert "catalogue entry is malformed" in str(excinfo.value)
+    assert "catalog entry is malformed" in str(excinfo.value)
 
 
 async def test_a_poisoned_requirement_reaches_install_as_a_refusal_not_a_crash():

@@ -296,7 +296,7 @@ def test_without_runner_reads_a_device_still_gets_one_read_row(qtbot):
     assert reads == [("pod", "read_hcho")]
 
 
-def test_each_declared_read_gets_its_own_labelled_row(qtbot):
+def test_each_declared_read_gets_its_own_labeled_row(qtbot):
     dev = _sensor_dev({"read_hcho": "Read HCHO (mV)", "read_beam": "Read beam (mV)"})
     w = _controls({"pod": dev})
     qtbot.addWidget(w)
@@ -313,7 +313,7 @@ def test_each_declared_read_gets_its_own_labelled_row(qtbot):
     assert w._value_labels[("pod", "read_hcho")].text() == "—"
 
 
-def test_a_list_of_reads_is_labelled_from_the_action_names(qtbot):
+def test_a_list_of_reads_is_labeled_from_the_action_names(qtbot):
     dev = _sensor_dev(["read_hcho", "read_beam"])
     w = _controls({"pod": dev})
     qtbot.addWidget(w)

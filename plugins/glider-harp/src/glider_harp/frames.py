@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from harp.protocol import HarpMessage, HarpParseError, MessageType, PayloadType
 
-# Payload-type byte bit signalling that a timestamp precedes the payload.
+# Payload-type byte bit signaling that a timestamp precedes the payload.
 _TIMESTAMP_FLAG = 0x10
 
 # Offset of the payload-type byte within the frame header.
@@ -206,7 +206,7 @@ class FrameSplitter:
       but were corrupt. This is the count that means "bad cable", as distinct
       from the framing noise below. Counted once per corrupt frame, not once
       per read, and only while framing is held: a burst of garbage that never
-      resynchronises registers one error, because the splitter cannot know how
+      resynchronizes registers one error, because the splitter cannot know how
       many frames were in it.
     * ``resyncs`` -- times framing was lost and had to be recovered.
     * ``bytes_discarded`` -- bytes thrown away without ever forming a frame.

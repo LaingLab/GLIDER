@@ -165,7 +165,7 @@ class ApplyWorker(_BaseWorker):
 
     ``speed_opts`` carries the optional freeze/dart axis — ``freeze_mm_s`` /
     ``dart_mm_s`` plus a ``calibration_master`` or ``px_per_mm`` to convert
-    them. Empty leaves the axis off, which is the pre-existing behaviour.
+    them. Empty leaves the axis off, which is the pre-existing behavior.
 
     ``predict_every`` is the classifier cadence in tracked frames: 3 (the
     pipeline default) samples the model at ~10 Hz on 30 fps video, 1 gives a
@@ -206,7 +206,7 @@ class ApplyWorker(_BaseWorker):
         # None for both = leave the pipeline defaults as the single source of
         # truth, exactly as predict_every does below.
         self._smooth_window = smooth_window
-        # Centred vote over the finished predictions. Offline-only, and worth
+        # Centered vote over the finished predictions. Offline-only, and worth
         # 0.780 -> 0.823 macro F1 on held-out data, so the Apply tab turns it
         # on by default -- scoring a recording is precisely the case where
         # reading the frames after each one is free and correct.

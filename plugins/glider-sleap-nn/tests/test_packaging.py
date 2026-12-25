@@ -72,7 +72,7 @@ async def test_the_converter_is_attributed_to_this_plugin(loaded):
     assert plugin_components("pose").get(EXPECTED_NAME) == "glider_sleap_nn"
 
 
-async def test_core_recognises_a_sleap_nn_folder(loaded, tmp_path):
+async def test_core_recognizes_a_sleap_nn_folder(loaded, tmp_path):
     """The end of the chain: installing the plugin is the whole difference
     between core seeing a sleap-nn folder and core seeing a folder."""
     folder = _sleap_nn_dir(tmp_path)

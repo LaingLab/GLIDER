@@ -61,7 +61,7 @@ def test_an_extra_never_installed_is_not_a_failure(capsys, monkeypatch):
 
 
 def test_a_half_installed_stack_is_a_failure(capsys, monkeypatch):
-    """hdbscan going missing from a bundle greyed out the whole Behavior menu."""
+    """hdbscan going missing from a bundle grayed out the whole Behavior menu."""
     missing = ModuleNotFoundError("No module named 'hdbscan'", name="hdbscan")
     monkeypatch.setattr("importlib.import_module", _imports_except({"hdbscan": missing}))
     assert run_doctor() == 1

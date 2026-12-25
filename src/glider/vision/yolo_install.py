@@ -68,7 +68,7 @@ def is_ultralytics_available(*, use_cache: bool = True) -> bool:
 
     Uses :func:`importlib.util.find_spec` rather than a bare ``import`` so
     we don't pay the cost of actually loading torch just to answer a yes/no
-    question. The result is memoised across the process; pass
+    question. The result is memoized across the process; pass
     ``use_cache=False`` to force a re-check after a fresh install.
     """
     global _cached_available

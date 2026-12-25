@@ -3,7 +3,7 @@
 A YOLO segmentation model read exactly like a pose model whose keypoint count
 could not be read, and a batch run with made-up bodypart names finished
 "successfully" with a CSV of nothing but NaN. These cover the task being
-recorded, the one point (mask centroid or box centre) being tracked, and the
+recorded, the one point (mask centroid or box center) being tracked, and the
 batch and arena gate accepting one-point output.
 """
 
@@ -122,7 +122,7 @@ def test_point_names_default_to_centroid_and_refuse_a_skeleton():
 # --------------------------------------------------------------------------
 
 
-def test_the_point_is_the_mask_centroid_not_the_box_centre():
+def test_the_point_is_the_mask_centroid_not_the_box_center():
     # The mask fills only the box's left half, so the two must differ.
     result = FakeSegResult([(200, 150, 200, 100, 0.9)], outlines=[_square(100, 100, 100)])
     point = as_point_result(result)
@@ -130,7 +130,7 @@ def test_the_point_is_the_mask_centroid_not_the_box_centre():
     assert np.allclose(point.keypoints.conf.cpu().numpy(), [[0.9]])
 
 
-def test_an_empty_mask_falls_back_to_the_box_centre():
+def test_an_empty_mask_falls_back_to_the_box_center():
     result = FakeSegResult(
         [(200, 150, 200, 100, 0.9), (450, 350, 100, 100, 0.6)],
         outlines=[_square(100, 100, 100), np.zeros((0, 2))],
@@ -139,7 +139,7 @@ def test_an_empty_mask_falls_back_to_the_box_centre():
     assert np.allclose(xy[1, 0], (450, 350))
 
 
-def test_a_detection_model_uses_the_box_centre():
+def test_a_detection_model_uses_the_box_center():
     xy = as_point_result(FakeSegResult([(200, 150, 200, 100, 0.9)])).keypoints.xy
     assert np.allclose(xy.cpu().numpy()[0, 0], (200, 150))
 
@@ -219,7 +219,7 @@ def test_a_segmentation_model_tracks_its_centroid(stub_ultralytics, tmp_path):
     assert "body_size" not in pose.metadata
 
 
-def test_a_detection_model_tracks_its_box_centre(stub_ultralytics, tmp_path):
+def test_a_detection_model_tracks_its_box_center(stub_ultralytics, tmp_path):
     frames = [FakeSegResult([(100 + i, 100, 40, 20, 0.7)]) for i in range(10)]
     stub_ultralytics.YOLO = _yolo("detect", frames)
     pose = _infer(tmp_path, names=[CENTROID])  # task read off the checkpoint
@@ -268,8 +268,8 @@ def test_two_animals_from_a_segmentation_model(monkeypatch):
         task="segment",
     )
     assert tracks.keypoint_names == [CENTROID]
-    centres = sorted(tuple(tracks[s].xy[0, 0]) for s in tracks)
-    assert np.allclose(centres, [(100, 100), (400, 300)])
+    centers = sorted(tuple(tracks[s].xy[0, 0]) for s in tracks)
+    assert np.allclose(centers, [(100, 100), (400, 300)])
     assert tracks[0].metadata["tracked_point"]["task"] == "segment"
 
 

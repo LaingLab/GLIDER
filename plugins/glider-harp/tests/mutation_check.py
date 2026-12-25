@@ -33,7 +33,7 @@ tool edits the files it is measuring, and restores each one from a ``finally``
 or a Ctrl-C therefore leaves a mutant on disk, in a source file, looking like
 an ordinary edit. That has already happened once: an interrupted run left
 ``start()``'s thread-start guard removed, and the only thing that caught it was
-an unrelated test failing afterwards. It is the one failure mode of this
+an unrelated test failing afterward. It is the one failure mode of this
 technique that damages the artifact rather than merely wasting a run, and it is
 invisible in the tool's own output, because the tool is no longer running.
 
@@ -66,7 +66,7 @@ Three categories, tallied separately, because one number over all of them would
 say less than it appears to:
 
 * plain -- must be killed, and a kill is ordinary evidence that a test pins the
-  behaviour.
+  behavior.
 * ``EQUIVALENT:`` -- provably unkillable, asserted to survive (above).
 * ``RACE-WINDOW:`` -- the two lock mutants. These are killed **only because the
   mutant itself inserts a ``time.sleep`` into the window it opens**. With the
@@ -345,7 +345,7 @@ READER_MUTANTS: list[tuple[str, str, str]] = [
         "signed=True",
     ),
     (
-        "only one signed width is recognised, so the others decode unsigned",
+        "only one signed width is recognized, so the others decode unsigned",
         '_SIGNED_TYPES = frozenset({"S8", "S16", "S32", "S64"})',
         '_SIGNED_TYPES = frozenset({"S8"})',
     ),
@@ -584,7 +584,7 @@ READER_MUTANTS: list[tuple[str, str, str]] = [
         "        if False:",
     ),
     (
-        # columns() == [] reads to DataRecorder as single-column behaviour: it
+        # columns() == [] reads to DataRecorder as single-column behavior: it
         # emits "{device_id}:{device_type}" and then looks the device type up
         # in the state dict, so every row gets an empty cell.
         "an empty register map is accepted",
@@ -1263,7 +1263,7 @@ DERIVATION_MUTANTS: list[tuple[str, str, str]] = [
         "        return result",
     ),
     (
-        "a profile is required, so an unrecognised device has no actions either",
+        "a profile is required, so an unrecognized device has no actions either",
         NO_PROFILE,
         "    if not profile:\n        return Derived()",
     ),
@@ -1565,7 +1565,7 @@ DERIVATION_MUTANTS: list[tuple[str, str, str]] = [
     ),
     (
         # Without it RegisterCache has no type for anything and decodes every
-        # payload unsigned, which is exactly the behaviour the widened gate
+        # payload unsigned, which is exactly the behavior the widened gate
         # stopped being safe.
         "the declared type of a recorded register is never carried",
         '        result.recorded_types[address] = str(by_name[register].get("type"))',
@@ -1964,7 +1964,7 @@ DEVICE_MUTANTS: list[tuple[str, str, str]] = [
     ),
     (
         # None and [] are not the same answer. DataRecorder reads [] as
-        # single-column behaviour and then looks the device *type* up in a dict
+        # single-column behavior and then looks the device *type* up in a dict
         # keyed by columns, so every row gets an empty cell.
         "state_columns() returns [] rather than None when nothing is recorded",
         "        return _columns_for_recorded(recorded) if recorded else None",
@@ -2084,7 +2084,7 @@ DEVICE_MUTANTS: list[tuple[str, str, str]] = [
     (
         # CancelledError is a BaseException, so a bare except with no finally
         # skips the close entirely and leaves a handle nothing can reopen.
-        "a cancelled shutdown never releases the port",
+        "a canceled shutdown never releases the port",
         "        finally:",
         "        else:",
     ),
@@ -2290,7 +2290,7 @@ def run_tests() -> subprocess.CompletedProcess[str]:
 
 
 def run_suite(target: Path, mutants: list[tuple[str, str, str]], unexpected: list[str]) -> None:
-    """Apply every mutant to ``target`` in turn, restoring it afterwards."""
+    """Apply every mutant to ``target`` in turn, restoring it afterward."""
     original = target.read_text(encoding="utf-8")
     print(f"--- {target.name} ---")
     try:

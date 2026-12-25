@@ -1,4 +1,4 @@
-"""Per-animal live behaviour: one classifier stream per named animal.
+"""Per-animal live behavior: one classifier stream per named animal.
 
 With identity on, the CV processor's tracker already hands back each named
 animal's keypoints every frame, so ``AnimalBehaviorClassifiers`` runs the same

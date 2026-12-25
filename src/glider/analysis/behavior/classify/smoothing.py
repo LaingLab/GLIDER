@@ -2,7 +2,7 @@
 
 The classifier emits one label per prediction tick; adjacent ticks are
 independent, so the raw stream flickers between classes. Smoothing commits
-the most-common label over a window, which stabilises the overlay, the
+the most-common label over a window, which stabilizes the overlay, the
 output video, and the ethogram CSV identically (it sits at the single point
 where labels are committed).
 
@@ -13,10 +13,10 @@ is for scoring a finished recording, where the frames after a given one are
 already on disk and refusing to look at them buys nothing.
 
 The difference is not cosmetic. Measured on eight held-out sessions against
-a 4-class model, macro F1 went 0.780 raw -> 0.797 causal -> 0.823 centred,
+a 4-class model, macro F1 went 0.780 raw -> 0.797 causal -> 0.823 centered,
 and on transition frames causal scored *below* raw (0.743 vs 0.756): a
 causal vote lags by half its window, so at every bout boundary it spends
-that long still reporting the previous behavior. A centred vote is
+that long still reporting the previous behavior. A centered vote is
 symmetric about the frame and has no lag to pay.
 
 Pure and dependency-free — no Qt / cv2 / threads — so it's unit-tested
@@ -68,7 +68,7 @@ class MajorityVoteSmoother:
 #: plateau from 21 to 31 -- flat enough that the exact value does not matter,
 #: which is what makes "roughly one bout" a defensible default rather than a
 #: number tuned against a test set. Past ~37 it falls away as real bouts start
-#: being absorbed by their neighbours.
+#: being absorbed by their neighbors.
 DEFAULT_OFFLINE_WINDOW = 25
 
 
@@ -78,7 +78,7 @@ def centered_majority_vote(
     *,
     blank: str = "",
 ) -> list[str]:
-    """Majority vote over a window centred on each label. Offline only.
+    """Majority vote over a window centered on each label. Offline only.
 
     Scoring a recording that already exists is not a streaming problem: the
     frames after frame *i* are on disk, and a causal vote that ignores them
@@ -91,7 +91,7 @@ def centered_majority_vote(
     become whatever surrounded it. ``window <= 1`` is pass-through.
 
     Erasing bouts shorter than the window is the obvious hazard, and on
-    held-out data it did not materialise: predicted bout counts fell towards
+    held-out data it did not materialize: predicted bout counts fell toward
     the true ones (117 investigate bouts -> 73, against 59 real) while
     recall at 50% overlap held, because what the vote removes is flicker
     rather than short bouts.
@@ -105,7 +105,7 @@ def centered_majority_vote(
         if raw == blank:
             continue
         # Read from `labels`, never from `out`: voting on already-smoothed
-        # neighbours would let one decision propagate along the whole
+        # neighbors would let one decision propagate along the whole
         # recording instead of each frame seeing the model's own output.
         seg = [lab for lab in labels[max(0, i - half) : i + half + 1] if lab != blank]
         if seg:

@@ -11,7 +11,7 @@ and neither needs a display.
 
 Everything here is in **flow-relative milliseconds** — t=0 is
 StartExperiment, matching what an analyst already reasons in. Events that
-predate flow start (device initialisation, which is exactly when a rig is
+predate flow start (device initialization, which is exactly when a rig is
 most likely to be left in the wrong state) carry negative times and are
 drawn rather than clipped.
 """
@@ -136,7 +136,7 @@ def build_frame_map(session: Session, flow_offset_ms: float = 0.0) -> FrameMap |
         if len(ms) and not rising.all():
             logger.warning(
                 "tracking elapsed_ms steps backwards at %d frame(s); timing those "
-                "frames from their neighbours",
+                "frames from their neighbors",
                 int((~rising).sum()),
             )
             frames, ms = frames[rising], ms[rising]
@@ -164,7 +164,7 @@ def build_frame_map(session: Session, flow_offset_ms: float = 0.0) -> FrameMap |
 
 
 #: Full-scale value per pin type, for turning a written value into a bar
-#: height. Normalising by each lane's own observed maximum instead would be
+#: height. Normalizing by each lane's own observed maximum instead would be
 #: marginally cheaper and would draw a PWM that never exceeded 10 as full
 #: brightness — same amount of code, wrong picture.
 _PIN_FULL_SCALE = {
@@ -204,7 +204,7 @@ class Lane:
     markers: list[Marker]
     pin_type: str = ""
     # "input" when the device reported changes (input_change rows), so the
-    # timeline can colour what the rig *sensed* apart from what it *drove*.
+    # timeline can color what the rig *sensed* apart from what it *drove*.
     direction: str = "output"
 
     @cached_property
@@ -383,13 +383,13 @@ def hardware_lanes(
 
 @dataclass(frozen=True)
 class BehaviorLane:
-    """Per-frame behaviour labels, and where they came from.
+    """Per-frame behavior labels, and where they came from.
 
     Deliberately not converted to :class:`Segment` runs. The bar resolves
-    behaviour per *pixel column* by majority rather than drawing one rect
+    behavior per *pixel column* by majority rather than drawing one rect
     per run, because a five-minute session holds ~9000 rows against ~2000
     pixels and sub-pixel rects blend by coverage — which is what made
-    every colour on the old bar an average of several behaviours.
+    every color on the old bar an average of several behaviors.
     """
 
     source: str  # "ethogram" | "tracking"
@@ -445,10 +445,10 @@ def build_timeline(session: Session | None, view: SessionView | None = None) -> 
     Args:
         session: A loaded recording, or None for an ethogram-only view.
         view: An optional :class:`~glider.analysis.behavior.session_view.SessionView`,
-            contributing the classifier ethogram as its own behaviour lane.
+            contributing the classifier ethogram as its own behavior lane.
 
     A live recording carries ``behavioral_state`` in its tracking CSV and a
-    behaviour apply-run produces a classifier ethogram. These are different
+    behavior apply-run produces a classifier ethogram. These are different
     things at different quality, so when both are present they stay two
     lanes. Collapsing them would misrepresent provenance.
     """
@@ -624,7 +624,7 @@ def is_binary(lane: Lane) -> bool:
 
 
 def lane_role(lane: Lane) -> str:
-    """``"input"``, ``"motor"`` or ``"output"`` -- what colour the lane draws in."""
+    """``"input"``, ``"motor"`` or ``"output"`` -- what color the lane draws in."""
     if lane.direction == "input":
         return "input"
     if lane.pin_type in ("PWM", "SERVO"):

@@ -72,7 +72,7 @@ async def test_cancel_ends_the_wait_with_none():
     assert flow_clock.now() - start < 0.5
 
 
-async def test_cancelling_the_awaiting_task_withdraws_the_deadline():
+async def test_canceling_the_awaiting_task_withdraws_the_deadline():
     wait = flow_clock.wait_until(flow_clock.now() + 10.0)
     task = asyncio.ensure_future(wait._wait())
     await asyncio.sleep(0.01)

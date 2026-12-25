@@ -103,7 +103,7 @@ class FlowFunctionRunner:
 
         Returns ``True`` once the function has actually ended. If it exceeds
         ``timeout`` it is reported unresponsive (``on_timeout`` fired), the run is
-        **cancelled**, and ``False`` is returned — a hung chain (a node that
+        **canceled**, and ``False`` is returned — a hung chain (a node that
         raised and stopped propagation, or hardware that went away mid-run) can
         never leave the caller awaiting forever. Also returns ``False`` when the
         start node is missing.
@@ -130,23 +130,23 @@ class FlowFunctionRunner:
                 done, _ = await asyncio.wait({run}, timeout=timeout)
                 if not done:
                     logger.warning(
-                        "FlowFunctionRunner: '%s' unresponsive after %ss — cancelling",
+                        "FlowFunctionRunner: '%s' unresponsive after %ss — canceling",
                         self._start_node_id,
                         timeout,
                     )
                     if on_timeout is not None:
                         on_timeout()
-                    return False  # cancelled in finally; caller regains control
+                    return False  # canceled in finally; caller regains control
                 if run.cancelled():
-                    # A graph reset cancelled the run out from under us.
-                    logger.info("FlowFunctionRunner: '%s' run cancelled", self._start_node_id)
+                    # A graph reset canceled the run out from under us.
+                    logger.info("FlowFunctionRunner: '%s' run canceled", self._start_node_id)
                     return False
                 run.result()  # surface a body exception rather than swallow it
                 logger.info("FlowFunctionRunner: function execution complete")
                 return True
             finally:
                 if not run.done():
-                    run.cancel()  # timeout / cancelled caller (New/Open) stops the body
+                    run.cancel()  # timeout / canceled caller (New/Open) stops the body
                     with contextlib.suppress(asyncio.CancelledError):
                         await run  # let cancellation unwind before releasing the lock
                 self._register_completion(None)

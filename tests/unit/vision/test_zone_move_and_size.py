@@ -44,7 +44,7 @@ class TestTranslateZone:
         # Size is preserved: the move is clipped, the zone is not squashed.
         assert zone.vertices[1][0] - zone.vertices[0][0] == pytest.approx(0.2)
 
-    def test_a_circle_keeps_its_centre_on_the_frame(self):
+    def test_a_circle_keeps_its_center_on_the_frame(self):
         zone = _zone(ZoneShape.CIRCLE, [(0.5, 0.5), (0.6, 0.5)])
         translate_zone(zone, 2.0, 0.0)
         assert zone.vertices[0][0] == pytest.approx(1.0)
@@ -78,7 +78,7 @@ class TestZoneAt:
 
 
 class TestSizedZone:
-    def test_rectangle_is_centred_and_sized_in_pixels(self):
+    def test_rectangle_is_centered_and_sized_in_pixels(self):
         verts = sized_zone_vertices(ZoneShape.RECTANGLE, (0.5, 0.5), 64, 48, (640, 480))
         (x1, y1), (x2, y2) = verts
         assert (x2 - x1) * 640 == pytest.approx(64)

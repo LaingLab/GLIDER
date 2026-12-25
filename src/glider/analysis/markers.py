@@ -51,8 +51,8 @@ SESSION_FILE = "review_markers.json"
 #: Ranges shared by every session, in the folder that was opened as a cohort.
 COHORT_FILE = "cohort_markers.json"
 VERSION = 1
-#: The colours a marker can be, by name; the GUI maps names to tokens. A
-#: fixed set, as Resolve's markers are: a colour is a category the user chose.
+#: The colors a marker can be, by name; the GUI maps names to tokens. A
+#: fixed set, as Resolve's markers are: a color is a category the user chose.
 SWATCHES = ("cyan", "blue", "violet", "pink", "red", "orange", "yellow", "green", "slate")
 _KINDS = ("point", "range")
 _ZERO = {"flow_start": "flow start", "video_start": "the first video frame"}
@@ -183,7 +183,7 @@ class Marker:
     def from_dict(cls, data: dict) -> Marker:
         """One saved marker. Raises on anything malformed.
 
-        An unknown colour is not malformed -- a later GLIDER may offer more --
+        An unknown color is not malformed -- a later GLIDER may offer more --
         so it loads as the default rather than refusing the whole file.
         """
         kind = str(data["kind"])

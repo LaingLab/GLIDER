@@ -253,10 +253,10 @@ class WaitForInputNode(GliderNode):
     PROPERTIES_SCHEMA = [
         {
             "key": "input_behavior",
-            "label": "Input behaviour",
+            "label": "Input behavior",
             "type": "str",
             "default": None,
-            "help": "Name of the bound device's input behaviour to wait on.",
+            "help": "Name of the bound device's input behavior to wait on.",
         },
         {
             "key": "timeout",
@@ -276,10 +276,10 @@ class WaitForInputNode(GliderNode):
         },
         {
             "key": "behavior_settings",
-            "label": "Behaviour settings",
+            "label": "Behavior settings",
             "type": "object",
             "default": {},
-            "help": "Per-behaviour settings, keyed by behaviour name.",
+            "help": "Per-behavior settings, keyed by behavior name.",
         },
         {
             "key": "threshold_mode",
@@ -292,7 +292,7 @@ class WaitForInputNode(GliderNode):
                 ["revolution", "Revolution (turns)"],
                 ["counts", "Move counts"],
             ],
-            "help": "Used when the bound device offers no input behaviours.",
+            "help": "Used when the bound device offers no input behaviors.",
         },
         {
             "key": "threshold",

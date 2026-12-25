@@ -1,7 +1,7 @@
 """Cohort-wide freeze/dart thresholds.
 
 Per-video percentiles are circular in a treatment study: a drugged animal that
-moves less gets a lower darting threshold, normalising away the effect. These
+moves less gets a lower darting threshold, normalizing away the effect. These
 tests pin that one pooled set of cut-offs is produced instead.
 """
 
@@ -65,7 +65,7 @@ class TestSessionSpeeds:
         assert unit == PX_PER_FRAME
         assert speeds.size > 0 and np.all(np.isfinite(speeds))
 
-    def test_a_scale_and_rate_give_centimetres_per_second(self, tmp_path):
+    def test_a_scale_and_rate_give_centimeters_per_second(self, tmp_path):
         csv = _pose_csv(tmp_path / "aDLC_m.csv")
         px, _ = session_speeds(csv)
         cm, unit = session_speeds(csv, px_per_mm=4.0, fps=30.0)
@@ -102,7 +102,7 @@ class TestPooling:
         assert cohort.n_samples > 0
         assert sorted(cohort.sources) == ["aDLC_m.csv", "bDLC_m.csv"]
 
-    def test_pools_in_centimetres_when_every_session_is_calibrated(self, tmp_path):
+    def test_pools_in_centimeters_when_every_session_is_calibrated(self, tmp_path):
         a = _pose_csv(tmp_path / "aDLC_m.csv")
         b = _pose_csv(tmp_path / "bDLC_m.csv", seed=3)
         cohort = compute_cohort_thresholds([a, b], px_per_mm=4.0, fps=30.0)
@@ -219,7 +219,7 @@ class TestApplyingToOneVideo:
             n_samples=100,
         )
 
-    def test_centimetre_thresholds_convert_through_this_videos_geometry(self):
+    def test_centimeter_thresholds_convert_through_this_videos_geometry(self):
         # 1 cm/s at 3 px/mm and 30 fps = 10 mm/s * 3 / 30 = 1 px/frame.
         freeze, dart = self._cm().to_px_per_frame(px_per_mm=3.0, fps=30.0)
         assert freeze == pytest.approx(1.0)
@@ -231,7 +231,7 @@ class TestApplyingToOneVideo:
         b = self._cm().to_px_per_frame(px_per_mm=6.0, fps=30.0)
         assert b[1] == pytest.approx(a[1] * 2)
 
-    def test_centimetre_thresholds_without_a_scale_fail_loudly(self):
+    def test_centimeter_thresholds_without_a_scale_fail_loudly(self):
         with pytest.raises(CohortSpeedError, match="pixel scale"):
             self._cm().to_px_per_frame(px_per_mm=None, fps=30.0)
 
@@ -280,7 +280,7 @@ class TestCostAndProgress:
         assert [(d, t) for d, t, _ in seen] == [(1, 2), (2, 2)]
         assert seen[0][2] == "aDLC_m.csv"
 
-    def test_calibrated_pooling_still_lands_in_centimetres(self, tmp_path):
+    def test_calibrated_pooling_still_lands_in_centimeters(self, tmp_path):
         """The single-pass rewrite scales after reading rather than during."""
         a = _pose_csv(tmp_path / "aDLC_m.csv", n=60)
         px = compute_cohort_thresholds([a])
@@ -291,7 +291,7 @@ class TestCostAndProgress:
 
 
 class TestPoolingOnlyAWindow:
-    """Thresholds describe the behaviour they are applied to.
+    """Thresholds describe the behavior they are applied to.
 
     A run that scores minutes 2-7 thresholded against the whole recording is
     not a rounding difference: on a real 30-animal cohort the freezing cut-off

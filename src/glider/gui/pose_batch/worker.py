@@ -60,7 +60,7 @@ class PoseBatchWorker(QObject):
         self._require_gpu = require_gpu
         self._overwrite = overwrite
         self._filtering = filtering
-        # Centre zones per video, when arenas have been drawn. Scored from the
+        # Center zones per video, when arenas have been drawn. Scored from the
         # track as each video finishes, so no second pass over the video.
         self._zones = zones or {}
         # Both halves of inference-time gating. ``arenas`` also re-ranks
@@ -112,7 +112,7 @@ class PoseBatchWorker(QObject):
         elif event.kind is kind.FAILED:
             self.log.emit(f"    FAILED: {event.message}")
         elif event.kind is kind.CANCELLED:
-            self.log.emit("Cancelled.")
+            self.log.emit("Canceled.")
 
     def _on_frame(self, done: int, total: int) -> None:
         # perf_counter, not monotonic: on Windows monotonic ticks every 15.6 ms.

@@ -14,7 +14,7 @@ classifier (a plain label per frame, which is exactly what
 
 Freezing is the worked example, not a special case: the node compares the
 emitted label against a configured one, so any behavior the model was trained
-to recognise -- darting included -- drives hardware the same way. The tests at
+to recognize -- darting included -- drives hardware the same way. The tests at
 the bottom hold that open.
 """
 
@@ -239,7 +239,7 @@ async def test_the_warmup_label_does_not_stimulate(fake_bleak):
 async def test_any_behavior_in_the_model_can_trigger(fake_bleak, behavior):
     """Nothing about this is freezing-specific. The node compares the label the
     classifier emitted against the one it was configured with, so whatever the
-    model was trained to recognise can drive hardware -- darting included."""
+    model was trained to recognize can drive hardware -- darting included."""
     bus, engine, client = await _rig(fake_bleak, behavior=behavior)
     try:
         for i in range(MIN_FRAMES):

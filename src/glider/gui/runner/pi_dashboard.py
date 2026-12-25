@@ -3,7 +3,7 @@
 A vertical splitter, graph on top and a ``QTabWidget`` under it, the two
 starting at half the height each and resizable by the grip between them.
 It is layout only: the caller adds the real panels with ``add_tab`` and the
-colours come from ``touch.qss`` through the object names.
+colors come from ``touch.qss`` through the object names.
 """
 
 from __future__ import annotations

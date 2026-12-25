@@ -92,7 +92,7 @@ class _GlitchError(Exception):
 
     ``powered_down`` marks the timing glitch — the only kind that can have
     powered the chip down mid-frame and reset it to channel A / gain 128, and
-    therefore the only kind that needs a dummy re-prime read afterwards.
+    therefore the only kind that needs a dummy re-prime read afterward.
     """
 
     def __init__(self, message: str, powered_down: bool = False):
@@ -357,7 +357,7 @@ class HX711Device(BaseDevice):
 
         There is deliberately no power-down step. Driving PD_SCK high for
         >60 us powers the chip down, but ``close()`` releases the pin straight
-        afterwards and PD_SCK has no pull on typical breakouts — the line
+        afterward and PD_SCK has no pull on typical breakouts — the line
         floats, the (unlatched) power-down lapses, and the chip wakes right
         back up. The hold would be theater. Unlike the stepper's ENABLE line
         there is nothing to make safe: an HX711 is a milliamp ADC that

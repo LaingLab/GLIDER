@@ -5,7 +5,7 @@ registers under the *entry point's own name* while the module's own tables
 never run. Everything logged "Successfully loaded" and nothing worked. This
 suite is the equivalent check for the pose group: discover and load the way
 startup does, then ask core -- not this package -- whether a SLEAP folder is
-recognised.
+recognized.
 
 Requires the plugin to be installed (``uv pip install -e ./plugins/glider-sleap``),
 which is what CI does and what the README tells a developer to do.
@@ -84,7 +84,7 @@ async def test_the_converter_is_attributed_to_this_plugin(loaded):
     assert plugin_components("pose").get(EXPECTED_NAME) == "glider_sleap"
 
 
-async def test_core_recognises_a_sleap_folder_once_the_plugin_is_installed(loaded, tmp_path):
+async def test_core_recognizes_a_sleap_folder_once_the_plugin_is_installed(loaded, tmp_path):
     """The end of the chain: installing the plugin is the whole difference
     between core seeing a SLEAP folder and core seeing a folder."""
     folder = _sleap_dir(tmp_path)

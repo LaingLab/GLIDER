@@ -194,7 +194,7 @@ async def test_poll_rearms_a_device_stranded_at_reconnecting(fake_bleak):
     assert device.link_state is ConnectionState.RECONNECTING
 
     # Reproduce the stranding: the retry goes away, the state does not. A task
-    # cancelled before its first step never enters _reconnect_loop's body at
+    # canceled before its first step never enters _reconnect_loop's body at
     # all, so its `finally` never clears the handle either -- which is the
     # shape a create_task that never took leaves behind.
     device._reconnect_task.cancel()

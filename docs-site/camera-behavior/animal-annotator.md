@@ -8,7 +8,7 @@ Then you track your recordings with the result in
 Open it from **Tools → Animal Annotator**.
 
 !!! note "Training needs the vision extra"
-    Labelling works on any install. Training a model, and the **Auto** outline
+    Labeling works on any install. Training a model, and the **Auto** outline
     tool, need Ultralytics and PyTorch: `pip install glider[vision]`. Without
     them the window says so, and **Train Model…** stays off.
 
@@ -59,7 +59,7 @@ filter:
   checked on a session it never saw during training. The second video you add
   usually becomes the validation video.
 
-Training needs labelled frames in **both** train and validation. If you label
+Training needs labeled frames in **both** train and validation. If you label
 only the validation video, Train stops and names the videos to fix. Label some
 frames from a training video too, or select frames in the grid and move them
 with **Move to Train**.
@@ -67,7 +67,7 @@ with **Move to Train**.
 ## 4. Train
 
 **Train Model…** exports the dataset and trains a YOLO model in the background.
-You can keep labelling while it runs. The dialog shows the epoch and an
+You can keep labeling while it runs. The dialog shows the epoch and an
 estimate of the time left. The first run downloads the starting weights.
 
 Choose **Run on** carefully. **CPU** works everywhere but is much slower than a
@@ -81,4 +81,4 @@ with it already selected.
 
 - [Tracking](tracking.md): Batch Pose Tracking and its output files
 - [Pose models](pose-models.md): which model formats GLIDER runs
-- [Behavior Analysis](behavior.md): classify behaviour from the tracked keypoints
+- [Behavior Analysis](behavior.md): classify behavior from the tracked keypoints

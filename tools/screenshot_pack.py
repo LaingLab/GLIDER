@@ -14,7 +14,7 @@ throwaway folder, and any modal dialog a window tries to open is grabbed as a
 
 GLIDER has one theme. "light" and "dark" here are the *operating system's*
 palette under GLIDER's stylesheet: anything the stylesheet does not cover
-(an unstyled widget, a hard-coded colour, a matplotlib canvas) shows up as the
+(an unstyled widget, a hard-coded color, a matplotlib canvas) shows up as the
 difference between the two.
 
 Usage, from the repository root (Python 3.12)::
@@ -707,8 +707,8 @@ def apply_variant(app, variant: str) -> None:
             QPalette.ColorRole.ToolTipText: "#ffffff",
             QPalette.ColorRole.PlaceholderText: "#9d9d9d",
         }
-        for role, colour in roles.items():
-            pal.setColor(role, QColor(colour))
+        for role, color in roles.items():
+            pal.setColor(role, QColor(color))
     app.setPalette(pal)
 
 

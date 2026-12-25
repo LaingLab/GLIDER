@@ -82,7 +82,7 @@ SessionPair = tuple[Path, Path]
 FPS_REL_TOLERANCE = 0.02
 
 #: A class with fewer scored frames than this is reported but kept out of the
-#: macro average. Cross-validation showed why: a behaviour present in 4 of 34
+#: macro average. Cross-validation showed why: a behavior present in 4 of 34
 #: sessions scored 0.0 in the folds that held none of it and pulled the mean
 #: down by 0.06, measuring fold composition rather than the model. Shared by
 #: cross-validation and :mod:`~glider.analysis.behavior.evaluation` so both
@@ -267,7 +267,7 @@ def train_model(
         ``"balanced"``.
     include_background
         When True, frames that aren't covered by any annotation zone
-        are relabelled to ``background_class_name`` and used as
+        are relabeled to ``background_class_name`` and used as
         training data instead of being dropped. This lets the live
         model emit ``background`` for "nothing of interest" instead of
         force-classifying every frame into one of the named behaviors.
@@ -284,7 +284,7 @@ def train_model(
         the most-common annotated behavior — enough to teach the model
         what "no behavior" looks like without burying the named
         classes. Set to ``0`` to disable subsampling and keep every
-        background frame (legacy behaviour; usually a bad idea on
+        background frame (legacy behavior; usually a bad idea on
         long videos where background outweighs labels 100:1).
     holdout_sessions
         Optional list of ``(pose_csv, annotations_csv)`` pairs to use
@@ -325,7 +325,7 @@ def train_model(
         Positionally aligned with ``sessions``: entry *i* selects which
         animal's zones session *i* trains on, or ``None`` for every zone in
         that session's annotations CSV. ``None`` (default) preserves the
-        single-animal behaviour — every session sees every zone. A
+        single-animal behavior — every session sees every zone. A
         two-animal video becomes two sessions sharing one annotations
         CSV, differing only in this list. Does NOT apply to
         ``holdout_sessions`` — see ``holdout_individuals`` below;
@@ -336,7 +336,7 @@ def train_model(
         The ``individuals`` counterpart for ``holdout_sessions``: entry *i*
         selects the animal for holdout session *i*, positionally aligned
         with ``holdout_sessions`` and independent of ``individuals`` and its
-        length. ``None`` (default) is today's behaviour — every holdout
+        length. ``None`` (default) is today's behavior — every holdout
         session sees every zone.
     image_lane
         Add the image embedding of the animal crop beside the keypoint
@@ -465,7 +465,7 @@ def train_model(
         # Background rows (group -1 after subsampling) are split in
         # window-long blocks of their session -- otherwise the single group
         # -1 would force ALL of them to one side. Blocks rather than single
-        # frames: neighbouring background frames share most of their window,
+        # frames: neighboring background frames share most of their window,
         # and a per-frame split scatters test frames so densely that the
         # purge below would leave almost nothing to train on.
         eff_groups = g_kept.to_numpy().copy()
@@ -1188,7 +1188,7 @@ LANE_FIT_STRIDE = 5
 def _fit_image_lane(
     sessions: list[SessionPair], *, spec: FeatureSpec, fps: float, config: ImageLaneConfig
 ) -> ImageLaneArtifact:
-    """Fit the lane's standardisation + PCA on these (training) sessions."""
+    """Fit the lane's standardization + PCA on these (training) sessions."""
     from glider.analysis.behavior.image_lane import ImageLaneArtifact
 
     samples = []
@@ -1516,7 +1516,7 @@ def cross_validate_and_train(
         ]
 
     # Optional 3D embedding of the feature space, same contract as
-    # train_model: a visualisation add-on that must never cost the model. A
+    # train_model: a visualization add-on that must never cost the model. A
     # cross-validated bundle could not carry one at all before, so the Review
     # tab had nothing to render for exactly the runs worth reviewing.
     embedding_artifact = None
@@ -1630,7 +1630,7 @@ def _assemble_for_cv(
         # _assemble_sessions, which takes `individuals` and filters. So each
         # animal would be trained and scored against both animals' labels,
         # and with "fit a model on all sessions" ticked CrossValidateWorker
-        # writes that mislabelled bundle to disk. A loud refusal beats a
+        # writes that mislabeled bundle to disk. A loud refusal beats a
         # silent wrong number.
         raise ValueError(
             "cross-validation does not support a multi-animal session yet: "
@@ -1975,7 +1975,7 @@ def _clean_window_rows(
 ) -> np.ndarray:
     """Rows whose whole trailing feature window sits inside one bout.
 
-    The rolling window is causal: row *i*'s features summarise frames
+    The rolling window is causal: row *i*'s features summarize frames
     ``i-window+1 .. i``. For the first ``window-1`` frames of a bout that span
     still covers the *previous* behavior, so the model is asked to name a
     behavior from features that mostly describe a different one. Scoring those

@@ -124,7 +124,7 @@ def sidecar_for_config(config: dict) -> dict:
     """The ``glider_pose.json`` body for a sleap-nn training config.
 
     ``divide_by_255`` is deliberately absent here. Whether the exported graph
-    normalises its own input is a property of the traced graph rather than of
+    normalizes its own input is a property of the traced graph rather than of
     the config, so only the conversion can answer it -- see
     :func:`convert_sleap_nn_to_onnx`.
     """
@@ -182,7 +182,7 @@ def _needs_unit_range(onnx_path: Path, module, channels: int) -> bool:
         trace to be incorrect.
 
     That makes the answer a property of the *exported graph*, not of the module
-    -- the module still has the live branch and will happily normalise input
+    -- the module still has the live branch and will happily normalize input
     the frozen graph would pass straight through. So the graph is asked
     directly, with the module as the reference for what correct looks like:
     feed the graph a 0-255 frame both as-is and divided by 255, and keep
@@ -263,7 +263,7 @@ def convert_sleap_nn_to_onnx(model_dir: Path | str, *, opset: int = DEFAULT_OPSE
         # The checkpoint carries weights but not hyperparameters, so
         # reconstructing the network needs the whole training config threaded
         # back in as roughly twenty keyword arguments -- backbone, heads,
-        # scheduler, hard-keypoint mining, optimiser. Copying that list here
+        # scheduler, hard-keypoint mining, optimizer. Copying that list here
         # would mean re-copying it every time sleap-nn changed one.
         #
         # `_load_lightning_model` is private, which is the cost of this. The

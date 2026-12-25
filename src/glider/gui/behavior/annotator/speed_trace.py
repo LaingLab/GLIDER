@@ -1,8 +1,8 @@
 """Speed trace drawn under the trim bar, with the cohort's cut-offs on it.
 
-A labeller deciding "is this a dart?" is judging speed from a looping video
+A labeler deciding "is this a dart?" is judging speed from a looping video
 with nothing to compare against, while the scoring run applies a numeric
-cut-off the labeller cannot see. This puts the two side by side: the speed
+cut-off the labeler cannot see. This puts the two side by side: the speed
 over the same padded window the trim bar spans, the freeze/dart lines the
 cohort file carries, and a playhead following the loop.
 

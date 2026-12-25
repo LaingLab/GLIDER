@@ -227,7 +227,7 @@ def test_classifier_takes_its_names_from_the_backend(tiny_behavior_model):
 
 
 def test_backend_reporting_a_different_native_arity_is_rejected(tiny_behavior_model):
-    """A pose net whose head disagrees with the behaviour model must not run."""
+    """A pose net whose head disagrees with the behavior model must not run."""
     k = model_keypoint_count(tiny_behavior_model)
     names = [f"k{i}" for i in range(k)]
 

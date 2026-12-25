@@ -29,11 +29,11 @@ def test_signed_distance_outside_inside_and_missing():
     f = nest_field(_square(), W, H)
     d = f.at(np.array([[100.0, 40.0], [40.0, 40.0], [np.nan, 1.0], [500.0, 40.0]]))
     assert d[0] == pytest.approx(40, abs=1.5)  # 40 px right of the edge
-    assert d[1] == pytest.approx(-20, abs=1.5)  # centre, 20 px deep
+    assert d[1] == pytest.approx(-20, abs=1.5)  # center, 20 px deep
     assert np.isnan(d[2])  # a dropped frame is not a distance
     assert d[3] == pytest.approx(139, abs=1.5)  # clamped to the frame edge
-    assert f.centre == pytest.approx((40, 40), abs=0.6)
-    assert f.from_centre(np.array([100.0, 40.0])) == pytest.approx(60, abs=0.6)
+    assert f.center == pytest.approx((40, 40), abs=0.6)
+    assert f.from_center(np.array([100.0, 40.0])) == pytest.approx(60, abs=0.6)
 
 
 def test_polygon_takes_its_nearest_pixel_not_its_vertices():

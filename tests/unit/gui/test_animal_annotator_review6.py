@@ -211,7 +211,7 @@ def test_missing_ultralytics_is_said_up_front(qtbot, tmp_path, monkeypatch):
 
     project = StudioProject.create(tmp_path / "proj", "Test", MOUSE)
     w.open_project(project.folder)
-    assert grid.add_btn.isEnabled()  # labelling still works
+    assert grid.add_btn.isEnabled()  # labeling still works
     assert not grid.train_btn.isEnabled()
     assert grid.train_btn.toolTip() == TRAINING_DEPS_NOTICE
     grid.set_busy(True, "x")

@@ -57,7 +57,7 @@ def test_huddle_then_separate():
     a.seed([det(100, 100), det(300, 100)], {"A": (100, 100), "B": (300, 100)})
     for t in range(1, 16):  # approach: A to 175, B to 225
         a.update([det(100 + 5 * t, 100), det(300 - 5 * t, 100)])
-    for _ in range(20):  # one merged blob, slightly left of centre
+    for _ in range(20):  # one merged blob, slightly left of center
         out = a.update([det(195, 100, w=80)])
         visible = [o for o in out if o.animal and o.visible]
         hidden = [o for o in out if o.animal and not o.visible]
@@ -122,7 +122,7 @@ def test_one_frame_label_flicker_is_outvoted():
     a = IdentityAssigner(["Dam", "Pup"], mode="appearance", class_names=["dam", "pup"])
     assert a.ready
     a.update([det(100, 100, "dam"), det(130, 100, "pup")])
-    out = a.update([det(100, 100, "pup"), det(130, 100, "pup")])  # dam mislabelled once
+    out = a.update([det(100, 100, "pup"), det(130, 100, "pup")])  # dam mislabeled once
     assert rows(out) == [
         ("Dam", 0, True, "close", (100, 100)),
         ("Pup", 1, True, "close", (130, 100)),
@@ -141,7 +141,7 @@ def test_sustained_mismatch_relabels():
     for _ in range(5):
         out = a.update(dets)
         assert rows(out)[0] == ("Dam", 0, True, "", (100, 100))
-    out = a.update(dets)  # sixth frame: beyond the travel limit, but relabelled
+    out = a.update(dets)  # sixth frame: beyond the travel limit, but relabeled
     assert rows(out) == [
         ("Dam", 0, True, "relabeled", (500, 300)),
         ("Pup", 1, True, "", (300, 100)),

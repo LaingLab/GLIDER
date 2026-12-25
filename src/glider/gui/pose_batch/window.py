@@ -57,7 +57,7 @@ from glider.gui.widgets.tool_ui import (
     apply_tool_theme,
     attach_empty_state,
     hint,
-    labelled_row,
+    labeled_row,
     scroll_column,
     set_button_role,
     set_text_role,
@@ -93,7 +93,7 @@ _DEVICES = (
 _POINT_HINTS = {
     "segment": "Segmentation model: tracks each animal's centroid from its outline. "
     "No bodyparts needed.",
-    "detect": "Detection model: tracks the centre of each animal's box. No bodyparts needed.",
+    "detect": "Detection model: tracks the center of each animal's box. No bodyparts needed.",
 }
 _INVALID_STYLE = f"border: 1px solid {colors.ERROR};"
 _VIDEO_FORMAT = "%v / %m frames"
@@ -301,7 +301,7 @@ class PoseBatchWindow(QMainWindow):
         # master write could not tell them from videos that are merely not
         # listed this time -- whose entries it must keep.
         self._removed_from_master: set[Path] = set()
-        # Side of the centre zone written for any video with a drawn arena.
+        # Side of the center zone written for any video with a drawn arena.
         # Follows whatever the operator last chose in the arena dialog.
         self._zone_cm = 10.0
         self._loaded_master: Path | None = None
@@ -636,13 +636,13 @@ class PoseBatchWindow(QMainWindow):
         self._device_combo = QComboBox()
         for label, value in _DEVICES:
             self._device_combo.addItem(label, value)
-        column.addLayout(labelled_row("Device", self._device_combo))
+        column.addLayout(labeled_row("Device", self._device_combo))
 
         self._conf_spin = QDoubleSpinBox()
         self._conf_spin.setRange(0.01, 1.0)
         self._conf_spin.setSingleStep(0.05)
         self._conf_spin.setValue(0.25)  # matches infer_video's default
-        column.addLayout(labelled_row("Confidence", self._conf_spin))
+        column.addLayout(labeled_row("Confidence", self._conf_spin))
 
         self._require_gpu = QCheckBox("Fail if no GPU is available")
         self._require_gpu.setToolTip(
@@ -679,7 +679,7 @@ class PoseBatchWindow(QMainWindow):
         set_button_role(save_master, "ghost")
         save_master.clicked.connect(self._save_master_clicked)
         column.addLayout(
-            labelled_row("Arenas file", self._master_field, master_browse, load_master, save_master)
+            labeled_row("Arenas file", self._master_field, master_browse, load_master, save_master)
         )
 
     def _show_settings(self) -> None:
@@ -746,7 +746,7 @@ class PoseBatchWindow(QMainWindow):
         set_button_role(arena, "primary")
         arena.setToolTip(
             "Required. Outline the arena floor of the selected video, square or "
-            "round (or double-click its row).\nGives a centre zone that means the "
+            "round (or double-click its row).\nGives a center zone that means the "
             "same patch of floor in every video, and a scale that accounts for "
             "perspective."
         )
@@ -805,13 +805,13 @@ class PoseBatchWindow(QMainWindow):
         self._filter_conf.setRange(0.0, 1.0)
         self._filter_conf.setSingleStep(0.05)
         self._filter_conf.setValue(0.5)
-        box.addLayout(labelled_row("Min confidence", self._filter_conf))
+        box.addLayout(labeled_row("Min confidence", self._filter_conf))
 
         self._filter_gap = QSpinBox()
         self._filter_gap.setRange(0, 500)
         self._filter_gap.setValue(5)
         self._filter_gap.setSuffix(" frames")
-        box.addLayout(labelled_row("Max gap", self._filter_gap))
+        box.addLayout(labeled_row("Max gap", self._filter_gap))
 
         self._filter_window = QSpinBox()
         self._filter_window.setRange(3, 99)
@@ -819,7 +819,7 @@ class PoseBatchWindow(QMainWindow):
         self._filter_window.setValue(5)
         # median_filter rejects even windows, so keep the widget odd-only.
         self._filter_window.valueChanged.connect(self._force_odd_window)
-        box.addLayout(labelled_row("Median window", self._filter_window))
+        box.addLayout(labeled_row("Median window", self._filter_window))
 
         self._filter_group = group
         return group
@@ -1040,7 +1040,7 @@ class PoseBatchWindow(QMainWindow):
             existing = self._calibrations.get_arena(video)
             if existing is not None:
                 dialog.set_arena(existing)
-            # The centre zone is one size for the whole batch. Opening at the
+            # The center zone is one size for the whole batch. Opening at the
             # dialog's own default reset it on every accept, so a 15 cm zone set
             # on the first video became 10 cm after confirming any other.
             dialog.zone_spin.setValue(self._zone_cm)
@@ -1054,7 +1054,7 @@ class PoseBatchWindow(QMainWindow):
                     self._zone_cm = dialog.zone_size_cm()
                     self._add_log(
                         f"{video.name}: arena drawn, "
-                        f"{arena.px_per_cm_centre / 10:.3f} px/mm at the floor centre"
+                        f"{arena.px_per_cm_center / 10:.3f} px/mm at the floor center"
                     )
         finally:
             if dialog is not None:
@@ -1089,7 +1089,7 @@ class PoseBatchWindow(QMainWindow):
         return arenas
 
     def _zone_configs(self) -> dict[Path, ZoneConfiguration]:
-        """Centre zones for the batch, keyed the way run_batch resolves videos.
+        """Center zones for the batch, keyed the way run_batch resolves videos.
 
         Only videos with a drawn arena appear; the rest simply get no zone
         CSVs. A perimeter that does not yet describe a quadrilateral is skipped
@@ -1104,7 +1104,7 @@ class PoseBatchWindow(QMainWindow):
             if arena is None:
                 continue
             try:
-                vertices = arena.centre_zone_vertices(self._zone_cm)
+                vertices = arena.center_zone_vertices(self._zone_cm)
             except (DegenerateArenaError, ValueError) as e:
                 self._add_log(f"{video.name}: no zone written ({e})")
                 continue
@@ -1113,7 +1113,7 @@ class PoseBatchWindow(QMainWindow):
             config.add_zone(
                 Zone(
                     id=str(uuid.uuid4()),
-                    name=f"Centre {self._zone_cm:g}cm",
+                    name=f"Center {self._zone_cm:g}cm",
                     shape=ZoneShape.POLYGON,
                     vertices=vertices,
                     color=(0, 165, 255),
@@ -1130,7 +1130,7 @@ class PoseBatchWindow(QMainWindow):
 
         Asks before replacing an arena that is already there. Selecting a whole cohort
         and clicking Copy is one action with no undo, and what it would
-        otherwise destroy is exactly the per-video human judgement this window
+        otherwise destroy is exactly the per-video human judgment this window
         now makes mandatory.
         """
         from glider.gui.pose_batch import arena_actions
@@ -1681,7 +1681,7 @@ class PoseBatchWindow(QMainWindow):
             return
 
         # Written before inference begins — the calibration is complete and
-        # known now, so it survives a cancelled or failed batch. A path we
+        # known now, so it survives a canceled or failed batch. A path we
         # cannot write is a reason not to start at all, rather than to discover
         # it after an hour of GPU time.
         master = self._master_path()
@@ -1727,7 +1727,7 @@ class PoseBatchWindow(QMainWindow):
             arenas=self._arena_map(),
             n_animals=self._animals_spin.value(),
             # Defaults, and no UI to tune them: gating is not optional here.
-            # Zones below are scored from the gated pose — centre time computed
+            # Zones below are scored from the gated pose — center time computed
             # from bench-floor detections is meaningless — and the arena also
             # re-ranks multi-detection frames during inference, which is the
             # one part no post-hoc pass can recover.
@@ -1766,8 +1766,8 @@ class PoseBatchWindow(QMainWindow):
         if self._worker is not None:
             self._worker.cancel()
             self._cancel_button.setEnabled(False)
-            self._status.set_state("warn", "Cancelling")
-            self._add_log("Cancelling after the current frame…")
+            self._status.set_state("warn", "Canceling")
+            self._add_log("Canceling after the current frame…")
 
     def _from_retired_worker(self) -> bool:
         """Whether the signal being handled came from a worker no longer ours.
@@ -1829,7 +1829,7 @@ class PoseBatchWindow(QMainWindow):
         elif result.completed:
             self._status.set_state("ok", "Done")
         else:
-            self._status.set_state("idle", "Cancelled")
+            self._status.set_state("idle", "Canceled")
         for video, message in result.failed:
             self._add_log(f"FAILED {video.name}: {message}")
         if result.completed:

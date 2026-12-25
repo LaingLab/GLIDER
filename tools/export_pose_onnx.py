@@ -18,7 +18,7 @@ It writes two files into the output folder:
 
 The sidecar is the authoritative description GLIDER reads. It is written only
 when every field can be filled in from the model's own config: a silently
-defaulted stride or normalisation offsets every keypoint by a constant, which
+defaulted stride or normalization offsets every keypoint by a constant, which
 produces a plausible-looking skeleton rather than an error, and quietly
 corrupts anything computed downstream.
 
@@ -39,7 +39,7 @@ from pathlib import Path
 SIDECAR_NAME = "glider_pose.json"
 SIDECAR_SCHEMA_VERSION = 1
 
-#: ImageNet statistics, which DeepLabCut's PyTorch backbones normalise against.
+#: ImageNet statistics, which DeepLabCut's PyTorch backbones normalize against.
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]
 
@@ -57,7 +57,7 @@ def _require(value, what: str, where: Path):
     if value is None:
         raise ExportError(
             f"could not read {what} from {where}. GLIDER will not write a "
-            "sidecar with a guessed value: a wrong stride or normalisation "
+            "sidecar with a guessed value: a wrong stride or normalization "
             "offsets every keypoint without ever failing. Fill it in by hand "
             f"in {SIDECAR_NAME} if you know the correct value."
         )

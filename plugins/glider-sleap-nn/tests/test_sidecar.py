@@ -51,7 +51,7 @@ def test_backbone_is_found_past_the_null_siblings():
     assert sidecar_for_config(cfg)["pad_to_stride"] == 16
 
 
-def test_colour_mode_follows_the_preprocessing():
+def test_color_mode_follows_the_preprocessing():
     cfg = _cfg()
     assert sidecar_for_config(cfg)["color_mode"] == "rgb"
     cfg["data_config"]["preprocessing"]["ensure_rgb"] = False

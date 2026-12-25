@@ -114,7 +114,7 @@ def _excluded_window_mask(
 
     A window index is dropped if it falls within ``margin`` frames of any
     ``[start, end)`` zone in ``exclude_zones``. ``margin`` should cover the
-    clip's half-length plus the window→centre offset so the resulting clip
+    clip's half-length plus the window→center offset so the resulting clip
     can't overlap an excluded zone.
     """
     forbidden = np.zeros(int(n_frames), dtype=bool)
@@ -144,7 +144,7 @@ def propose_clips(
     others: list[PoseData] | None = None,
     individual: int = 0,
 ) -> list[ProposedClip]:
-    """Propose ``n_clips`` diverse clips for the labelling UI.
+    """Propose ``n_clips`` diverse clips for the labeling UI.
 
     Parameters
     ----------
@@ -179,7 +179,7 @@ def propose_clips(
     pose = from_dlc_csv(pose_csv, fps=fps)
     fps = float(pose.fps)
     spec = spec.with_resolved_body_axis(pose.n_keypoints)
-    # Materialise once so it can feed both the exclusion margin and the
+    # Materialize once so it can feed both the exclusion margin and the
     # per-clip length draw below without exhausting a generator.
     clip_lengths_seconds = tuple(clip_lengths_seconds)
     if not clip_lengths_seconds:
@@ -225,11 +225,11 @@ def propose_clips(
     x_behavior = windowed.loc[valid_mask].to_numpy(dtype=np.float64)
     x_spatial = spatial_windowed.loc[valid_mask].to_numpy(dtype=np.float64)
 
-    # ---- 3b. Drop windows near already-labelled zones (so new clips don't
+    # ---- 3b. Drop windows near already-labeled zones (so new clips don't
     # re-cover frames the user already annotated) ----
     if exclude_zones:
         if exclude_margin is None:
-            # Cover the window→centre offset plus the longest clip's half-span
+            # Cover the window→center offset plus the longest clip's half-span
             # so the picked clip can't bleed into an excluded zone.
             exclude_margin = window + int(round(max(clip_lengths_seconds) * fps))
         keep = _excluded_window_mask(valid_indices, pose.n_frames, exclude_zones, exclude_margin)
@@ -238,7 +238,7 @@ def propose_clips(
         x_spatial = x_spatial[keep]
         if len(valid_indices) == 0:
             raise ValueError(
-                "no candidate windows left after excluding labelled zones; the "
+                "no candidate windows left after excluding labeled zones; the "
                 "session may be fully covered, or exclude_margin is too large"
             )
 
@@ -284,7 +284,7 @@ def propose_clips(
     n_frames = pose.n_frames
     for w_idx in picked_window_indices:
         # The rolling window covers [w_idx - window + 1, w_idx]; use
-        # the window's centre as the clip centre.
+        # the window's center as the clip center.
         center = int(w_idx) - window // 2
         center = max(0, min(center, n_frames - 1))
         clip_seconds = float(rng.choice(clip_lengths_seconds))
@@ -330,7 +330,7 @@ def propose_clips_for_animal(
 
     With ``spec.include_social`` set, the k-means++ sampler diversifies over
     the social columns too, so it starts surfacing the frames where the
-    animals interact — which are the frames a social assay needs labelled and
+    animals interact — which are the frames a social assay needs labeled and
     the ones a behavior-only sampler has no reason to find.
     """
     paths = [Path(p) for p in pose_csvs]
@@ -511,7 +511,7 @@ def _farthest_valid_in_time(picks: list[int], valid_window_indices: np.ndarray) 
     """Fallback when the temporal constraint blocks every candidate.
 
     Picks the valid row whose temporal distance to its nearest already-
-    picked row is largest. Doesn't honour the gap — we'd rather return
+    picked row is largest. Doesn't honor the gap — we'd rather return
     a clip that's "as far as possible" than fail to deliver n_clusters.
     """
     if not picks:

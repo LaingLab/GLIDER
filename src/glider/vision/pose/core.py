@@ -232,7 +232,7 @@ def _infer_video_backend(
     try:
         while True:
             if cancel_cb is not None and cancel_cb():
-                raise PoseCancelledError(f"inference cancelled after {len(xy_rows)} frames")
+                raise PoseCancelledError(f"inference canceled after {len(xy_rows)} frames")
             ok, frame = cap.read()
             if not ok or frame is None:
                 break
@@ -384,7 +384,7 @@ def _mask_unplaced(xy, cf, conf: float) -> np.ndarray:
 class _HostArray(np.ndarray):
     """A numpy array that answers ``.cpu().numpy()`` like a torch tensor.
 
-    Lets a point synthesised from a mask or a box travel through the same
+    Lets a point synthesized from a mask or a box travel through the same
     ranking and decoding code as a YOLO-pose keypoint, rather than through a
     second copy of it that could drift.
     """
@@ -413,7 +413,7 @@ class _PointResult:
 def _polygon_centroid(polygon) -> np.ndarray | None:
     """Area centroid of a mask outline, or ``None`` when the outline is empty.
 
-    The outline's area centroid is the centre of the pixels it encloses, which
+    The outline's area centroid is the center of the pixels it encloses, which
     is what "where the animal is" means for a mask. The mean of the vertices
     is not: Ultralytics spends more vertices on a curvy nose than on a
     straight flank, and the mean slides toward the nose.
@@ -434,7 +434,7 @@ def _polygon_centroid(polygon) -> np.ndarray | None:
 def as_point_result(result) -> _PointResult:
     """A segmentation or detection result as one keypoint per detection.
 
-    The point is the mask's centroid, or the box centre where a detection
+    The point is the mask's centroid, or the box center where a detection
     came with no usable mask (and always, for a detection model). Its
     confidence is the detection's, so the CSV's likelihood column means the
     same thing it does for a pose model: how sure the model is it is there.
@@ -447,9 +447,9 @@ def as_point_result(result) -> _PointResult:
     outlines = getattr(masks, "xy", None) if masks is not None else None
     if outlines is not None:
         for index, outline in enumerate(list(outlines)[: len(points)]):
-            centre = _polygon_centroid(outline)
-            if centre is not None:
-                points[index] = centre
+            center = _polygon_centroid(outline)
+            if center is not None:
+                points[index] = center
     conf = np.asarray(boxes.conf.cpu().numpy(), dtype=float)
     return _PointResult(
         keypoints=_PointKeypoints(
@@ -475,8 +475,8 @@ def _box_xyxy(boxes, index: int) -> np.ndarray:
 def _point_source(task: str) -> str:
     """How the one tracked point was found, for the CSV's sidecar."""
     if task == "segment":
-        return "mask centroid (box centre where the mask was empty)"
-    return "box centre"
+        return "mask centroid (box center where the mask was empty)"
+    return "box center"
 
 
 def _track_stream(model_path, video_path, *, conf, device, verbose):
@@ -530,13 +530,13 @@ def infer_video_tracks(
     rather than silently returning one arbitrary mouse in slot 0.
 
     ``task`` ``"segment"`` or ``"detect"`` tracks each animal as one point --
-    its mask centroid, or box centre -- named ``keypoint_names[0]`` (default
+    its mask centroid, or box center -- named ``keypoint_names[0]`` (default
     :data:`~glider.vision.pose.spec.CENTROID`). ``None`` is a pose model, as
     before: the model is loaded inside the tracking seam, so its task cannot
     be read here without loading it twice, and the caller already knows it.
 
     ``arena`` re-ranks candidates in-arena-first and then keeps the best
-    ``n_animals`` of them, which is the faithful generalisation of what
+    ``n_animals`` of them, which is the faithful generalization of what
     :func:`_pick_candidate` does for one: a confident bench-floor blob loses to
     real animals, but a frame that had a usable detection never becomes a
     dropout. Blanking stays the gate's job, downstream.
@@ -612,7 +612,7 @@ def infer_video_tracks(
 
     for frame_index, r in enumerate(results_iter):
         if cancel_cb is not None and cancel_cb():
-            raise PoseCancelledError(f"inference cancelled after {frame_index} frames")
+            raise PoseCancelledError(f"inference canceled after {frame_index} frames")
         n_frames = frame_index + 1
         if progress_cb is not None:
             progress_cb(n_frames, total_frames)
@@ -769,7 +769,7 @@ def infer_video(
     task
         The YOLO task, ``None`` to take the checkpoint's own. A
         ``"segment"`` or ``"detect"`` model is tracked as one point per frame
-        -- the mask centroid, or the box centre -- named
+        -- the mask centroid, or the box center -- named
         ``keypoint_names[0]`` (default ``"centroid"``), with the detection's
         confidence as its likelihood. ``min_body_fraction`` does not apply to
         one point, which has no span, and is ignored.
@@ -924,14 +924,14 @@ def infer_video(
     # Every frame's ranked candidates, for the size pass after the loop.
     candidates_xy: list[list[np.ndarray]] = []
     candidates_cf: list[list[np.ndarray]] = []
-    # A point model's one point is a box centre or mask centroid; the box it
+    # A point model's one point is a box center or mask centroid; the box it
     # came from is kept beside it, so a viewer can draw the object's extent.
     box_rows: list[np.ndarray] = []
 
     for r in results_iter:
         # Checked before decoding so a cancel doesn't pay for one more frame.
         if cancel_cb is not None and cancel_cb():
-            raise PoseCancelledError(f"inference cancelled after {len(xy_rows)} frames")
+            raise PoseCancelledError(f"inference canceled after {len(xy_rows)} frames")
 
         if point_model:
             r = as_point_result(r)

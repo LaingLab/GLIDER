@@ -363,8 +363,8 @@ def test_tools_is_the_fourth_tab(qtbot, main_window_factory):
 
 
 def test_an_unavailable_tool_card_opens_nothing(qtbot):
-    """A greyed card must be inert, not merely styled as one -- the whole
-    reason it is greyed is that its dependencies are not installed."""
+    """A grayed card must be inert, not merely styled as one -- the whole
+    reason it is grayed is that its dependencies are not installed."""
     from glider.gui.panels.tools_page import ToolCard, ToolsPage
 
     page = ToolsPage(

@@ -34,7 +34,7 @@ from glider.analysis.behavior.windowing import apply_rolling, apply_spectral_rol
 from glider.vision.pose.dlc import fps_for_csv, from_dlc_csv
 
 
-def summarise_predictions(
+def summarize_predictions(
     y_true: np.ndarray,
     y_pred: np.ndarray,
     sess: np.ndarray,
@@ -44,8 +44,8 @@ def summarise_predictions(
 ) -> dict[str, Any]:
     """Per-class, macro, confusion and bout metrics for one set of predictions.
 
-    Scores every label appearing in either array, so a behaviour the model
-    invents is charged against its own precision and a behaviour it never
+    Scores every label appearing in either array, so a behavior the model
+    invents is charged against its own precision and a behavior it never
     emits shows up with zero recall. Classes below *support_floor* are marked
     ``thin`` and excluded from the macro average; the exclusion is reported in
     ``thin_classes`` rather than left for the reader to infer.
@@ -165,7 +165,7 @@ def evaluate_model(
     are counted in ``n_unscored`` rather than dropped silently or charged as
     errors, because "declined to answer" is not the same as "wrong".
 
-    ``smooth_window`` applies the offline centred vote the apply path uses, so
+    ``smooth_window`` applies the offline centered vote the apply path uses, so
     a score can describe the pipeline someone will actually run rather than
     raw per-frame output. It defaults to off: an unsmoothed number is the one
     comparable to cross-validation, and silently changing what an existing
@@ -244,18 +244,18 @@ def evaluate_model(
             f"trained with a feature set this pose data does not support."
         )
 
-    labelled = ((y_all != "") & (y_all != AMBIGUOUS)).to_numpy()
-    n_annotated = int(labelled.sum())
+    labeled = ((y_all != "") & (y_all != AMBIGUOUS)).to_numpy()
+    n_annotated = int(labeled.sum())
     # Same rule cross-validation scores under: a frame whose causal window
     # still covers the previous behavior is not a fair test of the model. Kept
     # identical to _run_cv_folds so a CV score and an evaluation score mean the
     # same thing and can be compared.
     clean = _clean_window_rows(y_all.to_numpy(), sess_all, frame_all, int(model.window))
-    annotated = labelled & clean
+    annotated = labeled & clean
     if not annotated.any():
         raise ValueError(
             "these sessions have no annotated frames to score against "
-            "(every frame is unlabelled or marked unclear)"
+            "(every frame is unlabeled or marked unclear)"
         )
 
     if smooth_window > 1:
@@ -272,29 +272,29 @@ def evaluate_model(
             order = np.argsort(frame_all[in_session], kind="stable")
             idx = np.nonzero(in_session)[0][order]
             predictions[idx] = centered_majority_vote(list(raw[idx]), smooth_window)
-        labelled_pred = predictions[labelled].astype(object)
+        labeled_pred = predictions[labeled].astype(object)
     else:
-        labelled_pred = np.asarray(model.predict(x_all.loc[labelled]), dtype=object)
+        labeled_pred = np.asarray(model.predict(x_all.loc[labeled]), dtype=object)
 
-    # Bouts are stitched from every labelled frame, window-contaminated ones
+    # Bouts are stitched from every labeled frame, window-contaminated ones
     # included: the clean-window filter would erase true bouts shorter than
     # the window and inflate bout recall/precision (same as cross-validation).
-    bout_ok = labelled_pred != ""
+    bout_ok = labeled_pred != ""
     bouts = bout_metrics(
-        sess_all[labelled][bout_ok],
-        frame_all[labelled][bout_ok],
-        y_all.to_numpy()[labelled][bout_ok].astype(str),
-        labelled_pred[bout_ok].astype(str),
+        sess_all[labeled][bout_ok],
+        frame_all[labeled][bout_ok],
+        y_all.to_numpy()[labeled][bout_ok].astype(str),
+        labeled_pred[bout_ok].astype(str),
     )
 
-    predictions = labelled_pred[clean[labelled]]
+    predictions = labeled_pred[clean[labeled]]
     y = y_all.loc[annotated].to_numpy()
     sess = sess_all[annotated]
     frame = frame_all[annotated]
 
     # "" is the model declining on a window it could not fill.
     answered = predictions != ""
-    result = summarise_predictions(
+    result = summarize_predictions(
         y[answered],
         predictions[answered],
         sess[answered],

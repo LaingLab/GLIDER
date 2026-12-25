@@ -81,7 +81,7 @@ _SPLIT_WORDS = {
 #: behaviors so the names line up down the page.
 _NAME_WIDTH = 104
 
-#: Strength of evidence -> the colour the headline number is drawn in. Amber
+#: Strength of evidence -> the color the headline number is drawn in. Amber
 #: is not decoration: it is the difference between a score to act on and one
 #: measured on the training data.
 _STRENGTH_COLOR = {
@@ -106,7 +106,7 @@ def _eyebrow(text: str) -> QLabel:
 
 
 def _supporting_stats(run) -> list[tuple[str, str, str, str]]:
-    """``(label, value, colour, note)`` for the stats beside the headline.
+    """``(label, value, color, note)`` for the stats beside the headline.
 
     Secondary by construction: same content as the old tile row, at a third
     of the size, so the page has one number to read first instead of four
@@ -201,9 +201,9 @@ class Verdict(QFrame):
     enough to score a cohort with -- and the answer is worthless without the
     evidence and the caveats attached to it.
 
-    The left edge is coloured by how much the number is worth. That stripe is
+    The left edge is colored by how much the number is worth. That stripe is
     the one place the strength is encoded as *form* rather than as a sentence,
-    so a weak run is recognisable before a word of it is read.
+    so a weak run is recognizable before a word of it is read.
     """
 
     def __init__(self, parent=None):
@@ -337,7 +337,7 @@ class ConfusionMatrix(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     #: A cell holds a two-digit percentage. Anything past this is a large
-    #: coloured rectangle carrying the same two characters.
+    #: colored rectangle carrying the same two characters.
     MAX_CELL_WIDTH = 62
     CELL_HEIGHT = 24
 
@@ -373,7 +373,7 @@ class ConfusionMatrix(QWidget):
 
         painter.setFont(self.font())
         # Column headers, clipped to the cell so a long behavior name cannot
-        # overrun its neighbour.
+        # overrun its neighbor.
         painter.setPen(QPen(QColor(colors.TEXT_MUTED)))
         for j, label in enumerate(self._labels):
             rect = QRectF(gutter + j * cell_w, 6.0, cell_w, 20.0)
@@ -423,7 +423,7 @@ class ConfusionMatrix(QWidget):
 
 
 class ScoreBar(QWidget):
-    """A 0–1 score as a labelled bar. Used for per-class F1 and importances."""
+    """A 0–1 score as a labeled bar. Used for per-class F1 and importances."""
 
     #: Fixed, not proportional to the panel. The eye compares bar lengths
     #: against each other, so every bar on the page has to share one scale --
@@ -702,7 +702,7 @@ class ReviewTab(QWidget):
         view.set_artifact(points)
         card.add(view)
         view.setToolTip(
-            "Each point is a labelled window, reduced to three dimensions. "
+            "Each point is a labeled window, reduced to three dimensions. "
             "Classes in their own regions are separable; overlapping classes "
             "are the confusion matrix, seen directly."
         )
@@ -738,7 +738,7 @@ class ReviewTab(QWidget):
             set_text_role(name, "value")
             row.addWidget(name)
             # Neutral, not accent. These bars are context for the imbalance
-            # warning, not a judgement, and colouring them the same as the
+            # warning, not a judgment, and coloring them the same as the
             # matrix diagonal made three panels compete for the same meaning.
             row.addWidget(ScoreBar(n / biggest, colors.TEXT_DISABLED))
             value = QLabel(f"{n:,}")

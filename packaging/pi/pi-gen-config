@@ -18,7 +18,7 @@ COMPRESSION_LEVEL=9
 
 TARGET_HOSTNAME="glider"
 
-# Locale and keyboard. Labs in the US → en_US / us. Edit here if localising.
+# Locale and keyboard. Labs in the US → en_US / us. Edit here if localizing.
 LOCALE_DEFAULT="en_US.UTF-8"
 KEYBOARD_KEYMAP="us"
 KEYBOARD_LAYOUT="English (US)"

@@ -1,7 +1,7 @@
 """Camera-panel wiring for the pose-tracking backend.
 
 Choosing a SLEAP/DeepLabCut model in the panel now also points *tracking* at
-it, not only the live behaviour classifier that already consumed it. See
+it, not only the live behavior classifier that already consumed it. See
 docs/superpowers/specs/2026-08-25-pose-tracking-backend-design.md, section 6.
 """
 

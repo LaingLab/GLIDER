@@ -20,9 +20,9 @@ def _artifact(n=300, seed=0):
     from glider.analysis.behavior.embedding import EmbeddingArtifact
 
     rng = np.random.default_rng(seed)
-    centres = np.array([[0.0, 0.0, 0.0], [8.0, 0.0, 0.0], [0.0, 8.0, 4.0]])
+    centers = np.array([[0.0, 0.0, 0.0], [8.0, 0.0, 0.0], [0.0, 8.0, 4.0]])
     names = ["walk", "groom", "still"]
-    coords = np.vstack([c + rng.normal(0, 0.7, (n // 3, 3)) for c in centres])
+    coords = np.vstack([c + rng.normal(0, 0.7, (n // 3, 3)) for c in centers])
     labels = np.array([names[i // (n // 3)] for i in range(len(coords))])
     return EmbeddingArtifact(
         method="pca",
@@ -95,16 +95,16 @@ def test_it_accepts_an_artifact(qtbot):
     assert set(view.class_names()) == {"walk", "groom", "still"}
 
 
-def test_every_class_gets_its_own_colour(qtbot):
-    """Colour is the only channel separating clusters; a collision hides one."""
+def test_every_class_gets_its_own_color(qtbot):
+    """Color is the only channel separating clusters; a collision hides one."""
     view = EmbeddingView()
     qtbot.addWidget(view)
     view.set_artifact(_artifact())
-    colours = [view.color_for(name).name() for name in view.class_names()]
-    assert len(set(colours)) == len(colours)
+    colors = [view.color_for(name).name() for name in view.class_names()]
+    assert len(set(colors)) == len(colors)
 
 
-def test_the_same_class_keeps_its_colour_across_renders(qtbot):
+def test_the_same_class_keeps_its_color_across_renders(qtbot):
     """Otherwise the legend means something different every repaint."""
     view = EmbeddingView()
     qtbot.addWidget(view)
@@ -123,7 +123,7 @@ def test_the_same_class_keeps_its_colour_across_renders(qtbot):
         # A degenerate cloud: every point identical, so the extent is zero and
         # a naive scale-to-fit divides by it.
         lambda v: v.set_artifact(_degenerate()),
-        # One class only — the legend and the colour cycle must still cope.
+        # One class only — the legend and the color cycle must still cope.
         lambda v: v.set_artifact(_single_class()),
     ],
 )
@@ -233,7 +233,7 @@ def test_capping_never_drops_a_rare_class(qtbot):
 
 
 def test_labels_that_do_not_match_the_points_are_not_drawn(qtbot):
-    """Misaligned labels would colour points as the wrong behaviour."""
+    """Misaligned labels would color points as the wrong behavior."""
     from glider.analysis.behavior.embedding import EmbeddingArtifact
 
     art = EmbeddingArtifact(

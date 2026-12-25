@@ -232,7 +232,7 @@ def _accuracy(s: dict) -> list[str]:
         out.append(f"  Split              {_count(n_sessions)} train, {_count(n_holdout)} holdout")
     elif not test_size:
         # The number most likely to be misread. 0.98 on the data it was fit to
-        # says nothing about a new animal, so it is labelled where it appears.
+        # says nothing about a new animal, so it is labeled where it appears.
         out.append(f"  Split              {_count(n_sessions)} sessions, no held-out set")
         out.append("                     train accuracy is a fit, not a generalization estimate")
     else:
@@ -247,11 +247,11 @@ def _data(s: dict) -> list[str]:
     if dropped:
         # Its own line: on a real session this reads "131,992 dropped", and
         # the explanation is the part that matters. The keep mask drops
-        # unlabelled rows, ambiguous ones, and rows with incomplete features
-        # — and the unlabelled frames outnumber the others hundreds to one,
+        # unlabeled rows, ambiguous ones, and rows with incomplete features
+        # — and the unlabeled frames outnumber the others hundreds to one,
         # so naming only the ambiguous ones reads as "your annotations were
         # thrown away".
-        out.append(f"              {_count(dropped)} dropped (unlabelled, ambiguous, incomplete)")
+        out.append(f"              {_count(dropped)} dropped (unlabeled, ambiguous, incomplete)")
     window, fps = s.get("window"), s.get("fps")
     out.append(
         f"  Features    {_count(s.get('n_features')):<10}"
@@ -352,7 +352,7 @@ def _labels(s: dict) -> list[str]:
     if not isinstance(counts, dict) or not counts:
         return []
     total = sum(v for v in counts.values() if isinstance(v, (int, float))) or 1
-    out = ["", "LABELLED ROWS"]
+    out = ["", "LABELED ROWS"]
     for name, n in sorted(counts.items(), key=lambda kv: -_safe_int(kv[1])):
         share = 100.0 * _safe_int(n) / total
         out.append(f"  {_clip(name, 24):<26}{_count(n):>9}  {share:5.1f}%")

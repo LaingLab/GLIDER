@@ -117,7 +117,7 @@ def _orbiting_pose(n_frames: int) -> PoseData:
     """A second animal circling a point far from the three-regime subject.
 
     Deliberately a DIFFERENT trajectory shape (continuous circling, never
-    still, never travelling in a line) rather than a copy of the subject's:
+    still, never traveling in a line) rather than a copy of the subject's:
     a test that fed the subject its own trajectory as `others` would still
     pass even if the pipeline accidentally measured the subject against
     itself.
@@ -197,7 +197,7 @@ def test_train_model_split_trains_on_no_frame_of_the_test_set(tmp_path, three_re
     pose_csv = tmp_path / "session.csv"
     ann_csv = tmp_path / "session_annotations.csv"
     _write_dlc_csv(three_regime_pose, pose_csv)
-    # Adjacent zones: every boundary row's window crosses into its neighbour.
+    # Adjacent zones: every boundary row's window crosses into its neighbor.
     _write_annotations(ann_csv, [("a", 50, 150), ("b", 151, 250), ("c", 251, 350)])
     window = 10
     result = train_model(
@@ -287,7 +287,7 @@ def test_cross_validate_sessions_folds_by_session(tmp_path, three_regime_pose):
     # Pooled support == every SCORED row tested exactly once. Scored is fewer
     # than kept: frames whose trailing window straddles a bout boundary are
     # trained on but not scored, because their features describe the previous
-    # behavior rather than the labelled one.
+    # behavior rather than the labeled one.
     assert sum(m["support"] for m in pc.values()) == res["n_rows_scored"]
     assert res["n_rows_scored"] <= res["n_rows_kept"]
 
@@ -864,7 +864,7 @@ def test_assemble_sessions_labels_each_session_from_its_own_animal(tmp_path, thr
 def test_without_individuals_a_multi_animal_csv_is_refused(tmp_path, three_regime_pose):
     """No `individuals` + a CSV holding two animals' zones is refused (E12).
 
-    It used to train on both animals' zones at once, labelling this animal
+    It used to train on both animals' zones at once, labeling this animal
     with its partner's behavior -- the case evaluate_model and CV refuse.
     """
     from glider.analysis.behavior.annotations import AnnotationStore, BehaviorZone

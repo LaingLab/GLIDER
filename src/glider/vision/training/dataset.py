@@ -1,4 +1,4 @@
-"""Turn a labelled project into something Ultralytics can train on.
+"""Turn a labeled project into something Ultralytics can train on.
 
 The split is by video wherever it can be. Frames from one session look alike,
 so a validation frame from a video the model also trained on mostly measures
@@ -89,14 +89,14 @@ def _names(names: list[str]) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def empty_split_message(project: StudioProject, labelled: list[FrameRecord], key: str) -> str:
-    """Why split ``key`` has no labelled frames, and what to do about it.
+def empty_split_message(project: StudioProject, labeled: list[FrameRecord], key: str) -> str:
+    """Why split ``key`` has no labeled frames, and what to do about it.
 
     With several videos, whole videos are held out (see :mod:`.splits`), so a
-    small project easily ends up with every labelled frame in one split: label
+    small project easily ends up with every labeled frame in one split: label
     only the second video and all of them are in validation. "Label some
     frames from a train video" left the user to work out which video that was;
-    this names the labelled videos, the split each is in, and the videos that
+    this names the labeled videos, the split each is in, and the videos that
     would fill the empty split.
     """
     word = _SPLIT_WORD[key]
@@ -112,22 +112,22 @@ def empty_split_message(project: StudioProject, labelled: list[FrameRecord], key
         split = video_split(project, video)
         return f"a {_SPLIT_WORD[split]} video" if split else "with frames in several splits"
 
-    present = [s for s in SPLITS if any(f.split == s for f in labelled)]
+    present = [s for s in SPLITS if any(f.split == s for f in labeled)]
     in_text = " and ".join(_SPLIT_WORD[s] for s in present)
-    labelled_videos = [v for v in project.videos if any(f.video == v for f in labelled)]
-    sources = "; ".join(f"{name(v)}, {where(v)}" for v in labelled_videos)
-    count = len(labelled)
+    labeled_videos = [v for v in project.videos if any(f.video == v for f in labeled)]
+    sources = "; ".join(f"{name(v)}, {where(v)}" for v in labeled_videos)
+    count = len(labeled)
     head = (
-        f"All {count} labelled frames are in {in_text} (from {sources})."
+        f"All {count} labeled frames are in {in_text} (from {sources})."
         if count != 1
-        else f"The one labelled frame is in {in_text} (from {sources})."
+        else f"The one labeled frame is in {in_text} (from {sources})."
     )
-    # Videos whose frames are already in the empty split: labelling any of
+    # Videos whose frames are already in the empty split: labeling any of
     # them fills it without moving anything.
     fillers = [
         v
         for v in project.videos
-        if v not in labelled_videos and any(f.video == v and f.split == key for f in project.frames)
+        if v not in labeled_videos and any(f.video == v and f.split == key for f in project.frames)
     ]
     move = f"select frames in the grid and use Move to {key.capitalize()}"
     if fillers:
@@ -147,24 +147,24 @@ def _yaml(value) -> str:
 def export_dataset(project: StudioProject) -> ExportResult:
     """Write ``train.txt``, ``val.txt``, ``test.txt`` (if any) and ``data.yaml``.
 
-    Each labelled frame goes where its stored split says.
+    Each labeled frame goes where its stored split says.
 
     Raises:
-        DatasetError: Too few labelled frames to train and validate on.
+        DatasetError: Too few labeled frames to train and validate on.
     """
-    labelled = [f for f in project.frames if not f.skipped and project.is_labelled(f)]
-    if len(labelled) < 2:
+    labeled = [f for f in project.frames if not f.skipped and project.is_labeled(f)]
+    if len(labeled) < 2:
         raise DatasetError(
-            f"{len(labelled)} frame(s) labelled; label at least 2 to make a dataset "
+            f"{len(labeled)} frame(s) labeled; label at least 2 to make a dataset "
             f"(a useful {'segmentation' if project.is_segment else 'pose'} model needs "
             "a few hundred)"
         )
     if ensure_splits(project):
         project.save()
-    groups = {k: [f for f in labelled if f.split == k] for k in ("train", "val", "test")}
+    groups = {k: [f for f in labeled if f.split == k] for k in ("train", "val", "test")}
     for key in ("train", "val"):
         if not groups[key]:
-            raise DatasetError(empty_split_message(project, labelled, key))
+            raise DatasetError(empty_split_message(project, labeled, key))
     train, val, test = groups["train"], groups["val"], groups["test"]
     by_video = not leaky_videos(project)
 

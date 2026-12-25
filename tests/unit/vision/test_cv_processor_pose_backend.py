@@ -2,7 +2,7 @@
 
 A SLEAP/DeepLabCut model previously had nowhere to plug into tracking:
 ``DetectionBackend`` had no pose member, so the operator's model was consulted
-by the behaviour classifier only, and tracking fell back to whatever backend
+by the behavior classifier only, and tracking fell back to whatever backend
 was configured (background subtraction, by default). See
 docs/superpowers/specs/2026-08-25-pose-tracking-backend-design.md.
 

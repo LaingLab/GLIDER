@@ -3,7 +3,7 @@
 Eight cameras on one rig had eight different exposures and nothing said so. One
 ran auto-exposure out to its one-second cap and stalled; another clipped 64% of
 its frame to pure white, which no bitrate recovers because the information is
-gone in the sensor. Both were only found afterwards, from the files.
+gone in the sensor. Both were only found afterward, from the files.
 
 So this panel is not really about editing settings - the settings dialog could
 do that. It is about the readout beside them: the share of the frame currently
@@ -59,8 +59,8 @@ def frame_exposure(frame: np.ndarray) -> tuple[float, float, float]:
     """
     if frame is None or frame.size == 0:
         return (0.0, 0.0, 0.0)
-    grey = frame[..., 0] if frame.ndim == 3 else frame
-    sample = grey[::3, ::3]
+    gray = frame[..., 0] if frame.ndim == 3 else frame
+    sample = gray[::3, ::3]
     return (
         float(sample.mean()),
         float(sample.std()),
@@ -69,7 +69,7 @@ def frame_exposure(frame: np.ndarray) -> tuple[float, float, float]:
 
 
 def exposure_verdict(mean: float, stddev: float, clipped: float) -> tuple[str, str]:
-    """``(message, colour)`` describing what the exposure is costing.
+    """``(message, color)`` describing what the exposure is costing.
 
     Ordered by what actually ruins a recording. Clipping comes first because it
     is unrecoverable; darkness is merely bad.
@@ -203,9 +203,9 @@ class CameraPropertiesPanel(QWidget):
         if self._camera_id is None:
             return
         mean, stddev, clipped = frame_exposure(frame)
-        message, colour = exposure_verdict(mean, stddev, clipped)
+        message, color = exposure_verdict(mean, stddev, clipped)
         self._readout.setText(f"mean {mean:.0f}   contrast {stddev:.0f}   {message}")
-        self._readout.setStyleSheet(f"color: {colour};")
+        self._readout.setStyleSheet(f"color: {color};")
 
     # ------------------------------------------------------------------
 

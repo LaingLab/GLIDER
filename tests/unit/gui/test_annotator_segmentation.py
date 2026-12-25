@@ -287,7 +287,7 @@ def test_polygon_outline_is_saved_and_undone(qtbot, window, tmp_path):
     assert len(saved.polygon) == 3
     assert window._shape_list.count() == 1
     window._undo()
-    assert not project.is_labelled(frame)
+    assert not project.is_labeled(frame)
     assert canvas.shape_count == 0
 
 

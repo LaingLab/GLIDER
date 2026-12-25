@@ -11,7 +11,7 @@ Why bounded queues? Without a maxsize, a fast producer (camera) feeding
 a slow consumer (the classifier) would blow memory in seconds. With a
 small maxsize, the slow consumer applies back-pressure: the producer
 blocks on ``put()`` and we naturally drop frames at the source — which
-is the right behaviour for live video.
+is the right behavior for live video.
 """
 
 from __future__ import annotations
@@ -554,7 +554,7 @@ class FeatureEngine(threading.Thread):
     Velocity/acceleration come from ``np.gradient``, which is *centered* in
     the interior — so to match the training features we keep a 5-frame
     keypoint history and emit the MIDDLE frame's row (centered velocity needs
-    the ±1 neighbours, centered acceleration the ±2). This costs a 2-frame
+    the ±1 neighbors, centered acceleration the ±2). This costs a 2-frame
     (~66 ms) latency but makes the live features identical to training, so
     live accuracy tracks the cross-validated numbers instead of drifting
     (a one-sided ``iloc[-1]`` row diverged on ~9% of frames, worst on dig).
@@ -748,7 +748,7 @@ class BehaviorClassifier(threading.Thread):
         # embedding view this run.
         self.embedding_queue = embedding_queue
         # Majority-vote smoother over the last `smooth_window` predictions;
-        # 1 = off. Stabilises the overlay, video, and ethogram identically.
+        # 1 = off. Stabilizes the overlay, video, and ethogram identically.
         from glider.analysis.behavior.classify.smoothing import MajorityVoteSmoother
 
         self._smoother = MajorityVoteSmoother(window=smooth_window)
@@ -1103,7 +1103,7 @@ def _put_or_drop(
 ) -> None:
     """Put with a brief block; on Full, drop. Always polls stop_event.
 
-    Drop-on-full is the right behaviour for live video: a backed-up
+    Drop-on-full is the right behavior for live video: a backed-up
     consumer means we're falling behind. Better to silently skip the
     frame than to grow memory unboundedly.
     """

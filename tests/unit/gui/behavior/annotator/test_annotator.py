@@ -881,7 +881,7 @@ def test_startup_seeds_clip_zone_map_from_existing_overlap(tmp_path):
     assert w._first_unlabeled_index() == 1
 
 
-def test_render_more_appends_new_and_filters_labelled_regions(tmp_path):
+def test_render_more_appends_new_and_filters_labeled_regions(tmp_path):
     """Render-more appends sampled clips, dropping any centered inside an
     existing zone, and jumps to the first new clip."""
     try:
@@ -897,7 +897,7 @@ def test_render_more_appends_new_and_filters_labelled_regions(tmp_path):
     store = AnnotationStore([BehaviorZone("groom", 100, 120)])
     store.save_csv(a_csv)
     videos_meta = {a: a_csv}
-    clips = zones_to_clips(store, a, fps=30.0)  # one labelled clip [100,120]
+    clips = zones_to_clips(store, a, fps=30.0)  # one labeled clip [100,120]
 
     def fake_sampler(n):
         return [
@@ -915,13 +915,13 @@ def test_render_more_appends_new_and_filters_labelled_regions(tmp_path):
 
 
 def test_render_more_only_filters_the_clips_own_animals_labels(tmp_path):
-    """A clip for animal 1 is not "already labelled" because animal 0 is.
+    """A clip for animal 1 is not "already labeled" because animal 0 is.
 
     The annotations file holds every animal's zones, and the whole premise of
     a multi-animal session is that they overlap. Filtering on all of them
     made "render more" return nothing on the second animal's pass -- the
-    exact workflow this branch ships -- and blamed it on already-labelled
-    regions. Both clips centre on the SAME frame inside animal 0's zone, so
+    exact workflow this branch ships -- and blamed it on already-labeled
+    regions. Both clips center on the SAME frame inside animal 0's zone, so
     only the individual can distinguish them.
     """
     try:
@@ -940,9 +940,9 @@ def test_render_more_only_filters_the_clips_own_animals_labels(tmp_path):
 
     def fake_sampler(n):
         return [
-            # Animal 1, centred inside animal 0's zone -> still unlabelled.
+            # Animal 1, centered inside animal 0's zone -> still unlabeled.
             ProposedClip(0, 110, 105, 115, 0.3, str(a), individual=1),
-            # Animal 0, same centre -> its own zone, correctly dropped.
+            # Animal 0, same center -> its own zone, correctly dropped.
             ProposedClip(1, 110, 106, 116, 0.3, str(a), individual=0),
         ]
 
@@ -1119,7 +1119,7 @@ def test_propose_clips_spatial_weight_pushes_picks_apart_spatially(tmp_path):
 # Unreadable annotation files
 #
 # load_csv returns an empty store for a MISSING file (the normal first-run
-# case). A malformed file is different: it holds labelling work we can't
+# case). A malformed file is different: it holds labeling work we can't
 # read, and save_csv truncates, so treating the two the same meant the first
 # keypress destroyed the file with nothing on screen saying so.
 # ---------------------------------------------------------------------------
@@ -1174,7 +1174,7 @@ def test_saving_never_truncates_a_file_it_could_not_read(qtbot, tmp_path):
     assert "unreadable" in window.save_indicator.text()
 
 
-def test_labelling_is_refused_rather_than_silently_dropped(qtbot, tmp_path, monkeypatch):
+def test_labeling_is_refused_rather_than_silently_dropped(qtbot, tmp_path, monkeypatch):
     """Accepting labels that can never be written would cost a whole session."""
     from glider.gui.behavior.annotator import main_window as mw
 

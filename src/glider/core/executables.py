@@ -75,7 +75,7 @@ def find_executable(name: str) -> str | None:
             it for the ``PATH`` pass.
 
     Cached because both callers ask repeatedly -- the installer on every
-    catalogue build, the recorder on every check -- and the answer cannot
+    catalog build, the recorder on every check -- and the answer cannot
     change without a restart in any way that matters. A test that installs a
     tool mid-run should call ``find_executable.cache_clear()``.
     """

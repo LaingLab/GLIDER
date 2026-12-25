@@ -16,7 +16,7 @@ With either tool, the selected outline's vertices can be dragged; Shift-click
 on its edge adds a vertex, and right-click (Polygon) or Delete removes one.
 Wheel zooms, middle-drag pans.
 
-Outlines are kept in image pixels while editing and handed out normalised as
+Outlines are kept in image pixels while editing and handed out normalized as
 :class:`~glider.vision.training.labels.SegInstance`, which is what is saved.
 """
 
@@ -50,10 +50,10 @@ from PySide6.QtWidgets import (
     QGraphicsView,
 )
 
-from glider.gui.animal_annotator.canvas import KEYPOINT_COLOURS, _to_qimage
+from glider.gui.animal_annotator.canvas import KEYPOINT_COLORS, _to_qimage
 from glider.vision.training.labels import SegInstance
 
-__all__ = ["AUTO", "POLYGON", "SegmentCanvas", "class_colour"]
+__all__ = ["AUTO", "POLYGON", "SegmentCanvas", "class_color"]
 
 POLYGON = "polygon"
 AUTO = "auto"
@@ -70,9 +70,9 @@ _POSITIVE = QColor(74, 222, 128)
 _NEGATIVE = QColor(248, 113, 113)
 
 
-def class_colour(index: int) -> QColor:
-    """The colour class ``index``'s outlines are drawn in."""
-    return QColor(*KEYPOINT_COLOURS[index % len(KEYPOINT_COLOURS)])
+def class_color(index: int) -> QColor:
+    """The color class ``index``'s outlines are drawn in."""
+    return QColor(*KEYPOINT_COLORS[index % len(KEYPOINT_COLORS)])
 
 
 @dataclass
@@ -177,7 +177,7 @@ class SegmentCanvas(QGraphicsView):
         self.state_changed.emit()
 
     def instances(self) -> list[SegInstance]:
-        """The outlines as drawn, normalised. Unfinished drafts are left out."""
+        """The outlines as drawn, normalized. Unfinished drafts are left out."""
         w, h = self._size
         if not w or not h:
             return []
@@ -445,7 +445,7 @@ class SegmentCanvas(QGraphicsView):
         self.state_changed.emit()
 
     def accept_proposal(self) -> bool:
-        """Turn the proposed outline into a labelled one and clear the prompts."""
+        """Turn the proposed outline into a labeled one and clear the prompts."""
         if not self.has_proposal:
             return False
         pts = self._proposal
@@ -677,12 +677,12 @@ class SegmentCanvas(QGraphicsView):
         if self.has_image:
             self.fitInView(self._scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
 
-    def _cosmetic(self, colour: QColor, width: float, style=Qt.PenStyle.SolidLine) -> QPen:
-        pen = QPen(colour, width, style)
+    def _cosmetic(self, color: QColor, width: float, style=Qt.PenStyle.SolidLine) -> QPen:
+        pen = QPen(color, width, style)
         pen.setCosmetic(True)
         return pen
 
-    def _handle(self, x: float, y: float, colour: QColor, fill: QColor, r: float, round_=False):
+    def _handle(self, x: float, y: float, color: QColor, fill: QColor, r: float, round_=False):
         item = (
             QGraphicsEllipseItem(-r, -r, 2 * r, 2 * r)
             if round_
@@ -690,7 +690,7 @@ class SegmentCanvas(QGraphicsView):
         )
         item.setPos(x, y)
         item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
-        item.setPen(QPen(colour, 1.5))
+        item.setPen(QPen(color, 1.5))
         item.setBrush(QBrush(fill))
         self._scene.addItem(item)
         return item
@@ -704,7 +704,7 @@ class SegmentCanvas(QGraphicsView):
             return
         last = self._draft[-1]
         self._rubber = QGraphicsLineItem(QLineF(last[0], last[1], self._hover.x(), self._hover.y()))
-        self._rubber.setPen(self._cosmetic(class_colour(self._class), 1.2, Qt.PenStyle.DashLine))
+        self._rubber.setPen(self._cosmetic(class_color(self._class), 1.2, Qt.PenStyle.DashLine))
         self._scene.addItem(self._rubber)
 
     def _redraw(self) -> None:
@@ -715,12 +715,12 @@ class SegmentCanvas(QGraphicsView):
         self._rubber = None
         for i, shape in enumerate(self._shapes):
             current = i == self._current
-            colour = class_colour(shape.cls)
-            fill = QColor(colour)
+            color = class_color(shape.cls)
+            fill = QColor(color)
             fill.setAlpha(95 if current else 55)
             item = QGraphicsPolygonItem(shape.polygon())
             item.setBrush(QBrush(fill))
-            item.setPen(self._cosmetic(colour if not current else QColor(255, 255, 255), 2.0))
+            item.setPen(self._cosmetic(color if not current else QColor(255, 255, 255), 2.0))
             self._scene.addItem(item)
             if current:
                 for v, (x, y) in enumerate(shape.pts):
@@ -729,7 +729,7 @@ class SegmentCanvas(QGraphicsView):
                         x,
                         y,
                         QColor(255, 255, 255),
-                        colour if not selected else QColor(255, 255, 255),
+                        color if not selected else QColor(255, 255, 255),
                         _VERTEX + (1.5 if selected else 0.0),
                     )
         self._draw_draft()
@@ -738,12 +738,12 @@ class SegmentCanvas(QGraphicsView):
     def _draw_draft(self) -> None:
         if not self._draft:
             return
-        colour = class_colour(self._class)
+        color = class_color(self._class)
         path = QPainterPath(QPointF(*self._draft[0]))
         for x, y in self._draft[1:]:
             path.lineTo(x, y)
         line = QGraphicsPathItem(path)
-        line.setPen(self._cosmetic(colour, 2.0))
+        line.setPen(self._cosmetic(color, 2.0))
         self._scene.addItem(line)
         for v, (x, y) in enumerate(self._draft):
             closing = v == 0 and len(self._draft) >= 3
@@ -751,7 +751,7 @@ class SegmentCanvas(QGraphicsView):
                 x,
                 y,
                 QColor(255, 255, 255),
-                QColor(255, 255, 255) if closing else colour,
+                QColor(255, 255, 255) if closing else color,
                 _VERTEX + (2.0 if closing else 0.0),
                 round_=closing,
             )
@@ -767,16 +767,16 @@ class SegmentCanvas(QGraphicsView):
             box.setPen(self._cosmetic(_ACCENT, 1.5))
             self._scene.addItem(box)
         if len(self._proposal) >= 3:
-            colour = class_colour(self._class)
-            fill = QColor(colour)
+            color = class_color(self._class)
+            fill = QColor(color)
             fill.setAlpha(110)
             item = QGraphicsPolygonItem(QPolygonF([QPointF(x, y) for x, y in self._proposal]))
             item.setBrush(QBrush(fill))
             item.setPen(self._cosmetic(_ACCENT, 2.0, Qt.PenStyle.DashLine))
             self._scene.addItem(item)
         for x, y, label in self._prompt_points:
-            colour = _POSITIVE if label else _NEGATIVE
-            self._handle(x, y, QColor(255, 255, 255), colour, _PROMPT_R, round_=True)
+            color = _POSITIVE if label else _NEGATIVE
+            self._handle(x, y, QColor(255, 255, 255), color, _PROMPT_R, round_=True)
 
 
 def _area(pts: list[list[float]]) -> float:

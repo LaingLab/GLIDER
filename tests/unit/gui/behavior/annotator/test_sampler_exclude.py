@@ -1,4 +1,4 @@
-"""Tests for the labelled-zone exclusion mask used by the clip sampler."""
+"""Tests for the labeled-zone exclusion mask used by the clip sampler."""
 
 from __future__ import annotations
 

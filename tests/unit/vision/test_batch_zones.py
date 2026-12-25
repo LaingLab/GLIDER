@@ -140,6 +140,6 @@ class TestKeypointChoice:
             {video.resolve(): _zone_config()},
             zone_keypoint="nose",
         )
-        # nose sits at (0, 0) in this fixture, outside the centre zone.
+        # nose sits at (0, 0) in this fixture, outside the center zone.
         with open(zone_output_dir(video) / "zone_occupancy.csv") as f:
             assert list(csv.reader(f))[1][3] == "0"

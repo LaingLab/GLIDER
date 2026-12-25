@@ -10,10 +10,10 @@ Once the session has a width baseline, a fitted score decides instead of length 
 the torso looks narrower from above in a rear, and body length keeps changing, where a
 curled mouse holds still.
 
-Status (Nov 2026, 180 hand-labelled clips): held-out-session rear F1 0.66. Rears along a
+Status (Nov 2026, 180 hand-labeled clips): held-out-session rear F1 0.66. Rears along a
 wall are mostly missed: the head goes over the wall and the body looks full length.
 All heights are model estimates, not measurements; treat them as body-length-scaled
-posture, not centimetres of real height.
+posture, not centimeters of real height.
 """
 
 from __future__ import annotations
@@ -160,7 +160,7 @@ class KeypointHeight:
 
 
 def center_width(mask: np.ndarray, uv) -> float | None:
-    """Crop-px distance from the body-centre keypoint to the outline, tail removed."""
+    """Crop-px distance from the body-center keypoint to the outline, tail removed."""
     import cv2
 
     body = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_OPEN, _tail_kernel())

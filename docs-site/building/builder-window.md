@@ -7,7 +7,7 @@ command palette, and the fact that GLIDER remembers how you left it.
 ## Where it sits
 
 GLIDER opens on a landing page — **New Experiment**, **Open Experiment…**, and
-your recent files. Once something is open, four tabs appear, centred at the top
+your recent files. Once something is open, four tabs appear, centered at the top
 of the window:
 
 | Tab | What it is |
@@ -27,7 +27,7 @@ From top to bottom:
 | Part | What it is |
 |---|---|
 | **Menu bar** | Five menus: **File**, **Edit**, **Experiment**, **View**, **Help**. |
-| **Chrome strip** | One row carrying the experiment name, one dot per board, the centred tabs, the run-state pill once a run is under way, and the ++ctrl+k++ hint. The two panel toggles appear on this tab only, since they drive the panels below. |
+| **Chrome strip** | One row carrying the experiment name, one dot per board, the centered tabs, the run-state pill once a run is under way, and the ++ctrl+k++ hint. The two panel toggles appear on this tab only, since they drive the panels below. |
 | **Left panel** | Tabs: **Nodes**, **Hardware**, **Control**. |
 | **The canvas** | The node graph itself. Everything else gets out of its way. |
 | **Right panel** | Tabs: **Properties**, **Camera**. |
@@ -107,10 +107,10 @@ Left to right, it carries:
   on macOS — rather than by text in the strip.
 - **The run-state pill**, from the moment a run starts. It is not shown while
   idle: see below.
-- **The four tabs**, centred on the window — centred on the *window*, not on
+- **The four tabs**, centered on the window — centered on the *window*, not on
   the space left over, so they do not shift when the experiment name changes
   length.
-- **One dot per board**, each labelled with the board's name.
+- **One dot per board**, each labeled with the board's name.
 - **The `Ctrl K` hint**, which is a button — clicking it opens the command
   palette, exactly as the shortcut does.
 
@@ -123,13 +123,13 @@ a run starts or a board drops out of one at 3am. So nothing is shown while
 idle, and everything else appears.
 
 The pill has four words. Some session states ride on a second word after the
-first rather than getting a colour of their own, because the failure this pill
+first rather than getting a color of their own, because the failure this pill
 exists to prevent is reading "Idle" while hardware is being driven.
 
-| Session state | Pill reads | Colour |
+| Session state | Pill reads | Color |
 |---|---|---|
 | Idle | *(not shown)* | — |
-| Ready | **Idle Ready** | Grey |
+| Ready | **Idle Ready** | Gray |
 | Initializing | **Running Starting** | Green |
 | Running | **Running** | Green |
 | Running, and the recorder is writing data | **Recording** | Red |
@@ -144,7 +144,7 @@ the pill says *idle* only when nothing is live.
 
 There is one dot per **board** registered in this session — an Arduino, a
 Raspberry Pi, a mock board — not one per device attached to a board. Each dot
-carries the board's **id** beside it, because a colour alone cannot tell you
+carries the board's **id** beside it, because a color alone cannot tell you
 *which* board to go and look at — and because a rig with two Arduino Unos would
 otherwise show the same word twice. The id is the name you gave the board in the
 **Hardware** tab, and it is the same word the logs and the disconnection dialog
@@ -157,7 +157,7 @@ least once, while one that says *connecting* has not connected yet.
 | :material-circle:{ style="color:#4ade80" } **Green** | Connected | The board is up and usable. This is the only state that is ever green. |
 | :material-circle:{ style="color:#fbbf24" } **Amber** | Connecting **or** Reconnecting | The board is **not** usable right now. *Connecting* is a handshake still in flight. *Reconnecting* is a board that has **already dropped at least once** and is trying to come back. The whole chip tints amber, so it stands out from the healthy boards beside it. Hover it to find out which of the two it is. |
 | :material-circle:{ style="color:#f87171" } **Red** | Disconnected **or** Error | The board is down. The whole chip tints red and the board's id turns red with it, so it stands out from the healthy boards beside it and not only from how it looked a moment ago. |
-| :material-circle:{ style="color:#718096" } **Grey** | Anything GLIDER does not recognise | A state reported by a driver that this version of the strip has no colour for. Hover the dot to read the raw value. Never assume grey is healthy. |
+| :material-circle:{ style="color:#718096" } **Gray** | Anything GLIDER does not recognize | A state reported by a driver that this version of the strip has no color for. Hover the dot to read the raw value. Never assume gray is healthy. |
 
 !!! warning "Amber is not 'fine'"
     An amber dot is a board you cannot trust. If it is amber because it is
@@ -192,11 +192,11 @@ the menu it belongs to, and its keyboard shortcut if it has one.
 - ++up++ / ++down++ move, ++enter++ runs the selected command, ++esc++ closes
   it, and clicking a row runs it. Clicking the dimmed area outside the card also
   closes it, without running anything.
-- **Unavailable commands are greyed out, not hidden.** If **Undo** is greyed,
+- **Unavailable commands are grayed out, not hidden.** If **Undo** is grayed,
   there is nothing to undo — which is a different and more useful answer than
-  the command not being there at all. Greyed rows cannot be selected, so
+  the command not being there at all. Grayed rows cannot be selected, so
   ++enter++ and the arrow keys skip them and cannot run one by accident.
-- The list is re-read **every time you open it**, so what is greyed is what is
+- The list is re-read **every time you open it**, so what is grayed is what is
   genuinely unavailable at that moment. The search box is cleared each time too,
   so you never reopen onto the last search's leftovers.
 - **The palette does not list itself.** There is no "Command Palette" entry
@@ -258,7 +258,7 @@ restores the parts that made sense and uses defaults for the rest:
 | Situation | What happens |
 |---|---|
 | A saved tab no longer exists (a panel changed between versions) | That panel opens on its **first** tab — **Nodes** on the left, **Properties** on the right — and a warning is written to the log. |
-| The window was last on a second monitor that is now unplugged | The saved position overlaps no attached screen, so it is ignored and the window is **centred on your primary screen** at its own size. |
+| The window was last on a second monitor that is now unplugged | The saved position overlaps no attached screen, so it is ignored and the window is **centered on your primary screen** at its own size. |
 | A value is missing, malformed or absurd | That one value falls back to its default (and a width below the 160-pixel minimum is raised to it). The rest of the layout still restores. |
 | Nothing has ever been saved — a first launch | Both panels open at 260 pixels, on **Nodes** and **Properties**. |
 

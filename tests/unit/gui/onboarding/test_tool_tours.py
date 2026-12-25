@@ -171,7 +171,7 @@ WALKTHROUGHS = {
 
 @pytest.mark.parametrize("name", sorted(WALKTHROUGHS))
 def test_it_opens_and_closes_without_a_spotlight(name):
-    """Welcome and finish are centred, with nothing to point at."""
+    """Welcome and finish are centered, with nothing to point at."""
     steps = WALKTHROUGHS[name]()
     assert steps[0].target_key is None
     assert steps[-1].target_key is None

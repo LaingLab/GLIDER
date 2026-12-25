@@ -1,6 +1,6 @@
 """Dragging models and videos onto the camera panel.
 
-Drops are synthesised as real ``QDropEvent``s over ``QMimeData`` local-file
+Drops are synthesized as real ``QDropEvent``s over ``QMimeData`` local-file
 URLs, so these exercise the same path a mouse drag takes — not just the pure
 ``classify_drop`` helper, which has its own tests in test_model_drop.py.
 """
@@ -148,13 +148,13 @@ def test_a_pt_after_a_dlc_folder_restores_editability(qtbot, tmp_path, dlc_folde
 
 def test_dropping_a_behavior_model(qtbot, tmp_path):
     panel = _make_panel(qtbot)
-    pkl = tmp_path / "behaviour.pkl"
+    pkl = tmp_path / "behavior.pkl"
     pkl.write_bytes(b"stub")
 
     _drop(panel, [pkl])
 
     assert panel._behavior_pkl == pkl
-    assert "behaviour.pkl" in panel._behavior_model_label.text()
+    assert "behavior.pkl" in panel._behavior_model_label.text()
 
 
 def test_dropping_a_video_loads_it(qtbot, tmp_path, monkeypatch):
@@ -174,7 +174,7 @@ def test_dropping_a_video_loads_it(qtbot, tmp_path, monkeypatch):
 
 def test_one_drop_fills_several_slots(qtbot, tmp_path, dlc_folder):
     panel = _make_panel(qtbot)
-    pkl = tmp_path / "behaviour.pkl"
+    pkl = tmp_path / "behavior.pkl"
     pkl.write_bytes(b"stub")
 
     _drop(panel, [dlc_folder, pkl])

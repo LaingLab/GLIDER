@@ -166,7 +166,7 @@ class AudioPlaybackNode(GliderNode):
         seg = AudioSegment.from_mp3(file_path)
         samplerate = seg.frame_rate
         samples = np.array(seg.get_array_of_samples(), dtype=np.float32)
-        # Normalise int samples to -1..1
+        # Normalize int samples to -1..1
         samples = samples / (2 ** (seg.sample_width * 8 - 1))
         if seg.channels > 1:
             samples = samples.reshape(-1, seg.channels)

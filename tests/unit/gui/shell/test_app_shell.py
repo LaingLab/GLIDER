@@ -17,7 +17,7 @@ behaving the way they do alone:
   pixels, not a flag.
 * The strip's toggles reflect the panels; they do not own them. Without the
   echo back, the first collapse by any other route -- a rail click, a restored
-  layout -- desynchronises the button from the panel it claims to describe.
+  layout -- desynchronizes the button from the panel it claims to describe.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QLabel, QWidget
 
 from glider.gui.shell.app_shell import (
-    MIN_CENTRE_WIDTH,
+    MIN_CENTER_WIDTH,
     MIN_SHELL_HEIGHT,
     MIN_SHELL_WIDTH,
     AppShell,
@@ -44,7 +44,7 @@ LEFT_TABS = [("nodes", "Nodes", "N"), ("hardware", "Hardware", "H"), ("files", "
 RIGHT_TABS = [("properties", "Properties", "P"), ("camera", "Camera", "C")]
 
 #: Wide enough that both panels can hold a dragged width and still leave the
-#: centre a usable surface -- roughly a laptop screen.
+#: center a usable surface -- roughly a laptop screen.
 _SHELL_WIDTH = 1200
 _SHELL_HEIGHT = 700
 
@@ -59,9 +59,9 @@ def _shown(qtbot, *, width: int = _SHELL_WIDTH) -> AppShell:
     The shell is the top-level widget, so the caller holding it is what keeps
     it (and every widget under test inside it) alive; see the module docstring.
     """
-    centre = QWidget()
-    centre.setObjectName("centre")
-    shell = AppShell(centre)
+    center = QWidget()
+    center.setObjectName("center")
+    shell = AppShell(center)
     qtbot.addWidget(shell)
     for key, label, icon in LEFT_TABS:
         shell.left.add_tab(key, label, QLabel(label), icon)
@@ -115,17 +115,17 @@ def settings(tmp_path) -> QSettings:
 # ------------------------------------------------------------------ composition
 
 
-def test_the_shell_is_a_strip_above_a_panel_centre_panel_splitter(shell):
+def test_the_shell_is_a_strip_above_a_panel_center_panel_splitter(shell):
     assert shell.strip is not None
     assert shell.splitter.count() == 3
     assert shell.splitter.widget(0) is shell.left
     assert shell.splitter.widget(2) is shell.right
-    # The centre is reachable but is not the shell's business beyond hosting.
-    assert shell.centre.objectName() == "centre"
+    # The center is reachable but is not the shell's business beyond hosting.
+    assert shell.center.objectName() == "center"
     assert shell.strip.y() < shell.splitter.y()
 
 
-def test_the_shell_does_not_know_what_the_centre_is(qtbot):
+def test_the_shell_does_not_know_what_the_center_is(qtbot):
     """Any widget will do -- the shell must not assume a node graph."""
     plain = QLabel("anything at all")
     shell = AppShell(plain)
@@ -133,17 +133,17 @@ def test_the_shell_does_not_know_what_the_centre_is(qtbot):
     with qtbot.waitExposed(shell):
         shell.show()
 
-    assert shell.centre is plain
+    assert shell.center is plain
 
 
-def test_set_centre_replaces_without_leaking_the_previous_widget(qtbot, shell):
-    old = shell.centre
+def test_set_center_replaces_without_leaking_the_previous_widget(qtbot, shell):
+    old = shell.center
     new = QWidget()
     new.setObjectName("replacement")
 
-    shell.set_centre(new)
+    shell.set_center(new)
 
-    assert shell.centre is new
+    assert shell.center is new
     assert shell.splitter.widget(1).findChild(QWidget, "replacement") is new
     qtbot.waitUntil(lambda: not shiboken6.isValid(old))
 
@@ -209,15 +209,15 @@ def test_both_sides_keep_their_own_dragged_widths(qtbot, shell):
     assert (shell.left.width(), shell.right.width()) == (300, 200)
 
 
-def test_collapsing_a_panel_gives_its_space_to_the_centre_at_once(qtbot, shell):
+def test_collapsing_a_panel_gives_its_space_to_the_center_at_once(qtbot, shell):
     """Not on the next window resize -- then, a collapse leaves a 226 px hole
     beside the rail until the user happens to resize something."""
-    before = shell.centre.width()
+    before = shell.center.width()
 
     shell.left.set_expanded(False)
     qtbot.waitUntil(lambda: shell.left.width() == RAIL_WIDTH)
 
-    assert shell.centre.width() > before
+    assert shell.center.width() > before
 
 
 # ------------------------------------------------------------------ the toggles
@@ -314,7 +314,7 @@ def test_a_saved_tab_that_no_longer_exists_falls_back_to_the_first(qtbot, shell,
     assert restored.left.current_key() == "nodes"
 
 
-def test_geometry_entirely_off_screen_is_ignored_and_the_window_centred(qtbot, settings):
+def test_geometry_entirely_off_screen_is_ignored_and_the_window_centered(qtbot, settings):
     """Real on a rig whose second monitor is not always plugged in."""
     settings.setValue("shell/geometry", "9000,9000,600,400")
     available = QGuiApplication.primaryScreen().availableGeometry()
@@ -384,7 +384,7 @@ def test_a_geometry_saved_left_of_the_screen_comes_back_onto_it(qtbot, settings)
     neither the tab nor the words.
     """
     available = QGuiApplication.primaryScreen().availableGeometry()
-    width = max(available.width() // 2, MIN_CENTRE_WIDTH)
+    width = max(available.width() // 2, MIN_CENTER_WIDTH)
     settings.setValue(
         "shell/geometry",
         f"{available.x() - width // 2},{available.y() + 20},{width},{available.height() // 2}",
@@ -397,10 +397,10 @@ def test_a_geometry_saved_left_of_the_screen_comes_back_onto_it(qtbot, settings)
     assert shell.geometry().x() >= available.x()
 
 
-def test_centring_a_window_larger_than_the_screen_shrinks_it_to_fit(qtbot, settings):
+def test_centering_a_window_larger_than_the_screen_shrinks_it_to_fit(qtbot, settings):
     """The fallback has to land somewhere usable, or rejecting is pointless.
 
-    1400x900 is the configured default size. Centred on a 1024x768 lab PC that
+    1400x900 is the configured default size. Centered on a 1024x768 lab PC that
     puts the title bar at y = -66, so the one path that exists to rescue a bad
     geometry produced another one.
     """
@@ -513,7 +513,7 @@ def test_the_run_pill_can_carry_an_elapsed_clock(shell):
 # Every geometry test above is about a *restored* window, and none of them runs
 # on a machine that has never saved one -- which is every machine on its first
 # launch, and was the whole of the reported bug. The configured 1400x900 was
-# applied unclamped, so on a narrower display the OS centred a window wider
+# applied unclamped, so on a narrower display the OS centered a window wider
 # than the screen and the left panel went off the side.
 #
 # ``fit_window_to_screen`` takes its screen as an argument precisely so these

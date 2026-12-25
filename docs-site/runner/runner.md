@@ -35,7 +35,7 @@ The header is on every page, so you never lose the essentials. It has two rows.
 
 and on the right:
 
-- **One dot per board**, labelled with the board's ID — green when the board
+- **One dot per board**, labeled with the board's ID — green when the board
   is connected.
 - The **⚙ menu** (below).
 
@@ -94,7 +94,7 @@ below. Each section scrolls by dragging with a finger.
 These are the same editors the desktop's **Experiment** tab uses, so what you
 change here is saved in the same `.glider` file. See
 [Subjects & Lab Vocabulary](../building/subjects.md) for the animals and the
-vocabulary lists and [Plugins](../building/plugins.md) for the plugin catalogue;
+vocabulary lists and [Plugins](../building/plugins.md) for the plugin catalog;
 zones are covered under [Camera & Recording](../camera-behavior/camera.md#zones-regions-of-interest).
 
 ## The Dashboard tab
@@ -189,7 +189,7 @@ Tap a button to run that function once against your hardware.
   you can't accidentally start it twice.
 - Some functions ask for a value first (for example, a number of revolutions).
   A prompt appears; enter the value to run, or cancel.
-- If a function stops responding it is cancelled automatically and a notice
+- If a function stops responding it is canceled automatically and a notice
   appears in the status strip.
 
 Functions are for manual, one-off actions between runs. They are gated so they
@@ -241,7 +241,7 @@ bottom:
   across (two on a 480 px-wide portrait screen). Each shows the device's
   **name**, its **link** — **● Connected** in green, **● Connecting…** or
   **● Reconnecting…** in amber, **● Disconnected** in red, with the tile's rim
-  in the same colour — its current **value** (an output's HIGH/LOW, a PWM
+  in the same color — its current **value** (an output's HIGH/LOW, a PWM
   percentage, a servo angle, an input's reading), and its **pin**. A device
   that drops or comes back updates on its own; you don't need to tap anything.
 - **The camera video.** When the camera is streaming, its live view appears
@@ -255,7 +255,7 @@ Wired a device to a different pin than the experiment says? While no run is
 going, **tap its tile**. A full-screen pin picker opens with a large button for
 every pin on that device's board that the device can use — digital pins for a
 digital output, PWM pins for a PWM output, and so on. The current pin is
-highlighted. Pins another device already uses are greyed out and show that
+highlighted. Pins another device already uses are grayed out and show that
 device's name. A device with more than one pin (a stepper driver, say) shows a
 button per pin role along the top.
 
@@ -282,7 +282,7 @@ hash before the first change, and each moved pin's original, under
 When idle, the run bar shows a big **▶ Start run** button. It is enabled only
 when you're ready: a board is connected (or the experiment configures no
 boards), the experiment has a Start Experiment node, and every required run
-field is filled in. Until then it is greyed out and a hint under it says what's
+field is filled in. Until then it is grayed out and a hint under it says what's
 missing:
 
 | Hint | What to do |

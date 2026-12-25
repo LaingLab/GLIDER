@@ -254,7 +254,7 @@ def test_nose_to_pup_matches_the_per_pup_pass(seed):
     np.testing.assert_array_equal(nose_to_pup_px(pups, nose), expected)
 
 
-def test_each_outline_centre_is_found_once_per_frame(monkeypatch):
+def test_each_outline_center_is_found_once_per_frame(monkeypatch):
     """Not once per pup: that was 0.7 s of a 1 s pass on a 15-minute video."""
     calls = []
 

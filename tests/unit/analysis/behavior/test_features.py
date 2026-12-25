@@ -127,7 +127,7 @@ def test_feature_spec_include_body_length_round_trips():
 
     spec = FeatureSpec(body_axis=(0, 4), include_body_length=False)
     assert FeatureSpec.from_dict(spec.to_dict()).include_body_length is False
-    # Legacy dicts without the key default to True (old behaviour).
+    # Legacy dicts without the key default to True (old behavior).
     legacy = {"body_axis": [0, 4], "normalize_by_body_length": True}
     assert FeatureSpec.from_dict(legacy).include_body_length is True
 
@@ -315,7 +315,7 @@ def test_resolving_the_body_axis_preserves_every_other_field():
         ), f"{f.name} was reset by with_resolved_body_axis"
 
 
-def test_a_bundle_written_before_these_fields_existed_keeps_its_behaviour():
+def test_a_bundle_written_before_these_fields_existed_keeps_its_behavior():
     """Defaults in from_dict must be what such a model was TRAINED with."""
     from glider.analysis.behavior import FeatureSpec
 

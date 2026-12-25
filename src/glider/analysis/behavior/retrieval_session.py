@@ -98,7 +98,7 @@ def nose_to_pup_px(pups: PupTracks, nose_xy_px: np.ndarray) -> np.ndarray:
 
     Each pup is measured to its outline as :meth:`PupTracks.outline_for` picks
     it -- the one whose vertex mean is nearest the pup -- but a frame's outline
-    centres are found once and shared by its pups, not once per pup.
+    centers are found once and shared by its pups, not once per pup.
 
     ponytail: a Python loop over seen frames (~0.3-0.5 s for 15 min x 5 pups);
     callers cache it per session -- it does not depend on any setting.
@@ -110,9 +110,9 @@ def nose_to_pup_px(pups: PupTracks, nose_xy_px: np.ndarray) -> np.ndarray:
         outlines = pups.outlines[f]
         if not outlines:
             continue
-        centres = np.array([o.mean(axis=0) for o in outlines])  # (K, 2)
+        centers = np.array([o.mean(axis=0) for o in outlines])  # (K, 2)
         here = np.flatnonzero(seen[:, f])
-        offsets = centres[None] - pups.xy[here, f][:, None]  # (pups here, K, 2)
+        offsets = centers[None] - pups.xy[here, f][:, None]  # (pups here, K, 2)
         nearest = np.hypot(offsets[..., 0], offsets[..., 1]).argmin(axis=1)
         point = (float(nose[f, 0]), float(nose[f, 1]))
         for k, j in zip(here, nearest, strict=True):

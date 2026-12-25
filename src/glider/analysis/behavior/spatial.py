@@ -8,7 +8,7 @@ filled in as it went.
 
 An apply run over a recorded video produces none of that. It produces poses
 and an ethogram, so none of the spatial analysis could be reached from the
-behaviour pipeline at all: a cohort scored from video had no time-in-zone, no
+behavior pipeline at all: a cohort scored from video had no time-in-zone, no
 entries, no heatmap. Not because the analysis was missing, but because it was
 wired to the other input format.
 
@@ -20,7 +20,7 @@ is no second implementation of dwell or occupancy here, deliberately: two
 implementations of "time in zone" is how a cohort ends up with two answers.
 
 Which body point counts as the animal's position is a real choice, not a
-detail — commercial trackers charge for the distinction between a centre-point
+detail — commercial trackers charge for the distinction between a center-point
 and a nose-point, because a nose crossing into a zone is a different event
 from a body crossing into it. ``point`` takes either, or a list of keypoints:
 a novel-object test scores investigation from the head (nose and ears), not
@@ -133,12 +133,12 @@ def tracking_frame(view, zones=None, *, point: Point = CENTROID) -> pd.DataFrame
     Columns match what the live tracker logs, because that is what every
     spatial function in :mod:`glider.analysis.trajectory` reads:
     ``object_id, frame, flow_elapsed_ms, center_x, center_y, zone_ids``,
-    plus ``behavioral_state`` so behaviour and position can be asked about
+    plus ``behavioral_state`` so behavior and position can be asked about
     together.
 
     Positions are pixels in the source video, the same units the live tracker
     logs and the same the occupancy histogram bins in. Zone membership needs
-    the arena size to normalise against, so a session whose resolution was
+    the arena size to normalize against, so a session whose resolution was
     never recorded gets empty ``zone_ids`` rather than a guess — the sidecar
     repair in the session review window exists for exactly that.
 
@@ -214,7 +214,7 @@ def _zone_ids(track: np.ndarray, zones, resolution) -> list[str]:
     finite_point = np.isfinite(xs) & np.isfinite(ys)
     finite = finite_point.reshape(n, k).any(axis=1)
 
-    # One vectorised membership test per zone rather than one scalar call per
+    # One vectorized membership test per zone rather than one scalar call per
     # frame. A cohort is thirty sessions of ~45,000 frames, so the scalar form
     # is over a million Python-level point-in-shape calls every time a window
     # changes — which is what made the table feel like a hang.
@@ -406,9 +406,9 @@ def write_occupancy_export(
         )
     csv_path = base.with_name(base.name + ".csv")
 
-    x_centres = (x_edges[:-1] + x_edges[1:]) / 2.0
-    y_centres = (y_edges[:-1] + y_edges[1:]) / 2.0
-    table = pd.DataFrame(grid.T.astype(int), index=y_centres, columns=x_centres)
+    x_centers = (x_edges[:-1] + x_edges[1:]) / 2.0
+    y_centers = (y_edges[:-1] + y_edges[1:]) / 2.0
+    table = pd.DataFrame(grid.T.astype(int), index=y_centers, columns=x_centers)
     table.to_csv(csv_path)
 
     png_path: Path | None = base.with_name(base.name + ".png")

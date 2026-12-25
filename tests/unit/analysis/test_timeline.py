@@ -86,7 +86,7 @@ def test_a_backwards_timestamp_sets_aside_only_that_frame(caplog):
     """np.interp on non-rising times puts epochs and markers on wrong frames.
 
     Only the stepped-back rows are left out (LL-109): the rest of the map stays
-    empirical, and the dropped frame is timed from its neighbours.
+    empirical, and the dropped frame is timed from its neighbors.
     """
     import pandas as pd
 
@@ -189,7 +189,7 @@ def test_value_holds_until_the_next_event(tmp_path: Path):
     assert on[0].level == pytest.approx(1.0)
 
 
-def test_pwm_normalises_against_full_scale(tmp_path: Path):
+def test_pwm_normalizes_against_full_scale(tmp_path: Path):
     """128 on a PWM pin is half height, not full — per-lane max would
     draw a device that never exceeded 128 as though it were saturated."""
     directory = _rec(
@@ -333,7 +333,7 @@ def test_no_flow_marker_leaves_boundaries_none(tmp_path: Path):
 
 
 def test_multi_object_tracking_gets_one_lane_per_object(tmp_path: Path):
-    """Two tracked mice must not collapse to one object's behaviour.
+    """Two tracked mice must not collapse to one object's behavior.
 
     A shared frame column across objects makes a naive
     drop_duplicates(subset="frame") keep only the first object's state,
@@ -367,7 +367,7 @@ def test_single_object_with_heartbeat_row_keeps_bare_source(tmp_path: Path):
     for its motion-only/heartbeat rows, and the frame-1 heartbeat is the
     common case (fires whenever nothing has been detected yet), not a rare
     corner case. A single real subject plus that sentinel row must still
-    yield exactly one behaviour lane named the bare "tracking" — counting
+    yield exactly one behavior lane named the bare "tracking" — counting
     distinct object_id values instead of lanes-with-content would see two
     ids (0 and -1) and wrongly rename it "tracking[0]"."""
     directory = write_synthetic_recording(
@@ -384,7 +384,7 @@ def test_tracking_with_empty_object_id_column_falls_back_to_one_lane(tmp_path: P
     supports those) can have an object_id column that is present but
     entirely blank. That must fall back to the same ungrouped single lane
     as a CSV with no object_id column at all — not silently drop the
-    behaviour lane, which is what an empty `object_ids` list would do."""
+    behavior lane, which is what an empty `object_ids` list would do."""
     directory = write_synthetic_recording(tmp_path / "rec", RecordingSpec())
     tracking_path = next(directory.glob("*_tracking.csv"))
     lines = tracking_path.read_text(encoding="utf-8").splitlines(keepends=True)

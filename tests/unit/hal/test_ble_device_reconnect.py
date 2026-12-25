@@ -1,6 +1,6 @@
 """BLEDevice's bounded reconnect.
 
-Two behaviours carry the weight here.
+Two behaviors carry the weight here.
 
 The first is that a reconnect re-subscribes. _with_retry rebuilt the client on
 a failed GATT op but only initialize() ever called start_notify, so a notify
@@ -537,7 +537,7 @@ async def test_the_loop_keeps_a_link_a_write_already_repaired(fake_bleak):
 
     assert device._client is repaired  # not torn down and rebuilt behind the write
     assert len(created["clients"]) == 2  # no third client, so no orphan left connected
-    assert repaired.written == [b"500,10"]  # and no 'off' cancelling the train
+    assert repaired.written == [b"500,10"]  # and no 'off' canceling the train
     assert ran == []  # the safe-state hook is for a link *this loop* brought back
     assert device.link_state is ConnectionState.CONNECTED
     await device.shutdown()

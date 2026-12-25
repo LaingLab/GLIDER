@@ -14,7 +14,7 @@ which is not a thing to put in the dependency tree of a lab that tracks with
 YOLO. So it gets its own environment, built once, and GLIDER shells into it.
 
 Everything the sidecar records is read from the model's config or measured from
-the model itself. Nothing is defaulted: a wrong stride or a wrong normalisation
+the model itself. Nothing is defaulted: a wrong stride or a wrong normalization
 does not fail, it shifts every keypoint by a constant and produces a
 plausible-looking skeleton, which is the failure mode worth refusing outright.
 
@@ -260,7 +260,7 @@ def _require(value, what: str, where: Path):
     if value is None:
         raise ConversionError(
             f"could not read {what} from {where.name}. GLIDER will not write a "
-            "sidecar with a guessed value: a wrong stride or normalisation "
+            "sidecar with a guessed value: a wrong stride or normalization "
             "shifts every keypoint by a constant and still looks plausible."
         )
     return value
@@ -278,7 +278,7 @@ def _bodypart_head(cfg: dict, cfg_path: Path) -> dict:
     return head
 
 
-def _normalisation(cfg: dict, cfg_path: Path) -> dict:
+def _normalization(cfg: dict, cfg_path: Path) -> dict:
     """How inference preprocesses a frame, read from the model's own config.
 
     DeepLabCut builds this from ``data.inference``. ``normalize_images`` is
@@ -293,7 +293,7 @@ def _normalisation(cfg: dict, cfg_path: Path) -> dict:
         raise ConversionError(
             f"{cfg_path.name} sets scale_to_unit_range, which rescales each "
             "frame against its own min and max. GLIDER's sidecar describes a "
-            "fixed normalisation and has no way to express a per-frame one, so "
+            "fixed normalization and has no way to express a per-frame one, so "
             "this model cannot be converted rather than converted wrongly."
         )
 
@@ -357,7 +357,7 @@ def build_sidecar(cfg: dict, cfg_path: Path, *, onnx_name: str, label: str, stri
         # threshold acts on the wrong scale.
         "apply_sigmoid": bool(predictor.get("apply_sigmoid", True)),
     }
-    sidecar.update(_normalisation(cfg, cfg_path))
+    sidecar.update(_normalization(cfg, cfg_path))
     return sidecar
 
 
@@ -421,7 +421,7 @@ def stride_from_sizes(small: int, large: int, h_small: int, h_large: int) -> flo
     A *difference*, not a ratio, and that is the whole point. Every DeepLabCut
     backbone checked produces ``out = in / stride + 1`` -- the head's transposed
     convolution adds one cell past the edge -- so a single measurement is wrong
-    by that constant and merely converges towards the truth as the input grows:
+    by that constant and merely converges toward the truth as the input grows:
     a ResNet at 128 px reads as a stride of 7.53, at 512 px as 7.88, and is 8.
     Subtracting two measurements cancels the constant and lands on it exactly.
 

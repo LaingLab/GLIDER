@@ -170,7 +170,7 @@ def test_counts(project):
     project.frames = [FrameRecord(f"v_f{i:06d}", "v", i) for i in range(3)]
     project.frames[0].skipped = True
     project.write_instances(project.frames[1], [PoseInstance([(0.5, 0.5, VISIBLE)] * 7)])
-    assert project.counts() == {"total": 3, "labelled": 1, "skipped": 1, "todo": 1}
+    assert project.counts() == {"total": 3, "labeled": 1, "skipped": 1, "todo": 1}
 
 
 # ----------------------------------------------------------------------

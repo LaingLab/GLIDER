@@ -37,7 +37,7 @@ convention: **++ctrl++ on Windows/Linux, ++cmd++ on macOS**.
 | Action | Shortcut |
 |---|---|
 | Command palette | ++ctrl+k++ |
-| Switch Builder ↔ Dashboard (the 2×2 operator view; the menu item is labelled **Switch to Runner View**) | ++f11++ |
+| Switch Builder ↔ Dashboard (the 2×2 operator view; the menu item is labeled **Switch to Runner View**) | ++f11++ |
 | Help | ++f1++ |
 
 !!! tip "Discover the rest"

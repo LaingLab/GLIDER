@@ -52,7 +52,7 @@ def session_box_names(session: Any) -> list[str]:
 
     The same order ``FlowEngine.box_names`` gives once the session is loaded,
     so the editor (before a run) and the canvas (during one) agree on which
-    colour each box gets.
+    color each box gets.
     """
     names: list[str] = []
     flow = getattr(session, "flow", None)
@@ -241,7 +241,7 @@ class FlowEngine:
         """Register a background task so ``clear()``/``stop()`` can cancel it.
 
         Used by ``FlowFunctionRunner`` so an in-flight manual function run is
-        cancelled on New/Open instead of running on against a torn-down graph.
+        canceled on New/Open instead of running on against a torn-down graph.
         """
         self._running_tasks.add(task)
         task.add_done_callback(self._running_tasks.discard)

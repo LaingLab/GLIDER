@@ -49,7 +49,7 @@ def test_linux_gets_a_desktop_entry(tmp_path):
 
 def test_linux_exec_uses_desktop_entry_quoting_not_shell_quoting(tmp_path):
     # shlex.quote wraps in single quotes, which the Desktop Entry spec does not
-    # recognise: the launcher would try to run a file literally named "'/home/...".
+    # recognize: the launcher would try to run a file literally named "'/home/...".
     assert _desktop_exec_arg("/home/lab user/50% $x/py") == '"/home/lab user/50%% \\\\$x/py"'
     assert _desktop_exec_arg('a"b') == '"a\\\\"b"'
 

@@ -64,7 +64,7 @@ def _arena_document(path, *, corners=None, **extra) -> None:
         "session": path.stem.replace("_arena", ""),
         "zone_cm": 10.0,
         "arena": _calibration(corners),
-        "px_per_cm_centre": calibration.px_per_cm_centre,
+        "px_per_cm_center": calibration.px_per_cm_center,
         "residuals": calibration.residuals(),
     }
     payload.update(extra)
@@ -255,8 +255,15 @@ class TestArena:
 
         path = tmp_path / "Test 1_arena.json"
         _arena_document(path)
-        expected = json.loads(path.read_text())["px_per_cm_centre"]
+        expected = json.loads(path.read_text())["px_per_cm_center"]
         assert _arena_scale(path) == pytest.approx(expected)
+
+    def test_a_scale_saved_under_the_old_spelling_is_still_read(self, tmp_path):
+        from glider.core.doctor import _arena_scale
+
+        path = tmp_path / "Test 1_arena.json"
+        path.write_text(json.dumps({"arena": _calibration(None), "px_per_cm_centre": 12.5}))
+        assert _arena_scale(path) == pytest.approx(12.5)
 
 
 class TestScaleOutlier:

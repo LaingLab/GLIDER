@@ -67,15 +67,15 @@ class TestScalePrecedence:
     def test_arena_supplies_the_scale(self, video, arena):
         cal_set = CalibrationSet()
         cal_set.set_arena(video, arena)
-        assert cal_set.px_per_mm(video) == pytest.approx(arena.px_per_cm_centre / 10.0)
+        assert cal_set.px_per_mm(video) == pytest.approx(arena.px_per_cm_center / 10.0)
 
     def test_arena_wins_over_a_drawn_line(self, video, arena, line):
         # A closed square is the better-constrained measurement, and it reports
-        # the scale at the arena centre rather than wherever the line landed.
+        # the scale at the arena center rather than wherever the line landed.
         cal_set = CalibrationSet()
         cal_set.set(video, line)
         cal_set.set_arena(video, arena)
-        assert cal_set.px_per_mm(video) == pytest.approx(arena.px_per_cm_centre / 10.0)
+        assert cal_set.px_per_mm(video) == pytest.approx(arena.px_per_cm_center / 10.0)
         assert cal_set.px_per_mm(video) != pytest.approx(line.pixels_per_mm)
 
     def test_line_is_used_when_no_arena_is_drawn(self, video, line):
@@ -123,7 +123,7 @@ class TestMasterFile:
 
         loaded = CalibrationSet.load(path)
         assert loaded.get_arena(video).corners == arena.corners
-        assert loaded.px_per_mm(video) == pytest.approx(arena.px_per_cm_centre / 10.0)
+        assert loaded.px_per_mm(video) == pytest.approx(arena.px_per_cm_center / 10.0)
 
     def test_an_arena_only_video_reports_the_frame_resolution(self, tmp_path, video, arena):
         cal_set = CalibrationSet()
@@ -139,7 +139,7 @@ class TestMasterFile:
         path = tmp_path / "master.json"
         cal_set.save(path)
         entry = json.loads(path.read_text())["videos"][0]
-        assert entry["px_per_mm"] == pytest.approx(arena.px_per_cm_centre / 10.0)
+        assert entry["px_per_mm"] == pytest.approx(arena.px_per_cm_center / 10.0)
 
     def test_the_schema_version_is_unchanged(self, tmp_path, video, arena):
         # The arena rides in an optional per-entry key. Older builds read the

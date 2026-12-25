@@ -1,4 +1,4 @@
-"""Install a catalogue entry with pip, or with uv when pip is absent.
+"""Install a catalog entry with pip, or with uv when pip is absent.
 
 pip runs as a subprocess of *this* interpreter rather than being imported: pip's
 API is explicitly not public, and installing into a different environment than
@@ -27,7 +27,7 @@ from glider.core.executables import find_executable
 
 logger = logging.getLogger(__name__)
 
-#: What goes wrong when a catalogue entry's version fields are not version
+#: What goes wrong when a catalog entry's version fields are not version
 #: fields. ``TypeError`` is in here because the index is JSON from a web server:
 #: ``glider_requires`` may arrive as a list or a number, not just as bad text.
 _UNREADABLE = (InvalidSpecifier, InvalidVersion, TypeError)
@@ -51,7 +51,7 @@ class ExternallyManagedError(NoInstallerError):
 
 
 class MalformedEntryError(ValueError):
-    """A catalogue token that must not reach an installer's argv.
+    """A catalog token that must not reach an installer's argv.
 
     :func:`install` catches this and puts it on the plugin's row, exactly like
     :class:`NoInstallerError`: a poisoned index entry is a condition to report,
@@ -75,7 +75,7 @@ _REQUIREMENT_PATTERN = re.compile(
 def _refuse_argv_injection(package: str, requirements: Sequence[str]) -> None:
     """Refuse any token that pip or uv would read as an option, not a package.
 
-    ``package`` and ``requirements`` come from the catalogue -- which is JSON
+    ``package`` and ``requirements`` come from the catalog -- which is JSON
     off a web server, or the user-writable ``plugin_index.json`` cache trusted
     at the same level. Spliced into argv unchecked, a token like
     ``--index-url=...`` or ``-e git+...`` turns the Install button into
@@ -85,7 +85,7 @@ def _refuse_argv_injection(package: str, requirements: Sequence[str]) -> None:
         if token.startswith("-"):
             raise MalformedEntryError(
                 f"Refusing to install: {token!r} would be read as an installer "
-                "option, not a package. The catalogue entry is malformed."
+                "option, not a package. The catalog entry is malformed."
             )
     # The package too: a URL, VCS or direct reference (``git+https://...``,
     # ``x @ https://...``) would install code from wherever the entry says.
@@ -93,7 +93,7 @@ def _refuse_argv_injection(package: str, requirements: Sequence[str]) -> None:
         if not _REQUIREMENT_PATTERN.match(token):
             raise MalformedEntryError(
                 f"Refusing to install: {token!r} is not a package requirement. "
-                "The catalogue entry is malformed."
+                "The catalog entry is malformed."
             )
 
 
@@ -153,11 +153,11 @@ def installer_command(
     module named pip". uv is the fallback, and on such an environment it is
     almost certainly present, since it is what built the venv.
 
-    ``requirements`` are catalogue-declared direct requirements, appended to
-    the command. They exist for one reason: uv honours a pre-release marker
+    ``requirements`` are catalog-declared direct requirements, appended to
+    the command. They exist for one reason: uv honors a pre-release marker
     (``>=0.5.0rc1``) only on a *direct* requirement, so a plugin whose
     dependency pins a pre-release resolves under pip and fails under uv unless
-    the catalogue names that pin directly. Harmless under pip, which honours
+    the catalog names that pin directly. Harmless under pip, which honors
     the marker wherever it appears (PEP 440).
 
     pip wins when both exist: it is the interpreter's own installer and needs no
@@ -222,7 +222,7 @@ def _requirement(entry: Mapping[str, Any]) -> str:
 
 
 def package_name(entry: Mapping[str, Any]) -> str:
-    """What to hand pip: the ``pypi`` field, or the catalogue name behind it.
+    """What to hand pip: the ``pypi`` field, or the catalog name behind it.
 
     Every other reader of an entry tolerates a missing ``pypi`` this way. This
     one used to subscript it, which turned a one-field omission in a curated
@@ -234,7 +234,7 @@ def package_name(entry: Mapping[str, Any]) -> str:
 def is_compatible(entry: Mapping[str, Any], glider_version: str) -> bool:
     """Whether *entry*'s ``glider_requires`` admits *glider_version*.
 
-    Split out of :func:`install` so the Plugins window can grey a row out under
+    Split out of :func:`install` so the Plugins window can gray a row out under
     exactly the rule the installer would refuse it by. A window offering an
     Install button that pip then declines is worse than no button at all.
 
@@ -251,7 +251,7 @@ def is_compatible(entry: Mapping[str, Any], glider_version: str) -> bool:
         return Version(str(glider_version)) in SpecifierSet(requires)
     except _UNREADABLE as exc:
         logger.warning(
-            "Catalogue entry %r has an unreadable version requirement %r: %s",
+            "Catalog entry %r has an unreadable version requirement %r: %s",
             entry.get("name"),
             requires,
             exc,
@@ -284,8 +284,8 @@ def incompatibility_message(entry: Mapping[str, Any], glider_version: str) -> st
     requires = _requirement(entry)
     if not is_readable(entry, glider_version):
         return (
-            f"{name} has an unreadable catalogue entry: {requires!r} is not a version "
-            f"requirement GLIDER can compare against {glider_version}. The catalogue "
+            f"{name} has an unreadable catalog entry: {requires!r} is not a version "
+            f"requirement GLIDER can compare against {glider_version}. The catalog "
             "needs correcting; nothing can be installed from this row."
         )
     return f"{name} needs GLIDER {requires}. You are running {glider_version}."
@@ -318,7 +318,7 @@ async def install(
     on_output: Callable[[str], None] | None = None,
     command: Callable[[str, tuple[str, ...]], list[str]] | None = None,
 ) -> InstallResult:
-    """Install one catalogue entry, refusing before pip runs if it cannot fit."""
+    """Install one catalog entry, refusing before pip runs if it cannot fit."""
     run = runner or _default_runner
 
     if not is_compatible(entry, glider_version):
@@ -332,25 +332,25 @@ async def install(
 
     package = package_name(entry)
     if not package:
-        logger.error("Catalogue entry names no package to install: %r", entry)
+        logger.error("Catalog entry names no package to install: %r", entry)
         return InstallResult(
             ok=False,
-            message="This catalogue entry names no package, so there is nothing to install.",
+            message="This catalog entry names no package, so there is nothing to install.",
         )
 
-    # Checked here rather than trusted: the catalogue is JSON off a web server,
+    # Checked here rather than trusted: the catalog is JSON off a web server,
     # `tuple()` of a dict would install its keys, and a non-string item would
     # escape as an AttributeError from the argv check instead of a refusal.
     requirements = entry.get("requirements") or ()
     if not isinstance(requirements, list | tuple) or not all(
         isinstance(r, str) for r in requirements
     ):
-        logger.error("Refusing a malformed catalogue entry %r", entry.get("name"))
+        logger.error("Refusing a malformed catalog entry %r", entry.get("name"))
         return InstallResult(
             ok=False,
             message=(
                 f"Refusing to install: 'requirements' must be a list of package names, "
-                f"not {requirements!r}. The catalogue entry is malformed."
+                f"not {requirements!r}. The catalog entry is malformed."
             ),
         )
 
@@ -361,7 +361,7 @@ async def install(
         logger.error("No installer available: %s", exc)
         return InstallResult(ok=False, message=str(exc))
     except MalformedEntryError as exc:
-        logger.error("Refusing a malformed catalogue entry %r: %s", entry.get("name"), exc)
+        logger.error("Refusing a malformed catalog entry %r: %s", entry.get("name"), exc)
         return InstallResult(ok=False, message=str(exc))
 
     returncode, output = await run(args, on_output)

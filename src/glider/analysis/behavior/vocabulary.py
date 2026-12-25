@@ -44,23 +44,23 @@ class VocabularyError(ValueError):
     """Raised when a vocabulary violates an invariant (duplicate hotkey, etc.)."""
 
 
-# Twelve-hue categorical palette, ordered so that the first colours taken are
+# Twelve-hue categorical palette, ordered so that the first colors taken are
 # the furthest apart.
 #
 # The previous set was twelve Tailwind hues, which had three near-duplicate
 # families in it: amber/yellow/orange, emerald/teal/green, violet/rose/pink.
-# On a timeline band a few pixels wide those read as one colour — a session
-# scored `grooming` (#b45309) and `freezing` (#a16207) drew two behaviours in
+# On a timeline band a few pixels wide those read as one color — a session
+# scored `grooming` (#b45309) and `freezing` (#a16207) drew two behaviors in
 # what was visibly the same brown.
 #
 # Hues are spread around the wheel rather than picked for their names, and the
 # order matters as much as the membership because a session is dealt the first
 # N: the first six sit 60 degrees apart, and the first four 90, so the common
-# case of four to six behaviours is the best-separated one. Values are mid-toned
+# case of four to six behaviors is the best-separated one. Values are mid-toned
 # on purpose, since these are drawn both on the dark review timeline and over
 # video.
 #
-# Okabe-Ito was the obvious alternative and is better under colour blindness,
+# Okabe-Ito was the obvious alternative and is better under color blindness,
 # but it puts two blues and two oranges inside its first six, which is the
 # failure being fixed. Where hues here do come close, value carries the
 # distinction instead: the dark orange against the light yellow, and the brown

@@ -19,7 +19,7 @@ uv pip install glider-sleap
 
 GLIDER runs pose models through onnxruntime, described by a `glider_pose.json`
 sidecar next to the model. SLEAP writes a Keras checkpoint and a
-`training_config.json`. This plugin is the bridge: it recognises the second
+`training_config.json`. This plugin is the bridge: it recognizes the second
 shape and produces the first.
 
 Pick a model folder in the Camera panel. If it is a SLEAP folder that has not
@@ -59,7 +59,7 @@ The same reasoning splits DeepLabCut into `glider-dlc`.
 ## Scope
 
 Single animal. A converted model is run as one decode per frame, producing one
-set of keypoints, which is what the behaviour classifier downstream expects.
+set of keypoints, which is what the behavior classifier downstream expects.
 Multi-animal SLEAP models (the ones with a PAF head) convert but are not
 usefully runnable yet.
 

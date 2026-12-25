@@ -22,7 +22,7 @@ from glider.hal.base_device import BaseDevice
 
 @pytest.fixture
 async def fl():
-    """A running flow loop, homed on the test's loop; stopped afterwards."""
+    """A running flow loop, homed on the test's loop; stopped afterward."""
     started = flow_loop.start(home_loop=asyncio.get_running_loop())
     yield started
     flow_loop.stop()
@@ -99,7 +99,7 @@ async def test_exception_propagates_to_caller(fl):
         await Probe().boom()
 
 
-async def test_cancelling_caller_cancels_flow_loop_task(fl):
+async def test_canceling_caller_cancels_flow_loop_task(fl):
     started, cancelled = threading.Event(), threading.Event()
     task = asyncio.ensure_future(Probe().sleep(started, cancelled))
     assert await asyncio.to_thread(started.wait, 2.0)

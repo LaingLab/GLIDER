@@ -15,13 +15,13 @@ _L, _R, _T, _B = 120 / 640, 520 / 640, 40 / 480, 440 / 480
 SQUARE = [(_L, _T), (_R, _T), (_R, _B), (_L, _B)]
 
 # A steeply oblique view whose vanishing line crosses the frame at y ~ 90.
-# Its homography carries a NEGATIVE scale: w is -1.42 at the arena centre, so
+# Its homography carries a NEGATIVE scale: w is -1.42 at the arena center, so
 # the whole interior sits on the negative-w side. That is the geometry behind
 # `test_a_steeply_oblique_arena_does_not_gate_its_own_interior`.
 HORIZON_CORNERS = [(0.40, 0.35), (0.60, 0.35), (0.99, 0.98), (0.01, 0.98)]
-#: Pixel centre of the oblique arena, for padding frames that must stay inside
-#: it. (320, 240) is the centre of the SQUARE arena and lands outside this one.
-OBLIQUE_CENTRE_PX = [320.0, 219.3]
+#: Pixel center of the oblique arena, for padding frames that must stay inside
+#: it. (320, 240) is the center of the SQUARE arena and lands outside this one.
+OBLIQUE_CENTER_PX = [320.0, 219.3]
 
 
 def _pose(xy, confidence=None, names=("a", "b", "c", "d")):
@@ -45,7 +45,7 @@ def _one_frame(*points, pad=(320.0, 240.0)):
 
     The pad matters: it must be inside whichever arena the test uses, or the
     quorum blanks the frame and per-keypoint assertions read 0 for the wrong
-    reason. (320, 240) is the centre of SQUARE; use OBLIQUE_CENTRE_PX for
+    reason. (320, 240) is the center of SQUARE; use OBLIQUE_CENTER_PX for
     HORIZON_CORNERS.
     """
     pts = list(points) + [list(pad)] * (4 - len(points))
@@ -82,7 +82,7 @@ def _write_track(
 
 
 class TestGeometry:
-    def test_a_centred_keypoint_is_inside(self):
+    def test_a_centered_keypoint_is_inside(self):
         out, report = gate_to_arena(_pose(_one_frame()), _arena())
         assert report.keypoints_masked == 0
         assert np.isfinite(out.xy).all()
@@ -109,19 +109,19 @@ class TestGeometry:
         assert out.confidence[0, 0] == 0.0
 
     def test_a_point_near_the_vanishing_line_is_masked(self):
-        """As w approaches 0 the projected centimetres blow up. inf compares
+        """As w approaches 0 the projected centimeters blow up. inf compares
         correctly against the margin, so the rectangle test catches this on its
         own -- no separate horizon guard is needed or wanted (see below)."""
-        pose = _pose(_one_frame([320.0, 95.0], pad=OBLIQUE_CENTRE_PX))
+        pose = _pose(_one_frame([320.0, 95.0], pad=OBLIQUE_CENTER_PX))
         _, report = gate_to_arena(pose, _arena(corners=HORIZON_CORNERS))
         assert report.keypoints_masked == 1
 
     def test_a_steeply_oblique_arena_does_not_gate_its_own_interior(self):
         """Regression guard against a tempting bug. A homography is defined up
         to scale, so `w` can be negative across the WHOLE arena -- it is -1.42
-        at the centre of this one. Rejecting points on `w <= 0` would therefore
+        at the center of this one. Rejecting points on `w <= 0` would therefore
         blank every frame of every video on a rig like this."""
-        pose = _pose(_one_frame(pad=OBLIQUE_CENTRE_PX))
+        pose = _pose(_one_frame(pad=OBLIQUE_CENTER_PX))
         _, report = gate_to_arena(pose, _arena(corners=HORIZON_CORNERS))
         assert report.keypoints_masked == 0
         assert report.frames_blanked == 0
@@ -432,7 +432,7 @@ class TestPostHoc:
 
 
 def _walk(n=60, jump_at=(), to=(500.0, 60.0)):
-    """Keypoint ``a`` strolling across SQUARE's centre, teleporting on *jump_at*."""
+    """Keypoint ``a`` strolling across SQUARE's center, teleporting on *jump_at*."""
     xy = np.full((n, 4, 2), 320.0)
     xy[:, :, 1] = 240.0
     xy[:, 0, 0] = 300.0 + np.arange(n) * 0.5  # ~1 cm/s: well under any limit

@@ -3,7 +3,7 @@
 Phase 1 of the project-structure work is resolution only. It has to answer
 "where is this session's pose CSV" against the canonical layout *and* against
 the flat folders that already exist, because nothing has moved yet and real
-cohorts cannot be asked to reorganise before they can be read.
+cohorts cannot be asked to reorganize before they can be read.
 
 The relationship that matters most is pose_csv/pose_meta. Those two drifting
 apart is what silently erased freezing from eleven recordings: the
@@ -159,12 +159,12 @@ class TestIdentity:
 class TestRealWorldLayouts:
     """Two more shapes that exist in real cohorts today.
 
-    Neither is the canonical layout, and neither should have to be reorganised
+    Neither is the canonical layout, and neither should have to be reorganized
     before the data can be read.
     """
 
     def test_analysis_in_a_final_outputs_subfolder(self, tmp_path):
-        # What a folder reorganised by hand tends to look like.
+        # What a folder reorganized by hand tends to look like.
         folder = tmp_path / "Test 1"
         (folder / "final_outputs").mkdir(parents=True)
         (folder / "Test 1.mp4").touch()

@@ -35,7 +35,7 @@ from glider.gui.review.retrieval_panel import RetrievalPanel
 from glider.gui.widgets.tool_ui import (
     data_font,
     hint,
-    labelled_row,
+    labeled_row,
     scroll_column,
     set_button_role,
     set_text_role,
@@ -66,14 +66,14 @@ def _grow_with_rows(table: QTableWidget) -> QTableWidget:
     return table
 
 
-def _dot(colour: QColor) -> QIcon:
+def _dot(color: QColor) -> QIcon:
     pixmap = QPixmap(8, 8)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     try:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(colour)
+        painter.setBrush(color)
         painter.drawEllipse(0, 0, 8, 8)
     finally:
         painter.end()
@@ -87,7 +87,7 @@ class MarkerRow:
     id: str
     kind: str  # "point" | "range"
     name: str
-    colour: QColor
+    color: QColor
     scope: str  # "session" | "cohort"
     time: str  # "1:00.00 – 4:20.00", or "2:11.50" for a point
     duration: str  # "200.0 s", or "" for a point
@@ -206,7 +206,7 @@ class Inspector(QTabWidget):
         column.addWidget(self.movement_title)
         kpis = QHBoxLayout()
         kpis.setSpacing(6)
-        self.movement_tiles = [_Kpi("cm travelled"), _Kpi("mean cm/s"), _Kpi("peak cm/s")]
+        self.movement_tiles = [_Kpi("cm traveled"), _Kpi("mean cm/s"), _Kpi("peak cm/s")]
         for tile in self.movement_tiles:
             kpis.addWidget(tile)
         column.addLayout(kpis)
@@ -221,7 +221,7 @@ class Inspector(QTabWidget):
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(8)
         self.grid_n = GridSpin()
-        box.addLayout(labelled_row("Grid", self.grid_n))
+        box.addLayout(labeled_row("Grid", self.grid_n))
         explore = QHBoxLayout()
         explore.setSpacing(6)
         tiles = [_Kpi("cells entered"), _Kpi("% explored"), _Kpi("s to cover all")]
@@ -375,9 +375,9 @@ class Inspector(QTabWidget):
 
     def set_hardware(self, rows: list[tuple[str, str, QColor]]) -> None:
         self.hardware.setRowCount(len(rows))
-        for r, (name, text, colour) in enumerate(rows):
+        for r, (name, text, color) in enumerate(rows):
             item = QTableWidgetItem(name)
-            item.setIcon(_dot(colour))
+            item.setIcon(_dot(color))
             value = QTableWidgetItem(text)
             value.setFont(data_font())
             value.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -407,7 +407,7 @@ class Inspector(QTabWidget):
             scope = "cohort" if row.scope == "cohort" else "this session"
             name = row.name or ("Range" if row.kind == "range" else "Marker")
             detail = "  ·  ".join(part for part in (row.time, row.duration, row.note) if part)
-            item = QListWidgetItem(_dot(row.colour), f"{name}   [{scope}]\n{detail}")
+            item = QListWidgetItem(_dot(row.color), f"{name}   [{scope}]\n{detail}")
             item.setData(Qt.ItemDataRole.UserRole, row.id)
             item.setData(Qt.ItemDataRole.UserRole + 1, row.kind)
             self.marker_list.addItem(item)

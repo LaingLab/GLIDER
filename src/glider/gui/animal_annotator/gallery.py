@@ -39,26 +39,26 @@ _CAPTION_H = 22
 #: Diameter of the split dot on a tile.
 _DOT = 12
 _PAD = 5
-_STATUS_COLOUR = {"labelled": "#4ade80", "todo": "#64748b", "skipped": "#f59e0b"}
-_SPLIT_COLOUR = {"train": "#38bdf8", "val": "#c084fc", "test": "#fb923c"}
+_STATUS_COLOR = {"labeled": "#4ade80", "todo": "#64748b", "skipped": "#f59e0b"}
+_SPLIT_COLOR = {"train": "#38bdf8", "val": "#c084fc", "test": "#fb923c"}
 
 
 def frame_status(project: StudioProject, frame: FrameRecord) -> str:
     if frame.skipped:
         return "skipped"
-    return "labelled" if project.is_labelled(frame) else "todo"
+    return "labeled" if project.is_labeled(frame) else "todo"
 
 
-def _colour(project: StudioProject, index: int) -> QColor:
-    from glider.gui.animal_annotator.canvas import keypoint_colour
+def _color(project: StudioProject, index: int) -> QColor:
+    from glider.gui.animal_annotator.canvas import keypoint_color
 
-    if index < len(project.keypoint_colours):
-        return QColor(*project.keypoint_colours[index])
-    return keypoint_colour(index)
+    if index < len(project.keypoint_colors):
+        return QColor(*project.keypoint_colors[index])
+    return keypoint_color(index)
 
 
 def render_thumbnail(project: StudioProject, frame: FrameRecord, width: int = _THUMB_W) -> QPixmap:
-    """The frame at ``width`` pixels wide, with its labelled keypoints drawn on."""
+    """The frame at ``width`` pixels wide, with its labeled keypoints drawn on."""
     try:
         data = np.fromfile(str(project.image_path(frame)), dtype=np.uint8)
         image = cv2.imdecode(data, cv2.IMREAD_COLOR) if data.size else None
@@ -80,15 +80,15 @@ def render_thumbnail(project: StudioProject, frame: FrameRecord, width: int = _T
     except ValueError:
         instances = []
     if instances and project.is_segment:
-        from glider.gui.animal_annotator.seg_canvas import class_colour
+        from glider.gui.animal_annotator.seg_canvas import class_color
 
         painter = QPainter(pixmap)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         for inst in instances:
-            colour = class_colour(inst.class_id)
-            fill = QColor(colour)
+            color = class_color(inst.class_id)
+            fill = QColor(color)
             fill.setAlpha(90)
-            painter.setPen(QPen(colour, 1.2))
+            painter.setPen(QPen(color, 1.2))
             painter.setBrush(fill)
             painter.drawPolygon(QPolygonF([QPointF(x * sw, y * sh) for x, y in inst.polygon]))
         painter.end()
@@ -100,9 +100,9 @@ def render_thumbnail(project: StudioProject, frame: FrameRecord, width: int = _T
             for k, (x, y, v) in enumerate(pts):
                 if v == MISSING:
                     continue
-                colour = _colour(project, k)
-                painter.setPen(QPen(colour if v == HIDDEN else QColor(0, 0, 0, 170), 1.2))
-                painter.setBrush(Qt.BrushStyle.NoBrush if v == HIDDEN else colour)
+                color = _color(project, k)
+                painter.setPen(QPen(color if v == HIDDEN else QColor(0, 0, 0, 170), 1.2))
+                painter.setBrush(Qt.BrushStyle.NoBrush if v == HIDDEN else color)
                 painter.drawEllipse(round(x * sw) - 3, round(y * sh) - 3, 6, 6)
         painter.end()
     return pixmap
@@ -211,14 +211,14 @@ class _TileDelegate(QStyledItemDelegate):
         return self._view.gridSize()
 
     @staticmethod
-    def _chip(painter: QPainter, rect: QRect, text: str, colour: str, *, right: bool) -> None:
+    def _chip(painter: QPainter, rect: QRect, text: str, color: str, *, right: bool) -> None:
         width = painter.fontMetrics().horizontalAdvance(text) + 10
         box = QRect(0, rect.top() + 4, width, painter.fontMetrics().height() + 4)
         box.moveLeft(rect.right() - 4 - width if right else rect.left() + 4)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(0, 0, 0, 170))
         painter.drawRoundedRect(box, 3, 3)
-        painter.setPen(QColor(colour))
+        painter.setPen(QColor(color))
         painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex) -> None:
@@ -256,26 +256,26 @@ class _TileDelegate(QStyledItemDelegate):
 
         if strip:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(_STATUS_COLOUR.get(status, colors.TEXT_SECONDARY)))
+            painter.setBrush(QColor(_STATUS_COLOR.get(status, colors.TEXT_SECONDARY)))
             painter.drawEllipse(image_rect.right() - 11, image_rect.top() + 4, 7, 7)
             painter.restore()
             return
 
         split = index.data(GalleryModel.SplitRole)
         if split:
-            # A dot in the split's colour; the strip above the grid is the key.
+            # A dot in the split's color; the strip above the grid is the key.
             painter.setPen(QPen(QColor(0, 0, 0, 170), 1.5))
-            painter.setBrush(QColor(_SPLIT_COLOUR.get(split, "#ffffff")))
+            painter.setBrush(QColor(_SPLIT_COLOR.get(split, "#ffffff")))
             painter.drawEllipse(image_rect.left() + 6, image_rect.top() + 6, _DOT, _DOT)
         count = index.data(GalleryModel.AnimalCountRole)
         noun = "outline" if self._view.outlines else "animal"
         if status == "skipped":
             chip = "skipped"
-        elif status == "labelled":
+        elif status == "labeled":
             chip = f"\u2713 {count} {noun}{'' if count == 1 else 's'}"
         else:
             chip = "\u25cb not yet"
-        self._chip(painter, image_rect, chip, _STATUS_COLOUR.get(status, "#ffffff"), right=True)
+        self._chip(painter, image_rect, chip, _STATUS_COLOR.get(status, "#ffffff"), right=True)
 
         caption = QRect(cell.left(), image_rect.bottom() + 3, cell.width(), _CAPTION_H - 3)
         number, video = index.data(GalleryModel.CaptionRole)
@@ -295,7 +295,7 @@ class GalleryView(QListView):
 
     Signals:
         frame_activated: Row (index into ``project.frames``) plain-clicked or
-            Enter pressed: open it for labelling. Cmd/Ctrl/Shift-click selects
+            Enter pressed: open it for labeling. Cmd/Ctrl/Shift-click selects
             instead.
         selection_changed: The set of selected rows changed.
     """
@@ -332,7 +332,7 @@ class GalleryView(QListView):
             )
         else:
             self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.empty_text = "No images yet.\n\nAdd videos and extract frames to start labelling."
+        self.empty_text = "No images yet.\n\nAdd videos and extract frames to start labeling."
         self._attach(self.gallery_model)
         self._fit_columns()
 
@@ -379,7 +379,7 @@ class GalleryView(QListView):
         return self._filter
 
     def apply_filter(self, *_) -> None:
-        """Re-apply the current filter. Label edits do not, so a frame being labelled stays put."""
+        """Re-apply the current filter. Label edits do not, so a frame being labeled stays put."""
         model = self.gallery_model
         status, split, video = self._filter
         for row in range(model.rowCount()):

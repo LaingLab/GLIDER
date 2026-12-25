@@ -48,7 +48,7 @@ class TelemetrixThread:
         self._thread.start()
         # Wait for connection to complete
         if not self._ready.wait(timeout=10.0):
-            # If we time out, telemetrix may have partially initialised and is
+            # If we time out, telemetrix may have partially initialized and is
             # still running in the background with an open serial handle. Tear
             # the thread down before raising so we don't leak the serial port
             # (and then fail subsequent reconnect attempts with "port busy").
@@ -132,7 +132,7 @@ class TelemetrixThread:
 
         async def _call():
             method = getattr(self._telemetrix, method_name)
-            # Use wait_for so the coroutine is cancelled on timeout, unblocking
+            # Use wait_for so the coroutine is canceled on timeout, unblocking
             # the telemetrix event loop for other tasks (e.g. the serial reporter
             # that delivers analog callbacks).
             return await asyncio.wait_for(method(*args, **kwargs), timeout=5.0)
@@ -302,7 +302,7 @@ class TelemetrixBoard(BaseBoard):
         # freshly started one and leaking a live serial connection). Neither
         # method calls the other, so a non-reentrant lock is safe.
         self._connect_lock = asyncio.Lock()
-        # Main event loop for marshalling callbacks from telemetrix thread.
+        # Main event loop for marshaling callbacks from telemetrix thread.
         # Initialized to None here; updated in connect() to capture the correct
         # (qasync) event loop that is actually running.
         self._main_loop: asyncio.AbstractEventLoop | None = None
@@ -401,7 +401,7 @@ class TelemetrixBoard(BaseBoard):
                 self._set_state(BoardConnectionState.CONNECTING)
                 logger.info(f"Connecting to {self.name} on port {self._port or 'auto'}...")
 
-                # Capture the running event loop (qasync) for marshalling callbacks
+                # Capture the running event loop (qasync) for marshaling callbacks
                 # from the telemetrix thread back to the Qt/main thread.
                 try:
                     self._main_loop = asyncio.get_running_loop()

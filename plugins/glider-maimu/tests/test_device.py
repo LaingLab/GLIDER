@@ -2,7 +2,7 @@
 
 bleak is lazy-imported inside the connect path, so these inject a fake ``bleak``
 module with an async fake client -- the same shape as test_ble_device_full.py.
-The fake records an ordered event log, because the behaviour that matters most
+The fake records an ordered event log, because the behavior that matters most
 here is that shutdown sends "off" *before* it drops the link.
 """
 

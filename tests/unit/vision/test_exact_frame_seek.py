@@ -3,7 +3,7 @@
 ``cv2.VideoCapture.set(CAP_PROP_POS_FRAMES, n)`` is only accurate on
 all-keyframe codecs. On the long-GOP mp4s this project records, it lands
 somewhere near ``n`` — measured at -5 to +8 frames on a 30 fps session — and
-``get(CAP_PROP_POS_FRAMES)`` afterwards still reports ``n``, so the decoder
+``get(CAP_PROP_POS_FRAMES)`` afterward still reports ``n``, so the decoder
 cannot be asked where it actually is. Grabbing forward from a seeked position
 inherits the same error.
 
@@ -11,7 +11,7 @@ That matters because pose is paired with frames by index. A 2-frame error is
 invisible while the animal is still and throws the skeleton clean off it while
 the animal runs, which is exactly the artifact that motivated this module.
 
-The fake capture below reproduces that behaviour so the guarantee can be
+The fake capture below reproduces that behavior so the guarantee can be
 tested without shipping a long-GOP fixture. ``synthetic_clip`` is MJPG/AVI —
 every frame a keyframe — so it cannot fail the way real footage does, and is
 used here only to prove the reader behaves against a genuine cv2 capture.

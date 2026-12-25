@@ -101,7 +101,7 @@ def _frame():
 def test_live_behavior_group_gating(qtbot):
     panel = _make_panel(qtbot)
 
-    # The toggle exists and starts disabled + labelled "Start".
+    # The toggle exists and starts disabled + labeled "Start".
     assert panel._live_behavior_btn.text() == "Start"
     assert panel._live_behavior_btn.isEnabled() is False
 

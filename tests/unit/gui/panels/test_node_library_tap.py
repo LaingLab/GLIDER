@@ -18,12 +18,12 @@ def _button(panel, node_type):
     return next(b for b in panel.findChildren(DraggableNodeButton) if b._node_type == node_type)
 
 
-def test_tap_adds_the_node_at_the_visible_centre(qtbot):
+def test_tap_adds_the_node_at_the_visible_center(qtbot):
     graph, _panel_, button = _panel(qtbot)
     with qtbot.waitSignal(graph.node_created) as sig:
         qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
-    centre = graph.mapToScene(graph.viewport().rect().center())
-    assert sig.args == ["Delay", centre.x(), centre.y()]
+    center = graph.mapToScene(graph.viewport().rect().center())
+    assert sig.args == ["Delay", center.x(), center.y()]
 
 
 def test_click_still_adds_the_node_on_desktop(qtbot):

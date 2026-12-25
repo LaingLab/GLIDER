@@ -1,6 +1,6 @@
 """Re-lay a live identity run's CSVs in the Batch Pose layout at Stop.
 
-The offline per-animal tools (behaviour analysis, Session Review) read DLC
+The offline per-animal tools (behavior analysis, Session Review) read DLC
 CSVs found beside the video. This writes the same files a Batch Pose run would,
 so a recording made with identity on needs no special handling downstream.
 

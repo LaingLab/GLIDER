@@ -43,7 +43,7 @@ class TestSharedStreamingClaims:
         camera.stop_streaming.assert_called_once()
 
     def test_an_unowned_stop_is_unconditional(self):
-        """The shutdown path, and the historical behaviour: a caller that never
+        """The shutdown path, and the historical behavior: a caller that never
         claimed anything must still be able to stop everything."""
         manager, camera = self._manager_with_camera()
         manager.start_all_streaming(owner="a")

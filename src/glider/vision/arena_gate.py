@@ -7,7 +7,7 @@ one cohort it sat on bench floor past the chamber wall at likelihood 0.58-0.87,
 well clear of the 0.5 the batch tracker masks at.
 
 Catching that needs geometry, which :class:`~glider.vision.arena.ArenaCalibration`
-now supplies. Keypoints are mapped onto the floor in centimetres and judged
+now supplies. Keypoints are mapped onto the floor in centimeters and judged
 against a rectangle with a margin, rather than tested against a pixel polygon:
 the margin is then a physical distance instead of a pixel count that means
 something different at each wall, and the test is a comparison rather than a
@@ -158,7 +158,7 @@ def _outside(arena, xy_px, resolution, margin_cm) -> np.ndarray:
 
     * A homography is defined up to scale, so the sign of ``w`` is not
       intrinsic. On a steeply oblique rig ``w`` is negative across the *entire*
-      arena -- -1.42 at the centre of the one in the tests -- so ``w <= 0``
+      arena -- -1.42 at the center of the one in the tests -- so ``w <= 0``
       would blank every frame of every video from that camera.
     * The preimage of a bounded rectangle under a projective map is a bounded
       quadrilateral that cannot cross the vanishing line, so no point past the
@@ -173,7 +173,7 @@ def _outside(arena, xy_px, resolution, margin_cm) -> np.ndarray:
     :meth:`ArenaCalibration.to_arena_cm`, which routes into
     ``cv2.perspectiveTransform``: this keeps the whole ``(T, K)`` sweep in one
     float64 numpy expression and does not depend on OpenCV's undocumented
-    behaviour as ``w`` approaches zero.
+    behavior as ``w`` approaches zero.
 
     NaN maps to NaN and every comparison against NaN is False, so an absent
     keypoint is not "outside" -- it is simply not present, which the caller
@@ -186,7 +186,7 @@ def _outside(arena, xy_px, resolution, margin_cm) -> np.ndarray:
 
 
 def _floor_cm(arena, xy_px, resolution) -> tuple[np.ndarray, np.ndarray]:
-    """``(T, K)`` floor coordinates in centimetres; see :func:`_outside` on ``w``."""
+    """``(T, K)`` floor coordinates in centimeters; see :func:`_outside` on ``w``."""
     flat = np.asarray(xy_px, dtype=np.float64).reshape(-1, 2)
     width, height = resolution
     homogeneous = np.stack(
@@ -383,7 +383,7 @@ def _same_gate(block, settings, arena) -> bool:
 def ungated_path(csv_path) -> Path:
     """Where :func:`gate_pose_csv` keeps the pristine original of *csv_path*.
 
-    Single-sourced because ``run_batch`` has to recognise the same file: it
+    Single-sourced because ``run_batch`` has to recognize the same file: it
     removes a stale one when a fresh inference run replaces the primary the
     companion was taken from.
     """

@@ -1,6 +1,6 @@
 """Which keypoints the 3-D lift reads, found by name.
 
-The prototype indexed exp-16's keypoints by position (ears 0-1, nose 2, body centre 3,
+The prototype indexed exp-16's keypoints by position (ears 0-1, nose 2, body center 3,
 hips 4-5, tail base 6). exp-6 has the same seven parts in a different order (nose 0,
 ears 1-2, ... ), so a positional port would silently read the wrong points on half the
 lab's models. Every role here is looked up by name instead, with the spellings GLIDER
@@ -89,7 +89,7 @@ class KeypointRoles:
         return cls(**found)
 
     def spine(self, xy: np.ndarray) -> np.ndarray | None:
-        """Neck -> withers -> body centre -> lumbar -> tail base, ``(n, 2)``.
+        """Neck -> withers -> body center -> lumbar -> tail base, ``(n, 2)``.
 
         Withers and lumbar are used when the model has them. None without a neck.
         """

@@ -121,11 +121,11 @@ def test_summary_names_changed_smoothing_pose_folder_and_speed_mode(qtbot, tmp_p
     text = tab._summary.text
     tab._smooth_window.setValue(15)
     assert "majority 15" in text()
-    assert "centred" in text()
+    assert "centered" in text()
     assert "smoothing on" not in text()
     tab._smooth_window.setValue(win_mod._DEFAULT_SMOOTH_WINDOW)
     tab._offline_smooth.setValue(0)
-    assert "centred off" in text()
+    assert "centered off" in text()
     assert f"majority {win_mod._DEFAULT_SMOOTH_WINDOW}" in text()
 
     folder = tmp_path / "poses"

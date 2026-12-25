@@ -75,7 +75,7 @@ class NodeItem(QGraphicsRectItem):
     PORT_SPACING = 4
     CORNER_RADIUS = 8
     #: Height of the optional line under the header saying what the node is
-    #: bound to -- its device, or the behaviour it watches (LL-59).
+    #: bound to -- its device, or the behavior it watches (LL-59).
     SUBTITLE_HEIGHT = 18
 
     def __init__(self, node_id: str, node_type: str, category: str = "default"):
@@ -313,7 +313,7 @@ class NodeItem(QGraphicsRectItem):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRoundedRect(rect, self.CORNER_RADIUS, self.CORNER_RADIUS)
 
-        # A boxed Start node: a stripe in its box's colour under the header,
+        # A boxed Start node: a stripe in its box's color under the header,
         # so the box each chain runs for is visible before the run.
         if self._box_color is not None:
             painter.setPen(Qt.PenStyle.NoPen)
@@ -357,7 +357,7 @@ class NodeItem(QGraphicsRectItem):
         return self._box_color
 
     def set_box_color(self, color: QColor | None) -> None:
-        """Mark this node as a box's Start, in that box's colour (None: none)."""
+        """Mark this node as a box's Start, in that box's color (None: none)."""
         if color == self._box_color:
             return
         self._box_color = QColor(color) if color is not None else None

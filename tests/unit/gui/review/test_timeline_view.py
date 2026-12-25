@@ -139,7 +139,7 @@ def test_behavior_is_drawn_in_its_own_lane(view):
     assert _pixel(view, view.x_of_frame(225), y) == behavior_qcolor("locomote", _ORDER)
 
 
-def test_a_hardware_lane_is_drawn_in_its_role_colour(view):
+def test_a_hardware_lane_is_drawn_in_its_role_color(view):
     view.set_timeline(_timeline())
     lane = view.lane_rect("led1")
     assert _pixel(view, view.x_of_frame(20), lane.bottom() - 5) == QColor(colors.LANE_OUTPUT)
@@ -147,7 +147,7 @@ def test_a_hardware_lane_is_drawn_in_its_role_colour(view):
 
 
 def test_behavior_sits_on_the_time_axis_with_everything_else(view):
-    """Pre-flow device writes stretch the axis; behaviour must not stretch with it."""
+    """Pre-flow device writes stretch the axis; behavior must not stretch with it."""
     view.set_timeline(_timeline(start_ms=-30000.0))
     y = _band_y(view, "tracking")
     boundary = view.x_of_frame(150)
@@ -166,7 +166,7 @@ def test_an_ethogram_only_timeline_paints_without_a_view(view):
 
 
 def test_a_view_without_labels_draws_no_behavior_lane(view):
-    """A bare video has a row per frame and nothing scored: no all-grey lane."""
+    """A bare video has a row per frame and nothing scored: no all-gray lane."""
     view.set_session(_ethogram_view([""] * 100), None)
     assert view._behavior_lanes() == []
 
@@ -183,7 +183,7 @@ def test_a_view_without_labels_keeps_its_span_and_viewport(view):
 
 
 def test_a_view_without_lanes_still_draws_its_playhead(view):
-    """An unscored bare video has no row at all -- no behaviour, no hardware,
+    """An unscored bare video has no row at all -- no behavior, no hardware,
     no pup lanes yet -- but it is loaded: it must get its ruler and playhead,
     not the "Load a session" placeholder, or there is nowhere to set a trial
     start from."""
@@ -224,7 +224,7 @@ def test_many_lanes_compress_rather_than_vanish(view):
 
 
 def test_the_selection_shades_what_it_excludes_and_nothing_else(view):
-    """Tint the inside and every behaviour drifts toward one hue. Shade the outside."""
+    """Tint the inside and every behavior drifts toward one hue. Shade the outside."""
     view.set_timeline(_timeline())
     y = _band_y(view, "tracking")
     inside, outside = view.x_of_frame(125), view.x_of_frame(250)
@@ -263,9 +263,9 @@ def test_a_fast_pulse_train_is_drawn_at_its_duty_cycle(view):
         segments.append(Segment(i * 10.0 + 5.0, (i + 1) * 10.0, 0.0, 0.0))
     train = Lane("led1", "led1", "board0", segments, [], pin_type="DIGITAL")
     view.set_timeline(_timeline(lanes=[train], behavior=False))
-    colour = _pixel(view, view.x_of_frame(150), view.lane_rect("led1").bottom() - 6)
-    assert colour != QColor(colors.LANE_OUTPUT)
-    assert colour != QColor(colors.CANVAS)
+    color = _pixel(view, view.x_of_frame(150), view.lane_rect("led1").bottom() - 6)
+    assert color != QColor(colors.LANE_OUTPUT)
+    assert color != QColor(colors.CANVAS)
 
 
 def test_the_cached_image_follows_the_device_pixel_ratio(view):
@@ -645,7 +645,7 @@ def test_column_coverage_with_no_span_inside_one_column():
     assert _column_coverage(a, b, 4).tolist() == pytest.approx([0.5, 0.5, 0.75, 0.75])
 
 
-def test_a_behaviour_lane_is_tall_enough_to_read(view):
+def test_a_behavior_lane_is_tall_enough_to_read(view):
     view.set_timeline(_timeline())
     assert view.lane_rect("tracking").height() >= 40
 
@@ -931,7 +931,7 @@ def _lanes(n=300):
     )
 
 
-def test_pup_lane_is_drawn_in_its_state_colours(view):
+def test_pup_lane_is_drawn_in_its_state_colors(view):
     view.set_timeline(_timeline())
     view.set_retrieval(_lanes())
     rect = view.lane_rect("pup_0")

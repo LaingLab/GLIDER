@@ -147,7 +147,7 @@ def test_timer_with_a_null_interval_falls_back_to_the_default():
 
 
 # Every built-in setting with the default the code used before schemas existed.
-# A schema default or node.setting() that disagrees is a behaviour change.
+# A schema default or node.setting() that disagrees is a behavior change.
 PINNED = [
     ("Delay", "duration", 1.0),
     ("Delay", "unit", "seconds"),

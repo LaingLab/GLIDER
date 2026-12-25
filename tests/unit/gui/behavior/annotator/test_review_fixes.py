@@ -1,4 +1,4 @@
-"""LL-110: behaviour removal unbinds clips; resume keeps other animals; render more."""
+"""LL-110: behavior removal unbinds clips; resume keeps other animals; render more."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def test_removing_a_behavior_unbinds_its_clips(qtbot, tmp_path, monkeypatch):
     window._remove_behavior("groom")
 
     assert window._label_for_index(0) == ""
-    # A trim change afterwards has no zone to write the removed label back to.
+    # A trim change afterward has no zone to write the removed label back to.
     window._persist_current_trim()
     assert list(AnnotationStore.load_csv(ann)) == []
 
@@ -58,7 +58,7 @@ def test_the_annotator_escape_is_window_scoped(qtbot, tmp_path, monkeypatch):
 
 
 def test_resume_keeps_another_animals_overlapping_zone(tmp_path):
-    from glider.gui.behavior.annotator.app import merge_queue_with_labelled
+    from glider.gui.behavior.annotator.app import merge_queue_with_labeled
 
     video = tmp_path / "pair.mp4"
     ann = tmp_path / "pair_annotations.csv"
@@ -67,7 +67,7 @@ def test_resume_keeps_another_animals_overlapping_zone(tmp_path):
     store.save_csv(ann)
     queued = [ProposedClip(0, 5, 0, 10, 0.5, str(video), individual=0)]
 
-    merged = merge_queue_with_labelled(queued, {video: ann}, 30.0)
+    merged = merge_queue_with_labeled(queued, {video: ann}, 30.0)
 
     assert [c.individual for c in merged] == [0, 1]
 

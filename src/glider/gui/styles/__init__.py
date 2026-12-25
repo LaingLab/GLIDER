@@ -22,7 +22,7 @@ def restyle(widget: QWidget) -> None:
     Qt resolves ``[state="..."]`` and ``[role="..."]`` selectors at *polish*
     time, not when the property is set, so a rule that ought to fire once the
     property moves never takes effect without this. The symptom is a widget
-    whose property is provably correct and whose colour never changed --
+    whose property is provably correct and whose color never changed --
     plausible enough to survive a code review and invisible to a test that only
     reads the property back.
 

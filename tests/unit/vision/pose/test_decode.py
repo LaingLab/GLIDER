@@ -17,16 +17,16 @@ from glider.vision.pose.decode import decode_dlc_locref, decode_sleap_confmaps
 
 
 def _blob(h, w, row, col, peak=1.0, sigma=1.0):
-    """A Gaussian centred at (row, col) — sub-pixel centres allowed."""
+    """A Gaussian centered at (row, col) — sub-pixel centers allowed."""
     rr, cc = np.mgrid[0:h, 0:w]
     return peak * np.exp(-(((rr - row) ** 2 + (cc - col) ** 2) / (2 * sigma**2)))
 
 
-def test_recovers_grid_centre_without_locref():
+def test_recovers_grid_center_without_locref():
     heat = np.zeros((1, 8, 8))
     heat[0] = _blob(8, 8, 3, 5)
     xy, conf = decode_dlc_locref(heat, None, stride=8.0, locref_stdev=7.2831)
-    # DLC's convention: a grid cell covers `stride` pixels and reports its centre.
+    # DLC's convention: a grid cell covers `stride` pixels and reports its center.
     assert xy[0] == pytest.approx([5 * 8 + 4, 3 * 8 + 4])
     assert conf[0] == pytest.approx(1.0)
 
@@ -96,7 +96,7 @@ def test_non_3d_heatmaps_are_an_error():
 # --- SLEAP confidence maps --------------------------------------------------
 
 
-def test_symmetric_blob_refines_to_its_centre():
+def test_symmetric_blob_refines_to_its_center():
     cm = np.zeros((1, 16, 16))
     cm[0] = _blob(16, 16, 8, 6, sigma=1.5)
     xy, conf = decode_sleap_confmaps(cm, stride=1.0, window=5)

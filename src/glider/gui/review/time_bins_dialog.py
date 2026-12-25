@@ -54,7 +54,7 @@ class TimeBinsDialog(QDialog):
         self.shape.addItem("Wide: a row per session", "wide")
         self.per_sheet = QCheckBox("One sheet per measure (Excel workbook)")
         self.per_sheet.setToolTip(
-            "Each behaviour, zone and distance measure on its own sheet: "
+            "Each behavior, zone and distance measure on its own sheet: "
             "a row per session, a column per bin."
         )
         self.per_sheet.toggled.connect(lambda on: self.shape.setEnabled(not on))

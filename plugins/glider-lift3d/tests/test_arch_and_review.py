@@ -57,7 +57,7 @@ def test_fit_recovers_eccentricity_of_a_partial_arc(a, b):
     assert eccentricity(*fit_ellipse(x, y)) == pytest.approx(eccentricity(a, b), abs=1e-6)
 
 
-def test_fit_is_scale_invariant_and_returns_the_centre():
+def test_fit_is_scale_invariant_and_returns_the_center():
     t = np.linspace(0.3, 2.8, 16)
     x, y = 4 * np.cos(t) + 3, 2 * np.sin(t) - 1
     cx, cy, a, b, _ = fit_ellipse_params(x, y)

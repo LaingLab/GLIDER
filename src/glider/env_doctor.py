@@ -26,11 +26,11 @@ import warnings
 #: Feature stacks in the shape the user meets them: the feature, the extra that
 #: installs it ("-" for core), and the modules that must import for it to work.
 #: Grouped rather than flat because "hdbscan is missing" means nothing to
-#: someone whose actual complaint is that the Behavior menu is greyed out.
+#: someone whose actual complaint is that the Behavior menu is grayed out.
 #:
 #: The first module is the anchor. If it is not installed at all, the extra was
 #: simply never chosen, which is not a fault. If it is, every other module must
-#: import too: a half-present stack is how a bundle missing hdbscan greyed out
+#: import too: a half-present stack is how a bundle missing hdbscan grayed out
 #: the whole Behavior menu.
 DEP_STACKS: list[tuple[str, str, list[str]]] = [
     ("Core", "-", ["PySide6.QtWidgets", "cv2", "numpy", "ryvencore"]),

@@ -1,7 +1,7 @@
 """Flow failure and edge-case paths (LL-91).
 
 A failing node has to reach the engine's error path, a function call that
-never finished must not carry on as though it had, a cancelled wait must not
+never finished must not carry on as though it had, a canceled wait must not
 leave a motor driving, and numeric nodes must not turn bad input into a
 plausible-looking command.
 """
@@ -122,7 +122,7 @@ async def test_run_function_holds_running_and_restores_state():
     assert [s.name for s in seen] == ["RUNNING", "STOPPED"]
 
 
-# -- WaitForInput cancelled mid-wait -------------------------------------------
+# -- WaitForInput canceled mid-wait -------------------------------------------
 class _SteadyEncoder:
     id = "enc"
 

@@ -693,7 +693,7 @@ def test_shrinking_animal_count_orphans_no_slot(video, tmp_path):
 
 
 def test_dropping_an_orphaned_slot_also_drops_its_ethogram(tmp_path):
-    """animal2's ethogram is behaviour scored from pose data that no longer
+    """animal2's ethogram is behavior scored from pose data that no longer
     exists once the slot is orphaned -- leaving it behind is indistinguishable
     from a live animal's scores to anything globbing *_ethogram.csv. A kept
     slot's ethogram (animal0's) is untouched: it goes stale too, but deleting

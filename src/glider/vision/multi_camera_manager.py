@@ -271,7 +271,7 @@ class MultiCameraManager:
         rather than guessed at by each caller: only this object can see both.
 
         ``owner=None`` stops unconditionally and drops every claim. That is the
-        shutdown path, and the historical behaviour, so a caller that never
+        shutdown path, and the historical behavior, so a caller that never
         opted into a claim is unaffected.
         """
         if owner is None:

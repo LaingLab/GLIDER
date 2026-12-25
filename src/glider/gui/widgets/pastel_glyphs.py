@@ -3,7 +3,7 @@
 Used by the Experiment tab's section rail and the Tools tab's tool cards.
 Lives here rather than in either of them because both need the same set.
 
-**The shapes are Lucide** (``gui/styles/icons/lucide/``, ISC -- the licence
+**The shapes are Lucide** (``gui/styles/icons/lucide/``, ISC -- the license
 travels with them in that directory and is shipped by ``package-data``). ISC was
 the deciding factor over the alternatives: it permits commercial use and
 redistribution with no attribution obligation, so vendoring the files into a
@@ -12,15 +12,15 @@ The set that preceded these was hand-drawn here for exactly that reason, and the
 drawings are gone now -- Lucide's are better, and a house icon set is a
 maintenance burden nobody asked for.
 
-**The colour is ours.** Lucide ships monochrome ``stroke="currentColor"`` paths;
-each icon is recoloured to a pastel from :mod:`~glider.gui.styles.colors` on the
+**The color is ours.** Lucide ships monochrome ``stroke="currentColor"`` paths;
+each icon is recolored to a pastel from :mod:`~glider.gui.styles.colors` on the
 way to the painter. That is not decoration:
 
-* Colour is what makes the rail readable at a glance. You find Animals by the pink
+* Color is what makes the rail readable at a glance. You find Animals by the pink
   rat rather than by reading five labels, which is the whole reason an icon
   beats a word there.
 * It is deliberately *not* a state. The icon keeps its hue when its row is
-  selected, while the label beside it goes accent. An icon that changed colour
+  selected, while the label beside it goes accent. An icon that changed color
   on selection would throw away the identity for the one entry you had already
   found.
 
@@ -49,7 +49,7 @@ from glider.gui.styles import colors
 logger = logging.getLogger(__name__)
 
 __all__ = [
-    "GLYPH_COLOURS",
+    "GLYPH_COLORS",
     "GLYPH_KEYS",
     "ICON_DIR",
     "PastelGlyphEngine",
@@ -57,16 +57,16 @@ __all__ = [
     "lucide_icon",
 ]
 
-#: Where the vendored Lucide SVGs live, beside the ISC licence that covers them.
+#: Where the vendored Lucide SVGs live, beside the ISC license that covers them.
 ICON_DIR = Path(__file__).resolve().parent.parent / "styles" / "icons" / "lucide"
 
-#: Stroke colour per glyph key.
+#: Stroke color per glyph key.
 #:
 #: The Tools tab's six reuse the Experiment rail's hues rather than
 #: multiplying them: the two pages are never on screen together, so a shared hue
-#: costs nothing, and ten distinct pastels would be a colour wheel rather than a
+#: costs nothing, and ten distinct pastels would be a color wheel rather than a
 #: palette.
-GLYPH_COLOURS: dict[str, str] = {
+GLYPH_COLORS: dict[str, str] = {
     # Experiment rail
     "metadata": colors.PASTEL_LILAC,
     "animals": colors.PASTEL_ROSE,
@@ -84,39 +84,39 @@ GLYPH_COLOURS: dict[str, str] = {
 }
 
 #: Every glyph that can be drawn.
-GLYPH_KEYS: tuple[str, ...] = tuple(GLYPH_COLOURS)
+GLYPH_KEYS: tuple[str, ...] = tuple(GLYPH_COLORS)
 
 
 @lru_cache(maxsize=32)
-def _recoloured_svg(key: str) -> bytes | None:
-    """The SVG for ``key`` with its stroke colour substituted in.
+def _recolored_svg(key: str) -> bytes | None:
+    """The SVG for ``key`` with its stroke color substituted in.
 
     Lucide draws with ``stroke="currentColor"``, which is a CSS notion Qt's SVG
     renderer does not resolve -- left alone it renders black, which on this
-    theme is invisible. Substituting the literal is the whole recolouring step.
+    theme is invisible. Substituting the literal is the whole recoloring step.
 
     Returns ``None`` if the file is missing or unreadable, which the caller
     turns into a blank icon rather than a crash: a missing asset should cost a
     button its picture and nothing else.
     """
-    colour = GLYPH_COLOURS.get(key)
-    if colour is None:
-        logger.debug("No colour registered for glyph %r", key)
+    color = GLYPH_COLORS.get(key)
+    if color is None:
+        logger.debug("No color registered for glyph %r", key)
         return None
     try:
         source = (ICON_DIR / f"{key}.svg").read_text(encoding="utf-8")
     except OSError:
         logger.warning("Glyph %r could not be read from %s", key, ICON_DIR)
         return None
-    return source.replace("currentColor", colour).encode("utf-8")
+    return source.replace("currentColor", color).encode("utf-8")
 
 
 class PastelGlyphEngine(QIconEngine):
-    """Paints one recoloured Lucide glyph, keyed by name.
+    """Paints one recolored Lucide glyph, keyed by name.
 
     Args:
-        widget: Kept for call compatibility and future use; the colour comes
-            from :data:`GLYPH_COLOURS`, not from the widget's palette. That is
+        widget: Kept for call compatibility and future use; the color comes
+            from :data:`GLYPH_COLORS`, not from the widget's palette. That is
             deliberate -- see the module docstring on why these do not follow
             the selection state.
         key: One of :data:`GLYPH_KEYS`.
@@ -131,7 +131,7 @@ class PastelGlyphEngine(QIconEngine):
         return PastelGlyphEngine(self._widget, self._key)
 
     def pixmap(self, size: QSize, mode: QIcon.Mode, state: QIcon.State) -> QPixmap:
-        # QIconEngine's default pixmap() is documented to rasterise onto a
+        # QIconEngine's default pixmap() is documented to rasterize onto a
         # transparent buffer by calling paint(), but on this Qt build it hands
         # back a fully opaque one instead -- every icon comes out as a solid
         # block, indistinguishable from every other. Overriding it with exactly
@@ -149,7 +149,7 @@ class PastelGlyphEngine(QIconEngine):
     ) -> None:
         if painter is None:
             return
-        data = _recoloured_svg(self._key)
+        data = _recolored_svg(self._key)
         if data is None:
             return
         renderer = QSvgRenderer(data)
@@ -174,11 +174,11 @@ def glyph_icon(widget: QWidget | None, key: str, size: int) -> QIcon:
     return icon
 
 
-def lucide_icon(name: str, colour: str, size: int = 18) -> QIcon:
-    """A vendored Lucide SVG drawn in ``colour``, for controls that aren't rail glyphs.
+def lucide_icon(name: str, color: str, size: int = 18) -> QIcon:
+    """A vendored Lucide SVG drawn in ``color``, for controls that aren't rail glyphs.
 
     The rail glyphs keep their fixed pastels through :class:`PastelGlyphEngine`;
-    a transport button needs whatever colour its own background calls for. Drawn
+    a transport button needs whatever color its own background calls for. Drawn
     at 1x and 2x so it stays sharp on a Retina screen. A missing file gives an
     empty icon: a button loses its picture, never the window.
     """
@@ -187,7 +187,7 @@ def lucide_icon(name: str, colour: str, size: int = 18) -> QIcon:
     except OSError:
         logger.warning("Icon %r could not be read from %s", name, ICON_DIR)
         return QIcon()
-    renderer = QSvgRenderer(source.replace("currentColor", colour).encode("utf-8"))
+    renderer = QSvgRenderer(source.replace("currentColor", color).encode("utf-8"))
     icon = QIcon()
     for scale in (1, 2):
         pixmap = QPixmap(size * scale, size * scale)

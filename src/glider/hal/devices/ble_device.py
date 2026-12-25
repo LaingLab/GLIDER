@@ -554,7 +554,7 @@ class BLEDevice(BaseDevice):
             try:
                 await task
             except asyncio.CancelledError:
-                pass  # expected: we just cancelled it
+                pass  # expected: we just canceled it
             except Exception:  # noqa: BLE001 - teardown must not raise
                 logger.debug("BLE %s: reconnect task errored on cancel", self._name)
         try:

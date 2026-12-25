@@ -24,7 +24,7 @@ def window(qtbot):
 
 
 def test_the_arena_dialog_opens_at_the_batch_zone_size(window, tmp_path, monkeypatch):
-    """Confirming another video's arena must not reset a 15 cm centre zone to
+    """Confirming another video's arena must not reset a 15 cm center zone to
     the dialog's 10 cm default for the whole batch."""
     videos = _ready_window(window, tmp_path, count=2)
     window._zone_cm = 15.0

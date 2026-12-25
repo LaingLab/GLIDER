@@ -1,6 +1,6 @@
 """Tests for the Sturman OFT benchmark adapter.
 
-Fixtures synthesise the two real inputs: a DeepLabCut pose CSV that mixes animal
+Fixtures synthesize the two real inputs: a DeepLabCut pose CSV that mixes animal
 keypoints with the five static arena markers, and a Sturman episode table
 (semicolon-separated, ``from``/``to`` in seconds, a ``type`` column, and a
 ``CSVname`` video link). No real dataset is required.
@@ -101,7 +101,7 @@ def test_labels_to_store_frames_unit():
     assert (zone.start_frame, zone.end_frame) == (10, 20)
 
 
-def test_labels_to_store_normalises_casing():
+def test_labels_to_store_normalizes_casing():
     store = oft.labels_to_store([("supported", 0, 5)], time_unit="frames")
     assert store.zones()[0].behavior == "Supported"
 

@@ -119,7 +119,7 @@ def _csv(path: Path, *, point: bool, age_s: float = 0.0) -> Path:
         np.zeros((5, len(names), 2)),
         np.ones((5, len(names))),
         names,
-        metadata={"tracked_point": {"task": "detect", "from": "box centre"}} if point else {},
+        metadata={"tracked_point": {"task": "detect", "from": "box center"}} if point else {},
     )
     to_dlc_csv(pose, path)
     stamp = time.time() - age_s

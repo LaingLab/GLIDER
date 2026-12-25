@@ -1,6 +1,6 @@
 """A walkthrough for the Behavior Analysis window.
 
-The existing tour covers the main window only. The behaviour tools are a
+The existing tour covers the main window only. The behavior tools are a
 four-stage pipeline — annotate, train, review, apply — spread across tabs of
 their own window, and nothing explained the order or what each stage is for.
 
@@ -88,7 +88,7 @@ def test_an_unknown_target_does_not_raise(qtbot):
 
 
 # ---------------------------------------------------------------------------
-# The behaviour walkthrough itself
+# The behavior walkthrough itself
 # ---------------------------------------------------------------------------
 
 
@@ -97,7 +97,7 @@ def test_there_are_steps():
 
 
 def test_it_opens_and_closes_without_a_spotlight():
-    """Welcome and finish are centred, with nothing to point at."""
+    """Welcome and finish are centered, with nothing to point at."""
     steps = behavior_steps()
     assert steps[0].target_key is None
     assert steps[-1].target_key is None
@@ -194,6 +194,6 @@ def test_train_cv_points_at_the_fit_button(qtbot, tmp_path):
 
 def test_tour_copy_names_the_current_buttons():
     text = {step.target_key: step.body for step in behavior_steps()}
-    assert "Resume Labelling" in text["annotate_resume"]
+    assert "Resume Labeling" in text["annotate_resume"]
     assert "Label Clips" in text["annotate_resume"]
     assert "Fit Model" in text["train_cv"]

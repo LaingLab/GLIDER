@@ -7,7 +7,7 @@ the conventions written down in ``decode.py``. None of them prove those
 conventions match what a real DeepLabCut or SLEAP export emits. A wrong stride,
 a missing sigmoid, or the wrong sub-pixel refinement produces a
 plausible-looking skeleton that is quietly offset by a constant — which
-corrupts every downstream behaviour feature instead of failing loudly.
+corrupts every downstream behavior feature instead of failing loudly.
 
 Only this file closes that gap, and it cannot run in CI because it needs real
 model weights. Until it has run green, "the decode is correct" is an assertion,

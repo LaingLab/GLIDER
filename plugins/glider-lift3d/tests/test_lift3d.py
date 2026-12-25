@@ -161,7 +161,7 @@ def test_pipeline_gives_the_same_answer_for_either_keypoint_order():
     assert a is not None and b is not None
     np.testing.assert_allclose(a.anchors_cm, b.anchors_cm)
     assert a.used_mask_model and a.used_depth
-    assert np.all(a.anchors_cm[1:4] > 1.0)  # hips, centre, ears sit on the body
+    assert np.all(a.anchors_cm[1:4] > 1.0)  # hips, center, ears sit on the body
 
 
 def test_pipeline_skips_frames_with_missing_keypoints():

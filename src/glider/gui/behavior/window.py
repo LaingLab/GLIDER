@@ -63,7 +63,7 @@ from glider.gui.widgets.tool_ui import (
     apply_tool_theme,
     attach_empty_state,
     hint,
-    labelled_row,
+    labeled_row,
     path_label,
     scroll_column,
     set_button_role,
@@ -98,7 +98,7 @@ _DEFAULT_SMOOTH_WINDOW = 5
 # Its offline counterpart -- DEFAULT_OFFLINE_WINDOW, imported above -- is what
 # the Apply tab actually defaults to. A recorded video is exactly the case
 # where reading the frames after each one is free, and declining costs real
-# accuracy: on eight held-out sessions a centred vote took macro F1 from 0.780
+# accuracy: on eight held-out sessions a centered vote took macro F1 from 0.780
 # to 0.823, where the causal vote above reached 0.797 and was worse than no
 # smoothing at all on transition frames.
 
@@ -329,7 +329,7 @@ class BehaviorAnalysisWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.setObjectName("StepTabs")
         self.tabs.setDocumentMode(True)
-        # No native tab-bar base: on macOS it paints its own grey bar and a
+        # No native tab-bar base: on macOS it paints its own gray bar and a
         # raised selected tab, so the steps would not match the other tools'
         # step strips (tools.qss draws the bar instead).
         self.tabs.tabBar().setDrawBase(False)
@@ -356,7 +356,7 @@ class BehaviorAnalysisWindow(QMainWindow):
         self._header = ToolHeader("Behavior Analysis")
         self._build_step_strip()
         self.tabs.currentChanged.connect(self._on_tab_changed)
-        self.annotate_tab.labelling_found.connect(lambda found: self.set_step_done(0, found))
+        self.annotate_tab.labeling_found.connect(lambda found: self.set_step_done(0, found))
 
         central = QWidget()
         central.setObjectName("ToolPage")
@@ -492,8 +492,8 @@ class AnnotateTab(QWidget):
     # default so an existing habit produces an unchanged session.
     DEFAULT_CLIP_COUNT = 50
 
-    #: Whether the chosen folders already hold labelling (the step is done).
-    labelling_found = Signal(bool)
+    #: Whether the chosen folders already hold labeling (the step is done).
+    labeling_found = Signal(bool)
 
     def __init__(self, project_dir: Path, parent=None):
         super().__init__(parent)
@@ -512,7 +512,7 @@ class AnnotateTab(QWidget):
         body.addWidget(area)
         outer.addLayout(body, 1)
 
-        # One primary button: Resume when this folder already has labelling
+        # One primary button: Resume when this folder already has labeling
         # on disk, else Label Clips. The other action and Review hang off its
         # menu, so there is never a question of which of three to press.
         self._footer = StepFooter("Label Clips")
@@ -526,7 +526,7 @@ class AnnotateTab(QWidget):
             lambda: self._on_resume() if self._resume_mode else self._on_launch()
         )
         self._other_action = self._footer.add_menu_action(
-            "Resume Labelling",
+            "Resume Labeling",
             lambda: self._on_launch() if self._resume_mode else self._on_resume(),
         )
         self._footer.add_menu_action(
@@ -557,7 +557,7 @@ class AnnotateTab(QWidget):
         clips = Card("Clips")
         self._clip_count = QSpinBox()
         # A 30-video cohort wants four figures of clips, so the ceiling has to
-        # be well clear of anything a labeller would actually ask for.
+        # be well clear of anything a labeler would actually ask for.
         self._clip_count.setRange(1, 100_000)
         self._clip_count.setValue(self.DEFAULT_CLIP_COUNT)
         self._clip_count.setToolTip(
@@ -582,15 +582,15 @@ class AnnotateTab(QWidget):
         # --- options ----------------------------------------------------
         self._options = OptionsPopup(self._footer.options_button, "Annotate options")
         sampling = self._options.add_section("Sampling")
-        self._skip_labelled_check = QCheckBox("Skip regions already labelled")
-        self._skip_labelled_check.setToolTip(
+        self._skip_labeled_check = QCheckBox("Skip regions already labeled")
+        self._skip_labeled_check.setToolTip(
             "Keep the sampler off frames you have already annotated, so a\n"
             "second pass over a cohort proposes new material."
         )
-        sampling.addRow(self._skip_labelled_check)
+        sampling.addRow(self._skip_labeled_check)
 
         speed = self._options.add_section("Speed trace")
-        # On by default: the labeller is judging speed either way, and doing it
+        # On by default: the labeler is judging speed either way, and doing it
         # against the numbers the scoring run uses is the whole point. Opting
         # out skips reading pose data altogether.
         self._speed_check = QCheckBox("Show speed trace under the clip")
@@ -615,7 +615,7 @@ class AnnotateTab(QWidget):
         speed.addRow("Calibration", _row(self._calibration_label, calib_btn))
         self._speed_children = (cohort_btn, calib_btn)
 
-        self._skip_labelled_check.toggled.connect(self._update_summary)
+        self._skip_labeled_check.toggled.connect(self._update_summary)
         self._on_speed_toggled(self._speed_check.isChecked())
         self._refresh_step()
 
@@ -632,8 +632,8 @@ class AnnotateTab(QWidget):
     def _update_summary(self, *_args) -> None:
         """Name the non-default options, so a closed popup hides nothing."""
         parts = []
-        if self._skip_labelled_check.isChecked():
-            parts.append("skip labelled regions")
+        if self._skip_labeled_check.isChecked():
+            parts.append("skip labeled regions")
         if not self._speed_check.isChecked():
             parts.append("speed trace off")
         else:
@@ -645,7 +645,7 @@ class AnnotateTab(QWidget):
         self._summary.setText(text[:1].upper() + text[1:])
         self._summary.setVisible(bool(text))
 
-    def _has_saved_labelling(self) -> bool:
+    def _has_saved_labeling(self) -> bool:
         """True when the chosen folders already hold a queue or annotations."""
         if self._videos_dir is None:
             return False
@@ -658,9 +658,9 @@ class AnnotateTab(QWidget):
 
     def _refresh_step(self) -> None:
         """Pick the primary action and the readiness message for the folders."""
-        self._resume_mode = self._has_saved_labelling()
-        self.labelling_found.emit(self._resume_mode)
-        label, other = ("Label Clips", "Resume Labelling")
+        self._resume_mode = self._has_saved_labeling()
+        self.labeling_found.emit(self._resume_mode)
+        label, other = ("Label Clips", "Resume Labeling")
         if self._resume_mode:
             label, other = other, label
         self._footer.set_primary_text(label)
@@ -682,7 +682,7 @@ class AnnotateTab(QWidget):
                     warning=True,
                 )
             elif self._resume_mode:
-                self._footer.set_message(f"{n} video(s) · saved labelling found.")
+                self._footer.set_message(f"{n} video(s) · saved labeling found.")
             else:
                 self._footer.set_message(f"Ready: {n} video(s).")
 
@@ -700,7 +700,7 @@ class AnnotateTab(QWidget):
 
         ``origin`` is ``sampled`` (a fresh queue), ``resumed`` (the cached one
         matched) or ``review`` (replaying saved zones, where every clip is
-        labelled by definition and counting them again would be noise).
+        labeled by definition and counting them again would be noise).
         """
         # Deferred like the rest of the analysis imports in this tab — the
         # module pulls in pandas, and building menus must stay cheap.
@@ -708,16 +708,16 @@ class AnnotateTab(QWidget):
 
         n = len(clips)
         if origin == "review":
-            self._queue_status = f"review · {n} labelled clip(s) loaded"
+            self._queue_status = f"review · {n} labeled clip(s) loaded"
             self._annotate_status.setText(self._queue_status)
             self._annotate_status.setVisible(True)
             return
 
         # A clip counts as done when a saved zone overlaps it — the same rule
-        # the annotator uses to grey out finished clips, rather than a second
-        # definition that could disagree with what the labeller sees.
+        # the annotator uses to gray out finished clips, rather than a second
+        # definition that could disagree with what the labeler sees.
         zones_by_video: dict[Path, list] = {}
-        labelled = 0
+        labeled = 0
         for clip in clips:
             video = Path(clip.video_path)
             if video not in zones_by_video:
@@ -725,11 +725,11 @@ class AnnotateTab(QWidget):
                 zones_by_video[video] = list(AnnotationStore.load_csv(ann)) if ann else []
             for z in zones_by_video[video]:
                 if min(z.end_frame, clip.end_frame) > max(z.start_frame, clip.start_frame):
-                    labelled += 1
+                    labeled += 1
                     break
 
         word = "resumed" if origin == "resumed" else "sampled"
-        self._queue_status = f"{word} · {n} clip(s) · {labelled} already labelled"
+        self._queue_status = f"{word} · {n} clip(s) · {labeled} already labeled"
         self._annotate_status.setText(self._queue_status)
         self._annotate_status.setVisible(True)
 
@@ -833,7 +833,7 @@ class AnnotateTab(QWidget):
         # here rather than taking a parameter keeps Launch and Resume on the
         # same rule -- Resume never asks for a subject, and its sessions list
         # holds slot 0's CSV for every multi-animal video, so without this
-        # "render more" would quietly switch the labeller to animal 0.
+        # "render more" would quietly switch the labeler to animal 0.
         subjects: dict[Path, int] = {}
         for clip in clips:
             subjects.setdefault(Path(clip.video_path), int(clip.individual))
@@ -856,7 +856,7 @@ class AnnotateTab(QWidget):
                 try:
                     cohort = CohortSpeedThresholds.load(self._cohort_path)
                 except CohortSpeedError as e:
-                    # Costs the reference lines, not the labelling session.
+                    # Costs the reference lines, not the labeling session.
                     QMessageBox.warning(
                         self,
                         "Annotate",
@@ -941,9 +941,9 @@ class AnnotateTab(QWidget):
         return sessions, poses_dir, pose_tracks
 
     def _on_resume(self) -> None:
-        """Reopen the saved queue together with everything already labelled.
+        """Reopen the saved queue together with everything already labeled.
 
-        Deliberately settings-free. The clip count and the skip-labelled
+        Deliberately settings-free. The clip count and the skip-labeled
         option describe how to *draw* a queue; asking to resume one already
         drawn should not depend on them still matching, which is how a good
         queue gets thrown away by a checkbox.
@@ -954,7 +954,7 @@ class AnnotateTab(QWidget):
         sessions, _poses_dir, pose_tracks = resolved
 
         from glider.analysis.frame_rate import session_frame_rate
-        from glider.gui.behavior.annotator.app import merge_queue_with_labelled
+        from glider.gui.behavior.annotator.app import merge_queue_with_labeled
         from glider.gui.behavior.annotator.resume_cache import ResumeCache
         from glider.gui.behavior.annotator.sampler import ProposedClip
 
@@ -970,7 +970,7 @@ class AnnotateTab(QWidget):
 
         record = ResumeCache(self._videos_dir).load_any()
         queue = [ProposedClip(**c) for c in (record or {}).get("clips", [])]
-        clips = merge_queue_with_labelled(queue, videos_meta, fps)
+        clips = merge_queue_with_labeled(queue, videos_meta, fps)
         if not clips:
             QMessageBox.warning(
                 self,
@@ -1095,15 +1095,15 @@ class AnnotateTab(QWidget):
                         "Annotate",
                         "Review mode found no annotations for these videos.\n\n"
                         f"Looked for <name>_annotations.csv in {poses_dir}.\n\n"
-                        "Review replays clips you have already labelled — it is "
+                        "Review replays clips you have already labeled — it is "
                         "not how you get back to a sampled queue.\n\n"
-                        "Use Label Clips to start labelling. Your clip queue is "
+                        "Use Label Clips to start labeling. Your clip queue is "
                         "resumed automatically when the settings match the last run.",
                     )
                     return
             else:
                 # propose_clips_multi refuses a total below the video count,
-                # and a labeller asking for "10 clips" across 30 videos means
+                # and a labeler asking for "10 clips" across 30 videos means
                 # "a few", not "crash". Quotas are split evenly across every
                 # video -- single- and multi-animal alike -- by the same
                 # divmod propose_clips_multi itself uses internally, so a
@@ -1115,7 +1115,7 @@ class AnnotateTab(QWidget):
                     video: base + (1 if i < remainder else 0)
                     for i, (video, _csv) in enumerate(sessions)
                 }
-                exclude_labeled = self._skip_labelled_check.isChecked()
+                exclude_labeled = self._skip_labeled_check.isChecked()
 
                 def _exclude_zones_for(
                     video: Path, individual: int | None = None
@@ -1124,7 +1124,7 @@ class AnnotateTab(QWidget):
                     # in its file is this session's. For a multi-animal one,
                     # filter to the chosen subject's own zones -- the shared
                     # file also holds every OTHER animal's, and those are not
-                    # yet-unlabelled frames for this pass.
+                    # yet-unlabeled frames for this pass.
                     if not exclude_labeled:
                         return None
                     return [
@@ -1133,7 +1133,7 @@ class AnnotateTab(QWidget):
                     ]
 
                 # Record the sampled queue, exactly as the CLI path does. The
-                # annotations CSV only ever holds the clips that got LABELLED,
+                # annotations CSV only ever holds the clips that got LABELED,
                 # so without this the other two hundred are gone the moment the
                 # window closes and the next launch starts somewhere else.
                 # Subjects are part of the key: relaunching with the same
@@ -1303,8 +1303,8 @@ class TrainTab(QWidget):
         self._footer.menu.setToolTipsVisible(True)
         outer.addWidget(self._footer)
 
-        # --- labelled sessions ------------------------------------------
-        sessions_group = Card("Labelled sessions", "pose CSV + annotations CSV")
+        # --- labeled sessions ------------------------------------------
+        sessions_group = Card("Labeled sessions", "pose CSV + annotations CSV")
         self._sessions_card = sessions_group
         self._sessions_list = QListWidget()
         self._sessions_list.setMinimumHeight(96)
@@ -1422,14 +1422,14 @@ class TrainTab(QWidget):
         self._class_weight_combo.addItem("balanced", "balanced")
         self._class_weight_combo.setToolTip(
             "'balanced' weights each class by the inverse of how often it\n"
-            "occurs, so a rare behavior is not simply ignored in favour of\n"
+            "occurs, so a rare behavior is not simply ignored in favor of\n"
             "the common ones. Worth trying whenever one class is scarce."
         )
         model.addRow("Class weight", self._class_weight_combo)
 
         self._background_check = QCheckBox("Include background class")
         self._background_check.setToolTip(
-            "Score unlabelled frames as an explicit 'background' behavior "
+            "Score unlabeled frames as an explicit 'background' behavior "
             "rather than leaving them out of the fit."
         )
         self._mirror_check = QCheckBox("Mirror augment")
@@ -1450,7 +1450,7 @@ class TrainTab(QWidget):
         self._traj_check.setToolTip(
             "Straightness, path length, net displacement, radius of gyration\n"
             "and total turning over each window — the shape of the path\n"
-            "rather than the pose. Aimed at telling travelling apart from\n"
+            "rather than the pose. Aimed at telling traveling apart from\n"
             "milling about in one spot."
         )
         self._motion_check = QCheckBox("Motion")
@@ -1588,7 +1588,7 @@ class TrainTab(QWidget):
     def _refresh_message(self) -> None:
         """Name what blocks Fit, or say it is ready."""
         if not self._sessions:
-            self._footer.set_message("Add at least one labelled session.")
+            self._footer.set_message("Add at least one labeled session.")
         elif self._output_path is None:
             self._footer.set_message("Choose where to save the model.")
         else:
@@ -1655,7 +1655,7 @@ class TrainTab(QWidget):
         features and the image lane, both read from the video, would disagree
         with the mirrored pose; ``train_model`` refuses either pair. Whichever
         the operator picked most recently wins, and the other is cleared and
-        greyed out with the reason on screen — a disabled box with no
+        grayed out with the reason on screen — a disabled box with no
         explanation reads as a bug.
         """
         mirror = self._mirror_check
@@ -1719,7 +1719,7 @@ class TrainTab(QWidget):
 
     def _on_classifier_changed(self, *_args) -> None:
         """The advanced knobs are LightGBM-only; RandomForest silently ignores them."""
-        # Hidden rather than greyed: a disabled button asks to be decoded.
+        # Hidden rather than grayed: a disabled button asks to be decoded.
         self._advanced_btn.setVisible(self._classifier_combo.currentData() == "lightgbm")
 
     def _on_advanced(self) -> None:
@@ -1767,7 +1767,7 @@ class TrainTab(QWidget):
         # threading a third element through every session row here.
         pairs, _individuals, skipped = _pick_session_pairs(self, kind)
         if not pairs and not skipped:
-            return  # cancelled
+            return  # canceled
 
         already = {pose for pose, _ann in backing}
         added = 0
@@ -1844,7 +1844,7 @@ class TrainTab(QWidget):
             "window": int(self._window_spin.value()),
             # currentData, not currentText: the pipeline wants None, and the
             # string "none" would be passed through to sklearn as a weighting
-            # scheme it does not recognise.
+            # scheme it does not recognize.
             "class_weight": self._class_weight_combo.currentData(),
             "random_state": int(self._seed_spin.value()),
             "traj_features": self._traj_check.isChecked(),
@@ -2092,7 +2092,7 @@ class ApplyTab(QWidget):
         model_clear = QPushButton("Clear")
         set_button_role(model_clear, "ghost")
         model_clear.setToolTip(
-            "Run without a behaviour model: freezing and darting are read from "
+            "Run without a behavior model: freezing and darting are read from "
             "the speed trace, which needs no classifier."
         )
         model_clear.clicked.connect(self._on_clear_model)
@@ -2159,7 +2159,7 @@ class ApplyTab(QWidget):
             "a pose CSV never needs them."
         )
         yolo_clear.clicked.connect(self._on_clear_yolo)
-        tracking.addRow(labelled_row("YOLO weights", self._yolo_path_label, yolo_btn, yolo_clear))
+        tracking.addRow(labeled_row("YOLO weights", self._yolo_path_label, yolo_btn, yolo_clear))
 
         # Checked by default: Batch Pose Tracking has usually already produced
         # these, and re-deriving them is the biggest avoidable cost in a run.
@@ -2187,7 +2187,7 @@ class ApplyTab(QWidget):
         set_button_role(self._pose_dir_clear, "ghost")
         self._pose_dir_clear.clicked.connect(self._on_clear_pose_dir)
         tracking.addRow(
-            labelled_row(
+            labeled_row(
                 "Pose CSV folder", self._pose_dir_value, self._pose_dir_btn, self._pose_dir_clear
             )
         )
@@ -2204,7 +2204,7 @@ class ApplyTab(QWidget):
             "and save the layout for reuse."
         )
         edit_kp.clicked.connect(self._edit_keypoint_schema)
-        tracking.addRow(labelled_row("Keypoint names", self._keypoints_edit, edit_kp))
+        tracking.addRow(labeled_row("Keypoint names", self._keypoints_edit, edit_kp))
 
         scoring = self._options.add_section("Scoring")
         scoring.addRow(self._build_cadence_row())
@@ -2259,15 +2259,15 @@ class ApplyTab(QWidget):
         if self._range_on.isChecked():
             start, end = self._range_start.value(), self._range_end.value()
             parts.append(f"{start:g}–{end:g} min" if end else f"from {start:g} min")
-        majority, centred = self._smooth_window.value(), self._offline_smooth.value()
-        if majority <= 1 and not centred:
+        majority, centered = self._smooth_window.value(), self._offline_smooth.value()
+        if majority <= 1 and not centered:
             parts.append("smoothing off")
-        elif majority == _DEFAULT_SMOOTH_WINDOW and centred == DEFAULT_OFFLINE_WINDOW:
+        elif majority == _DEFAULT_SMOOTH_WINDOW and centered == DEFAULT_OFFLINE_WINDOW:
             parts.append("smoothing on")
         else:
             # Either knob off its default is named, with its value.
             parts.append(f"majority {majority if majority > 1 else 'off'}")
-            parts.append(f"centred {centred or 'off'}")
+            parts.append(f"centered {centered or 'off'}")
         if self._min_bout_s.value():
             parts.append(f"{self._min_bout_s.value():g} s minimum bout")
         if self._speed_group.isChecked():
@@ -2412,9 +2412,9 @@ class ApplyTab(QWidget):
     def _confirm_unmatched_poses(self) -> bool:
         """Ask before tracking videos whose poses could not be found.
 
-        Falling back to tracking is the documented behaviour, but it is also
+        Falling back to tracking is the documented behavior, but it is also
         the difference between seconds and tens of minutes per video, and a
-        misspelt folder looks exactly like a slow run. Default is No.
+        misspelled folder looks exactly like a slow run. Default is No.
         """
         if not self._reuse_poses.isChecked():
             return True
@@ -2652,7 +2652,7 @@ class ApplyTab(QWidget):
     def _run_blocker(self) -> str | None:
         """Why this run cannot start yet, or None.
 
-        Neither model is unconditionally required. Without a behaviour bundle
+        Neither model is unconditionally required. Without a behavior bundle
         the run scores freezing and darting alone, which is the whole analysis
         for plenty of work and needs no classifier. Without pose weights it
         scores keypoints that are already on disk, and tracking is the only
@@ -2784,7 +2784,7 @@ class ApplyTab(QWidget):
         try:
             model = BehaviorModel.load(self._model_path)
         except Exception:
-            # A bundle we cannot read must not block work; the labelled-frame
+            # A bundle we cannot read must not block work; the labeled-frame
             # check still runs.
             logger.debug("could not read the bundle to check keypoints", exc_info=True)
             return None
@@ -2830,7 +2830,7 @@ class ApplyTab(QWidget):
         """What the bundle says is wrong with these names, if anything.
 
         Read from the behavior model itself, which records the order it was
-        trained with. Never blocks the run on its own — the labelled frame is
+        trained with. Never blocks the run on its own — the labeled frame is
         the real check, and a model we cannot introspect must not stop work.
         """
         try:
@@ -2840,9 +2840,9 @@ class ApplyTab(QWidget):
             return None
 
     def _confirm_keypoints(self, keypoint_names) -> bool:
-        """Show a labelled frame and require the operator to confirm it.
+        """Show a labeled frame and require the operator to confirm it.
 
-        Labelled from the pose CSV this video will actually be scored from,
+        Labeled from the pose CSV this video will actually be scored from,
         when there is one: those are the coordinates in question, and reading
         them costs nothing next to loading torch to re-derive them.
         """
@@ -2898,7 +2898,7 @@ class ApplyTab(QWidget):
         inner.setSpacing(8)
         inner.addWidget(self._predict_every)
         inner.addWidget(self._cadence_hint, 1)
-        row = labelled_row("Classify every", inner)
+        row = labeled_row("Classify every", inner)
         self._on_cadence_changed()
         return row
 
@@ -2947,7 +2947,7 @@ class ApplyTab(QWidget):
         inner.addWidget(set_text_role(QLabel("to"), "muted"))
         inner.addWidget(self._range_end)
         inner.addWidget(self._range_hint, 1)
-        row = labelled_row("Time window", inner)
+        row = labeled_row("Time window", inner)
         return row
 
     def _on_range_toggled(self, checked: bool) -> None:
@@ -3008,7 +3008,7 @@ class ApplyTab(QWidget):
             "each behavior's share of the session by well under a percentage point.\n"
             "Applies to the ethogram, bouts, stats and the annotated video alike."
         )
-        box.addLayout(labelled_row("Majority vote", self._smooth_window))
+        box.addLayout(labeled_row("Majority vote", self._smooth_window))
 
         self._offline_smooth = QSpinBox()
         self._offline_smooth.setRange(0, 61)
@@ -3017,7 +3017,7 @@ class ApplyTab(QWidget):
         self._offline_smooth.setSuffix(" frame(s)")
         self._offline_smooth.setSpecialValueText("off")
         self._offline_smooth.setToolTip(
-            "Majority vote centred on each frame — half the window before it, half "
+            "Majority vote centered on each frame — half the window before it, half "
             "after — instead of only the predictions already made.\n"
             "Only possible when scoring a recording, where the later frames are "
             "already on disk. A live overlay cannot do this.\n"
@@ -3026,7 +3026,7 @@ class ApplyTab(QWidget):
             "spurious bouts.\n"
             "Set to off to score exactly as the live path would."
         )
-        box.addLayout(labelled_row("Centred vote (offline)", self._offline_smooth))
+        box.addLayout(labeled_row("Centered vote (offline)", self._offline_smooth))
 
         self._min_bout_s = QDoubleSpinBox()
         self._min_bout_s.setRange(0.0, 10.0)
@@ -3042,7 +3042,7 @@ class ApplyTab(QWidget):
             "The per-frame ethogram_raw.csv is never altered — this only "
             "filters the summaries, so the raw record stays auditable."
         )
-        box.addLayout(labelled_row("Minimum bout", self._min_bout_s))
+        box.addLayout(labeled_row("Minimum bout", self._min_bout_s))
         return group
 
     def _on_cadence_changed(self, *_args) -> None:
@@ -3084,7 +3084,7 @@ class ApplyTab(QWidget):
         The live detector works in pixels per frame, which means nothing
         physical and changes with camera height. Entering mm/s and converting
         through the batch calibration keeps the numbers comparable across rigs
-        and sessions. Off by default — the pre-existing behaviour.
+        and sessions. Off by default — the pre-existing behavior.
         """
         # Stays a checkable QGroupBox: its per-row show/hide (_on_speed_mode_
         # changed) is driven through QFormLayout.setRowVisible with the row
@@ -3174,7 +3174,7 @@ class ApplyTab(QWidget):
         form.addRow("", self._calibration_hint)
 
         # Percentiles of the video's own causal-speed distribution. Defaults
-        # match the offline labeller so live and offline agree by default.
+        # match the offline labeler so live and offline agree by default.
         self._freeze_pct = QDoubleSpinBox()
         self._freeze_pct.setRange(0.0, 100.0)
         self._freeze_pct.setDecimals(1)
@@ -3329,7 +3329,7 @@ class ApplyTab(QWidget):
         self._run_btn.setEnabled(False)
 
         # Pool the same stretch the run will score. Thresholds describe the
-        # behaviour they are applied to, and the two windows disagreeing is
+        # behavior they are applied to, and the two windows disagreeing is
         # not a small effect: on a real cohort, pooling whole recordings and
         # scoring minutes two to seven moved the freezing cut-off by a third,
         # because the settling-in period the ethogram never covers is where
@@ -3435,7 +3435,7 @@ class ApplyTab(QWidget):
     def _on_speed_mode_changed(self, *_args) -> None:
         """Show only the fields the chosen mode and the ticked halves use.
 
-        A threshold for a behaviour this run is not scoring is not a setting
+        A threshold for a behavior this run is not scoring is not a setting
         with a bad value — it is a setting with no meaning, and leaving it on
         screen invites someone to tune it and wonder why nothing changed.
         """
@@ -3646,7 +3646,7 @@ class ApplyTab(QWidget):
 
 
 def _short_path(path: Path, keep: int = 3) -> str:
-    """The tail of a path, enough to recognise it without filling a row.
+    """The tail of a path, enough to recognize it without filling a row.
 
     Lab paths are UNC shares nested several folders deep; the last few
     components are what tells one cohort from another.

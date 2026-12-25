@@ -162,11 +162,11 @@ In the arena window:
     - **Rectangle:** click the four corners in order (top-left, top-right,
       bottom-right, bottom-left). Corners outside the picture can be placed in
       the margin around it.
-    - **Circle:** click the centre, then a point on the edge, then a second edge
+    - **Circle:** click the center, then a point on the edge, then a second edge
       point about a quarter-turn round. The outline is an ellipse, so it still
-      fits a camera that is slightly tilted. Drag the centre to move it, or an
+      fits a camera that is slightly tilted. Drag the center to move it, or an
       edge point to fit it.
-4. Check the status line. It shows the scale at the centre, and for a rectangle
+4. Check the status line. It shows the scale at the center, and for a rectangle
    it warns when the corners look misplaced.
 
 The arena is remembered between sessions. Once it is set, the tracking CSV's

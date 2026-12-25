@@ -1,11 +1,11 @@
 """Arena Dialog - outline the floor to calibrate scale and perspective.
 
 The operator clicks the four floor corners of an arena of known size, or, for
-a round arena, drags a circle out from its centre and then moves and stretches
+a round arena, drags a circle out from its center and then moves and stretches
 it onto the rim, or, for an elevated plus maze, clicks the far ends of its four
 arms. That
 fixes a homography (see :mod:`glider.vision.arena`), which in turn gives a
-centre zone meaning the same patch of floor in every video, and a scale that
+center zone meaning the same patch of floor in every video, and a scale that
 varies correctly across the floor instead of being one number for all of it.
 
 Two things shape the interaction.
@@ -20,7 +20,7 @@ over the bedding, and a corner that is out of place shows up as edges that do
 not follow the floor.
 
 **Nothing is committed until it looks right.** Every corner stays draggable,
-and the arena outline, the centre zone and the residuals all update live. The
+and the arena outline, the center zone and the residuals all update live. The
 frame can be scrubbed, since bedding kicked into a corner can hide the very
 junction the operator needs.
 """
@@ -79,15 +79,15 @@ _PAD = 0.20
 #: rather than place a new one.
 _GRAB_RADIUS = 14
 
-_ARENA_COLOUR = QColor("#38bdf8")
-_ZONE_COLOUR = QColor("#34d399")
-_CORNER_COLOUR = QColor("#fbbf24")
-_SUSPECT_COLOUR = QColor("#f87171")
+_ARENA_COLOR = QColor("#38bdf8")
+_ZONE_COLOR = QColor("#34d399")
+_CORNER_COLOR = QColor("#fbbf24")
+_SUSPECT_COLOR = QColor("#f87171")
 
 #: What each click places, per shape, in order.
 _POINT_NAMES = {
     "rectangle": CORNER_NAMES,
-    "ellipse": ("centre", "one edge", "a second edge, about a quarter-turn round"),
+    "ellipse": ("center", "one edge", "a second edge, about a quarter-turn round"),
     "plus": tuple(f"end of the {name}" for name in ARM_END_NAMES),
 }
 
@@ -106,7 +106,7 @@ _WHEEL_STEP = 1.03
 _RIM_HANDLES = (("u", 1), ("v", 1), ("u", -1), ("v", -1))
 
 #: Size a plus maze starts at when the operator has not typed one: a standard
-#: mouse EPM is two 35 cm arms either side of a 5 cm centre.
+#: mouse EPM is two 35 cm arms either side of a 5 cm center.
 _PLUS_DEFAULT_CM = 75.0
 
 
@@ -166,7 +166,7 @@ class ArenaCanvas(QWidget):
 
     @property
     def needed(self) -> int:
-        """Clicks this shape takes: four corners or arm ends, or centre plus two radii."""
+        """Clicks this shape takes: four corners or arm ends, or center plus two radii."""
         return len(_POINT_NAMES[self._shape])
 
     def set_arena_size(self, width_cm: float, height_cm: float) -> None:
@@ -279,7 +279,7 @@ class ArenaCanvas(QWidget):
 
     # -- round arena ---------------------------------------------------
     #
-    # Geometry is done in frame pixels, not normalised coordinates: those are
+    # Geometry is done in frame pixels, not normalized coordinates: those are
     # stretched by the frame's aspect ratio, so a circle there is an ellipse on
     # screen, and "perpendicular" means nothing.
 
@@ -292,7 +292,7 @@ class ArenaCanvas(QWidget):
         return (float(px[0] / fw), float(px[1] / fh))
 
     def _ellipse_axes(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Centre and the two *principal* semi-axes, in frame pixels.
+        """Center and the two *principal* semi-axes, in frame pixels.
 
         The stored handles may be any conjugate pair -- an arena drawn by the
         old three-click tool, or one passed to :meth:`set_corners` -- which
@@ -325,11 +325,11 @@ class ArenaCanvas(QWidget):
             end = c + sign * (u if axis == "u" else v)
             if (self._to_canvas(self._from_px(end)) - pos).manhattanLength() <= _GRAB_RADIUS:
                 return (axis, sign)
-        # Inside the ellipse, or on the centre of one too small to get inside.
+        # Inside the ellipse, or on the center of one too small to get inside.
         p = self._px(self._to_norm(pos)) - c
         inside = (p @ u / (u @ u)) ** 2 + (p @ v / (v @ v)) ** 2 <= 1
-        near_centre = (self._to_canvas(self._corners[0]) - pos).manhattanLength() <= _GRAB_RADIUS
-        return "move" if inside or near_centre else None
+        near_center = (self._to_canvas(self._corners[0]) - pos).manhattanLength() <= _GRAB_RADIUS
+        return "move" if inside or near_center else None
 
     def _ellipse_press(self, pos: QPoint) -> None:
         norm = self._to_norm(pos)
@@ -409,7 +409,7 @@ class ArenaCanvas(QWidget):
             self.setCursor(Qt.CursorShape.CrossCursor)
 
     def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802 - Qt override
-        """Over a round arena, the wheel scales it about its centre."""
+        """Over a round arena, the wheel scales it about its center."""
         if self._shape != "ellipse" or not self.is_complete or self._frame is None:
             return super().wheelEvent(event)
         notches = event.angleDelta().y() / 120
@@ -493,8 +493,8 @@ class ArenaCanvas(QWidget):
         except ValueError:  # DegenerateArenaError included
             cal, suspect = None, True
 
-        colour = _SUSPECT_COLOUR if suspect else _ARENA_COLOUR
-        painter.setPen(QPen(colour, 2))
+        color = _SUSPECT_COLOR if suspect else _ARENA_COLOR
+        painter.setPen(QPen(color, 2))
         if self._shape == "ellipse":
             if cal is not None:
                 c, u, v = (np.array(p) for p in self._corners)
@@ -523,10 +523,10 @@ class ArenaCanvas(QWidget):
         if cal is None:
             return
         try:
-            zone = [self._to_canvas(p) for p in cal.centre_zone_vertices(self._zone_cm)]
+            zone = [self._to_canvas(p) for p in cal.center_zone_vertices(self._zone_cm)]
         except (DegenerateArenaError, ValueError):
             return
-        painter.setPen(QPen(_ZONE_COLOUR, 2))
+        painter.setPen(QPen(_ZONE_COLOR, 2))
         for i in range(len(zone)):
             painter.drawLine(zone[i], zone[(i + 1) % len(zone)])
 
@@ -540,7 +540,7 @@ class ArenaCanvas(QWidget):
         painter.setFont(font)
         for i, corner in enumerate(self._corners):
             point = self._to_canvas(corner)
-            painter.setPen(QPen(_CORNER_COLOUR, 2))
+            painter.setPen(QPen(_CORNER_COLOR, 2))
             painter.drawEllipse(point, 5, 5)
             painter.drawLine(point.x() - 9, point.y(), point.x() + 9, point.y())
             painter.drawLine(point.x(), point.y() - 9, point.x(), point.y() + 9)
@@ -552,13 +552,13 @@ class ArenaCanvas(QWidget):
             painter.drawText(point.x() + 10, point.y() - 8, label)
 
     def _paint_ellipse_handles(self, painter: QPainter) -> None:
-        """A crosshair at the centre and a square grip at each axis end."""
+        """A crosshair at the center and a square grip at each axis end."""
         c, u, v = self._ellipse_axes()
-        centre = self._to_canvas(self._corners[0])
-        painter.setPen(QPen(_CORNER_COLOUR, 2))
-        painter.drawLine(centre.x() - 9, centre.y(), centre.x() + 9, centre.y())
-        painter.drawLine(centre.x(), centre.y() - 9, centre.x(), centre.y() + 9)
-        painter.setBrush(_CORNER_COLOUR)
+        center = self._to_canvas(self._corners[0])
+        painter.setPen(QPen(_CORNER_COLOR, 2))
+        painter.drawLine(center.x() - 9, center.y(), center.x() + 9, center.y())
+        painter.drawLine(center.x(), center.y() - 9, center.x(), center.y() + 9)
+        painter.setBrush(_CORNER_COLOR)
         for axis, sign in _RIM_HANDLES:
             end = self._to_canvas(self._from_px(c + sign * (u if axis == "u" else v)))
             painter.drawRect(end.x() - 5, end.y() - 5, 10, 10)
@@ -630,7 +630,7 @@ class ArenaDialog(QDialog):
         self.zone_spin.setValue(10.0)
         self.zone_spin.setSuffix(" cm")
         self.zone_spin.valueChanged.connect(self._size_changed)
-        form.addRow("Centre zone", self.zone_spin)
+        form.addRow("Center zone", self.zone_spin)
         controls.addWidget(size_box)
 
         self.status = QLabel()
@@ -661,7 +661,7 @@ class ArenaDialog(QDialog):
         self._form.labelForField(self.arena_spin).setText("Diameter" if round_arena else "Width")
         self._form.setRowVisible(self.height_spin, not round_arena)
         self._form.setRowVisible(self.arm_spin, plus)
-        # A plus maze's centre zone is where its arms cross, not a size to pick.
+        # A plus maze's center zone is where its arms cross, not a size to pick.
         self._form.setRowVisible(self.zone_spin, not plus)
         if plus and self.arena_spin.value() == 30.0 and self.height_spin.value() == 30.0:
             # Still on the open-field default, which no EPM is: start at a
@@ -678,7 +678,7 @@ class ArenaDialog(QDialog):
             )
         elif round_arena:
             self.instructions.setText(
-                "Press at the centre of the floor and drag out to its edge, where the "
+                "Press at the center of the floor and drag out to its edge, where the "
                 "bedding meets the wall. Then drag inside the circle to move it, drag a "
                 "square handle to stretch it (Shift keeps it round, Ctrl turns it), or "
                 "use the mouse wheel to resize it."
@@ -730,7 +730,7 @@ class ArenaDialog(QDialog):
             ok_button.setEnabled(False)
             return
         if cal is None and self.canvas.shape == "ellipse":
-            self.status.setText("Press at the centre of the floor and drag out to its edge.")
+            self.status.setText("Press at the center of the floor and drag out to its edge.")
             self.status.setStyleSheet(f"color: {colors.TEXT_SECONDARY};")
             ok_button.setEnabled(False)
             return
@@ -743,14 +743,14 @@ class ArenaDialog(QDialog):
             return
         try:
             residuals = cal.residuals()
-            scale = cal.px_per_cm_centre
+            scale = cal.px_per_cm_center
         except DegenerateArenaError as exc:
             self.status.setText(str(exc))
             self.status.setStyleSheet(f"color: {colors.ERROR};")
             ok_button.setEnabled(False)
             return
 
-        lines = [f"Scale at centre: {scale:.2f} px/cm"]
+        lines = [f"Scale at center: {scale:.2f} px/cm"]
         if cal.shape != "ellipse":  # an ellipse's fit is affine: both are 1.00x
             lines += [
                 f"Opposite edges: {residuals['edge_ratio']:.2f}x",

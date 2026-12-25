@@ -18,7 +18,7 @@ from glider.vision.camera_manager import CameraManager, CameraSettings, CameraSt
 
 
 class FakeCapture:
-    """cv2.VideoCapture-shaped capture delivering grey frames."""
+    """cv2.VideoCapture-shaped capture delivering gray frames."""
 
     def __init__(self, size=(320, 240)):
         self.size = size
@@ -184,7 +184,7 @@ def test_connect_stream_and_release_plugin_camera(backends):
     assert any(p == cv2.CAP_PROP_AUTO_EXPOSURE for p, _ in fake.captures[0].sets)
     assert cam._hardware_paced
     frame = cam.capture_single_frame()
-    assert frame.shape == (240, 320, 3)  # grey made BGR like other mono cameras
+    assert frame.shape == (240, 320, 3)  # gray made BGR like other mono cameras
     cam.disconnect()
     assert fake.captures[0].released
     assert not cam._hardware_paced

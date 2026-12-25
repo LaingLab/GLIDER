@@ -1,4 +1,4 @@
-"""The labelled-frame confirmation shown before an Apply run.
+"""The labeled-frame confirmation shown before an Apply run.
 
 A wrong keypoint order produces an empty ethogram with no error anywhere, so
 this gate exists to make the mapping visible before an inference pass is spent.
@@ -364,7 +364,7 @@ class TestPoseCsvCrossCheck:
         assert pose_csv_bodyparts(tmp_path / "absent.csv") == []
 
 
-class TestLabellingFromPosesAlreadyOnDisk:
+class TestLabelingFromPosesAlreadyOnDisk:
     """The frame can come from the pose CSV instead of a fresh YOLO pass.
 
     Better when there is one: those are the coordinates the run will actually

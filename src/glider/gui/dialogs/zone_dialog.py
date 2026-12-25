@@ -70,7 +70,7 @@ DEFAULT_COLORS = [
     (255, 255, 0),  # Cyan
 ]
 
-#: Outline drawn around the selected zone (BGR). White reads on every zone colour.
+#: Outline drawn around the selected zone (BGR). White reads on every zone color.
 SELECTION_COLOR = (255, 255, 255)
 
 #: Arrow-key nudge in frame pixels; Shift multiplies it.
@@ -93,7 +93,7 @@ class FrameScale:
     """A scale known only as a number, on the frame the zones are drawn on.
 
     What a recorded session carries (its px/mm) when there is no arena
-    drawn for it: enough to turn centimetres into pixels, with no perspective.
+    drawn for it: enough to turn centimeters into pixels, with no perspective.
     """
 
     pixels_per_mm: float
@@ -189,7 +189,7 @@ class ZonePreviewWidget(QLabel):
         #: Kept for callers that set it; the frame is now always re-fitted on
         #: resize. Scaling it only once left the pixmap at its old size while
         #: clicks were mapped against a stale rectangle, so a zone drawn after
-        #: maximising landed away from the cursor.
+        #: maximizing landed away from the cursor.
         self.refit_on_resize = True
 
     def resizeEvent(self, event: QResizeEvent) -> None:
@@ -680,7 +680,7 @@ class ZoneDialog(QDialog):
             calibration: The rig's spatial calibration, if any. An arena
                 (anything with ``to_arena_cm``/``to_image``) or a scalar
                 calibration (``pixels_per_mm``) lets fixed-size zones be
-                given in centimetres; without one they are in frame pixels.
+                given in centimeters; without one they are in frame pixels.
             settings: Where the fixed-size controls are remembered; the
                 application's ``QSettings`` by default. Tests pass a throwaway.
         """
@@ -767,7 +767,7 @@ class ZoneDialog(QDialog):
         size_layout = self._size_layout = QHBoxLayout()
         self._fixed_size_check = QCheckBox("Fixed size")
         self._fixed_size_check.setToolTip(
-            "Place rectangles and circles of a set size with one click, centred where "
+            "Place rectangles and circles of a set size with one click, centered where "
             "you click.\nThe size is in frame pixels, or in cm once a calibration is "
             "known; through an arena, cm are on the floor and the zone follows the "
             "camera's perspective (it is stored as a polygon)."
@@ -789,7 +789,7 @@ class ZoneDialog(QDialog):
             spin.setKeyboardTracking(False)
             spin.valueChanged.connect(self._on_size_changed)
 
-        # Pixels always work; centimetres only once a calibration can convert
+        # Pixels always work; centimeters only once a calibration can convert
         # them, so the cm entry is disabled until then (see _update_size_controls).
         self._unit_combo = QComboBox()
         self._unit_combo.addItems(UNITS)
@@ -981,13 +981,13 @@ class ZoneDialog(QDialog):
         return ppm * 10.0
 
     def _cm_available(self) -> bool:
-        """Whether a calibration can turn centimetres into pixels."""
+        """Whether a calibration can turn centimeters into pixels."""
         return self._arena() is not None or self._scalar_px_per_cm(0) is not None
 
     def _size_unit(self) -> str:
         """The unit fixed sizes are given in: the one picked, but never cm uncalibrated.
 
-        Centimetres are the default whenever they are possible; a choice of
+        Centimeters are the default whenever they are possible; a choice of
         pixels is remembered and survives a calibration arriving.
         """
         try:
@@ -1075,7 +1075,7 @@ class ZoneDialog(QDialog):
         cm_item = self._unit_combo.model().item(UNITS.index("cm"))
         cm_item.setEnabled(self._cm_available())
         cm_item.setToolTip(
-            "Centimetres on the arena floor"
+            "Centimeters on the arena floor"
             if self._cm_available()
             else "Needs a calibration: draw an arena or set the scale first"
         )
@@ -1085,11 +1085,11 @@ class ZoneDialog(QDialog):
         self._preview.set_stamp(self._stamp if enabled else None)
 
     def _stamp(
-        self, centre: tuple[float, float], frame_size: tuple[int, int]
+        self, center: tuple[float, float], frame_size: tuple[int, int]
     ) -> tuple[ZoneShape, list[tuple[float, float]]]:
-        """The fixed-size zone centred on *centre*: its shape and normalized vertices.
+        """The fixed-size zone centered on *center*: its shape and normalized vertices.
 
-        In pixels the size is taken as-is. In centimetres through an arena the
+        In pixels the size is taken as-is. In centimeters through an arena the
         size is laid out on the floor and the result is a polygon (see
         :func:`arena_sized_zone_vertices`); with a scalar calibration it stays a
         rectangle or circle.
@@ -1098,12 +1098,12 @@ class ZoneDialog(QDialog):
         width = self._width_spin.value()
         height = width if shape == ZoneShape.CIRCLE else self._height_spin.value()
         if self._size_unit() == "px":
-            return shape, sized_zone_vertices(shape, centre, width, height, frame_size)
+            return shape, sized_zone_vertices(shape, center, width, height, frame_size)
         arena = self._arena()
         if arena is not None:
-            return ZoneShape.POLYGON, arena_sized_zone_vertices(arena, shape, centre, width, height)
+            return ZoneShape.POLYGON, arena_sized_zone_vertices(arena, shape, center, width, height)
         scale = self._scalar_px_per_cm(frame_size[0]) or 1.0
-        return shape, sized_zone_vertices(shape, centre, width * scale, height * scale, frame_size)
+        return shape, sized_zone_vertices(shape, center, width * scale, height * scale, frame_size)
 
     # ------------------------------------------------------------------
     # selection and moving
@@ -1324,8 +1324,8 @@ class ZoneDialog(QDialog):
         """The calibration's px/cm on this frame, for the information box."""
         arena = self._arena()
         if arena is not None:
-            centre = getattr(arena, "px_per_cm_centre", None)
-            return f"{centre:.2f} px/cm (arena centre)" if centre else "arena"
+            center = getattr(arena, "px_per_cm_center", None)
+            return f"{center:.2f} px/cm (arena center)" if center else "arena"
         scale = self._scalar_px_per_cm(self._zone_config.config_width)
         return f"{scale:.2f} px/cm" if scale else "none (sizes in px)"
 
@@ -1352,7 +1352,7 @@ class ZoneDialog(QDialog):
             if self._zone_config.load(Path(path)):
                 # The zones are shown on, and scored against, this rig's frame:
                 # the file's own size (another camera's, or 0 in an old file)
-                # would make scoring normalise pixels by the wrong resolution.
+                # would make scoring normalize pixels by the wrong resolution.
                 frame = self._preview._frame
                 if frame is not None:
                     size = (frame.shape[1], frame.shape[0])
@@ -1408,7 +1408,7 @@ class ZoneDialog(QDialog):
         so there has never been anything to roll back -- as a modal dialog
         Cancel merely stopped the caller from *propagating* the changes it had
         already made. Embedded, propagation happens on
-        :attr:`zones_changed` instead, and a button labelled Cancel that
+        :attr:`zones_changed` instead, and a button labeled Cancel that
         silently kept your edits would be a lie.
         """
         self._embedded = True
@@ -1436,7 +1436,7 @@ class ZoneDialog(QDialog):
     def _on_name_return(self) -> None:
         # The same key press then reaches keyPressEvent (QLineEdit ignores it
         # after emitting), by which time adding has hidden the name box and
-        # moved focus -- so it is recognised by this flag, not by focus.
+        # moved focus -- so it is recognized by this flag, not by focus.
         self._name_return = True
         QTimer.singleShot(0, self._clear_name_return)
         self._add_pending_zone()

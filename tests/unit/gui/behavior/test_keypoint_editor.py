@@ -143,7 +143,7 @@ class TestEditorDialog:
         editor._move(+1)
         assert editor.names()[:2] == ["right_ear", "left_ear"]
 
-    def test_dragging_a_point_stores_a_normalised_position(self, qtbot):
+    def test_dragging_a_point_stores_a_normalized_position(self, qtbot):
         from PySide6.QtCore import QPointF
 
         from glider.gui.behavior import keypoint_editor as ke

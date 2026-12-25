@@ -32,7 +32,7 @@ from glider.vision.video_source import ExactFrameReader
 
 logger = logging.getLogger(__name__)
 
-# Okabe-Ito, so adjacent keypoints stay distinguishable for colourblind users.
+# Okabe-Ito, so adjacent keypoints stay distinguishable for colorblind users.
 _PALETTE = [
     (186, 114, 0),
     (0, 158, 230),
@@ -48,7 +48,7 @@ _UPSCALE_TO = 720  # small arena videos are unreadable at native size
 def annotate_keypoints(frame: np.ndarray, points: np.ndarray, names: list[str]) -> np.ndarray:
     """Return a copy of *frame* with each keypoint dotted and named.
 
-    Pure and Qt-free so the labelling can be tested without a display. Points
+    Pure and Qt-free so the labeling can be tested without a display. Points
     are ``(K, 2)``; NaN rows are skipped (an undetected keypoint), and any
     surplus name is ignored rather than raising — the caller has already
     checked the counts and a drawing helper is the wrong place to fail a run.
@@ -172,7 +172,7 @@ class _PreviewWorker(QObject):
 
 
 class KeypointConfirmDialog(QDialog):
-    """Shows a labelled frame and asks the operator to confirm the mapping.
+    """Shows a labeled frame and asks the operator to confirm the mapping.
 
     ``accept()`` means the operator looked and agreed. Rejecting cancels the
     run — which is the point: a wrong mapping wastes an inference pass per

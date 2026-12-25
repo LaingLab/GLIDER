@@ -9,12 +9,12 @@ Two properties of the live signal shape this node.
 
 It is noisy per frame. The classifier emits a label every frame, and on held-out
 sessions raw frame-wise macro F1 is 0.777 against 0.811 for the same frames
-under a 25-frame centred vote. Wiring a raw label straight to hardware means one
+under a 25-frame centered vote. Wiring a raw label straight to hardware means one
 misclassified frame fires the stimulus. So entering a behavior requires
 ``min_frames`` consecutive frames carrying it, and leaving requires the same
 number without it; a single stray frame changes nothing.
 
-The centred vote cannot be used here. It reads frames that have not happened
+The centered vote cannot be used here. It reads frames that have not happened
 yet, which is legitimate offline and impossible live. Consecutive-frame
 confirmation is the causal equivalent, and its cost is explicit: at 30 fps a
 ``min_frames`` of 5 delays the trigger by about 167 ms on top of inference.
@@ -104,10 +104,10 @@ class BehaviorInputNode(InterfaceNode):
     PROPERTIES_SCHEMA = [
         {
             "key": "target_behavior",
-            "label": "Behaviour",
+            "label": "Behavior",
             "type": "str",
             "default": "",
-            "help": "Behaviour label that makes this node active.",
+            "help": "Behavior label that makes this node active.",
         },
         {
             "key": "min_frames",
@@ -115,7 +115,7 @@ class BehaviorInputNode(InterfaceNode):
             "type": "int",
             "default": DEFAULT_MIN_FRAMES,
             "min": 1,
-            "help": "Consecutive frames required before the behaviour counts.",
+            "help": "Consecutive frames required before the behavior counts.",
         },
         {
             "key": "animal",

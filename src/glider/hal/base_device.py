@@ -49,7 +49,7 @@ class BaseDevice(ABC):
     #: order must match the signature.
     #:
     #: Declaring this is what makes an argument-taking action pressable: both
-    #: control surfaces will otherwise refuse it, one by greying the button and
+    #: control surfaces will otherwise refuse it, one by graying the button and
     #: one by not offering it at all.
     ACTION_ARGS_SCHEMA: dict[str, list[dict[str, Any]]] = {}
 
@@ -241,7 +241,7 @@ class BaseDevice(ABC):
         Only *required* positional parameters count. A defaulted one
         (``fade(level=5)``) is pressable as-is, and ``*args`` is not a
         requirement -- an action taking it validates its own emptiness and
-        reports a better error than a greyed-out button could.
+        reports a better error than a grayed-out button could.
 
         An unintrospectable callable is reported as needing nothing: offering
         it and letting it report its own failure beats hiding a working
@@ -267,7 +267,7 @@ class BaseDevice(ABC):
         """
         Sub-column names this device contributes to the data CSV.
 
-        Return ``None`` (the default) for single-column behaviour: the
+        Return ``None`` (the default) for single-column behavior: the
         recorder emits one column named ``{device_id}:{device_type}`` and
         writes this device's recorded state as a scalar.
 
@@ -1664,7 +1664,7 @@ class BLEWriteDevice(BaseDevice):
 
         A characteristic that supports only one write mode is written that way;
         when it supports both (or its properties can't be read) the configured
-        ``write_response`` preference is honoured.
+        ``write_response`` preference is honored.
         """
         props = self._char_properties()
         if props is None:

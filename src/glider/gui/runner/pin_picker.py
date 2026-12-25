@@ -3,7 +3,7 @@
 Opened from a device tile on the home screen (LL-70). It fills the window, so
 it needs no scrolling at 800x480 for a board of up to ~40 pins, and every pin
 is a button at least 64x52. Pins the device cannot use are not offered; pins
-another device holds are shown greyed with that device's name, so the reason
+another device holds are shown grayed with that device's name, so the reason
 is on the button rather than in an error after the tap.
 
 The dialog only collects a choice. Whether it is applied -- and saved to the
@@ -180,7 +180,7 @@ class PinPickerDialog(QDialog):
         now = self._chosen[self._role]
         if now == was:
             self._hint.setText(
-                f"Now on pin {was}. Tap a free {self._kind} pin; greyed pins are in use."
+                f"Now on pin {was}. Tap a free {self._kind} pin; grayed pins are in use."
             )
         else:
             self._hint.setText(f"Pin {was} → {now}. Saved to the experiment file.")

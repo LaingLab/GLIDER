@@ -1,4 +1,4 @@
-"""The graph's delete shortcut, including macOS's Backspace-labelled "delete" key (#51)."""
+"""The graph's delete shortcut, including macOS's Backspace-labeled "delete" key (#51)."""
 
 import pytest
 from PySide6.QtCore import Qt

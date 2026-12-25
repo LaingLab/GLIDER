@@ -428,7 +428,7 @@ class GenericSerialDevice(BaseDevice):
         """Abort a blocking read/write so shutdown's lock wait stays short.
 
         A request/response ``read_until`` can block for the user's timeout (up
-        to 60 s), longer than the manager's shutdown budget; cancelling lets the
+        to 60 s), longer than the manager's shutdown budget; canceling lets the
         holder release the port lock so close() actually runs.
         """
         if ser is None:

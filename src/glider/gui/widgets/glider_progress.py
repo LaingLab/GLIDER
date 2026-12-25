@@ -201,7 +201,7 @@ _BODY = _body()
 
 
 def _draw_mouse(p: QPainter, x: float, y: float, scale: float, tick: int) -> None:
-    """Side-view mouse facing right, body centre at (x, y), in model units * scale."""
+    """Side-view mouse facing right, body center at (x, y), in model units * scale."""
     ph = tick / STRIDE_FRAMES * 2 * math.pi
     bounce = -abs(math.sin(ph)) * 4
     pitch = math.sin(ph) * 3  # nose dips as the hind legs push

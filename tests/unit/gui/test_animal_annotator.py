@@ -1,4 +1,4 @@
-"""Animal Annotator window and labelling canvas (#224, phase 1)."""
+"""Animal Annotator window and labeling canvas (#224, phase 1)."""
 
 from __future__ import annotations
 
@@ -189,7 +189,7 @@ def test_extract_label_and_export(qtbot, window, tmp_path):
         canvas.place(20, 20)
         window._step_frame(1)
     counts = window._project.counts()
-    assert counts["labelled"] == 8
+    assert counts["labeled"] == 8
 
     window._skip_btn.setChecked(True)  # on the last frame
     assert window._project.counts()["skipped"] == 1
@@ -209,7 +209,7 @@ def test_extract_label_and_export(qtbot, window, tmp_path):
     for name in ("train.txt", "val.txt", "test.txt"):
         if (project.folder / name).exists():
             listed += (project.folder / name).read_text().splitlines()
-    assert len(listed) == 7  # eight labelled, one skipped
+    assert len(listed) == 7  # eight labeled, one skipped
     assert "validation frame(s)" in shown[0]
     assert "has frames in train and in val/test" not in shown[0]  # whole videos held out
     assert "one video" not in shown[0]

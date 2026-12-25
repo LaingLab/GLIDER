@@ -203,7 +203,7 @@ class FakeHX711:
                 # Driver finished the frame (24 data + >=1 gain pulse) and is
                 # reading the line: finalize. The 25th pulse drove DOUT high,
                 # so this read is high even if the next conversion is already
-                # due — the chip only pulls it low again afterwards.
+                # due — the chip only pulls it low again afterward.
                 self._finish_frame()
                 return 1
             return self._current_bit

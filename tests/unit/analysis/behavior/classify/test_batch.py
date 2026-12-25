@@ -37,9 +37,9 @@ def _pose(n=120, seed=0, nan_frames=()):
     """A wandering animal, optionally with dropout frames."""
     rng = np.random.default_rng(seed)
     t = np.arange(n)
-    centre = np.stack([200 + 40 * np.sin(t / 9.0), 150 + 30 * np.cos(t / 7.0)], axis=1)
+    center = np.stack([200 + 40 * np.sin(t / 9.0), 150 + 30 * np.cos(t / 7.0)], axis=1)
     offsets = np.array([[0, -14], [-8, -8], [8, -8], [0, 0], [0, 18]], dtype=float)
-    xy = centre[:, None, :] + offsets[None] + rng.normal(0, 0.6, size=(n, len(KP), 2))
+    xy = center[:, None, :] + offsets[None] + rng.normal(0, 0.6, size=(n, len(KP), 2))
     for f in nan_frames:
         xy[f] = np.nan
     conf = np.where(np.isnan(xy).any(axis=-1), 0.0, 1.0)
@@ -346,7 +346,7 @@ class TestEthogramFile:
         assert (df["speed_cm_s"] == "").all()
 
 
-class TestAnalysingOnlyAWindow:
+class TestAnalyzingOnlyAWindow:
     """Scoring minutes 2-7 rather than the whole recording.
 
     The point of care: everything upstream of the prediction still runs over
@@ -438,7 +438,7 @@ class TestTheSpeedAxisOverridesPosture:
         assert "freezing" not in rows.labels
         assert "darting" not in rows.labels
 
-    def test_there_is_only_one_behaviour_per_frame(self):
+    def test_there_is_only_one_behavior_per_frame(self):
         """One column, one answer. A parallel `behavior_postural` would be a
         second answer to a question that has one."""
         pose = _pose(n=200, seed=7)
@@ -462,7 +462,7 @@ class TestTheSpeedAxisOverridesPosture:
 
 
 class TestSpeedOnly:
-    """Freezing and darting with no behaviour model in the picture.
+    """Freezing and darting with no behavior model in the picture.
 
     Plenty of work — fear conditioning above all — scores immobility and
     nothing else. Requiring a trained classifier for that means training a

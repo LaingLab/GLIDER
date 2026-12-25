@@ -113,7 +113,7 @@ def _levenshtein(a: Sequence[object], b: Sequence[object]) -> int:
 def edit_score(
     gt: Sequence[object], pred: Sequence[object], *, exclude: Sequence[object] = ()
 ) -> float:
-    """Normalised segmental edit score in ``[0, 100]`` (100 = identical order).
+    """Normalized segmental edit score in ``[0, 100]`` (100 = identical order).
 
     Compares the collapsed sequences of segment labels (order + identity, not
     duration). ``exclude`` drops those labels (e.g. background) from both

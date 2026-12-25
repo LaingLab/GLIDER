@@ -13,14 +13,14 @@ you to obtain:
 * ``per_second``   -- the native unit per second. Needs only the frame rate.
 * ``px_per_frame`` -- needs a reference body length in pixels (the session
   median), and is a no-op when the features were never normalized.
-* ``mm_per_s``     -- additionally needs the pixel-to-millimetre scale, read
+* ``mm_per_s``     -- additionally needs the pixel-to-millimeter scale, read
   from the master calibration file the Batch Pose Tracking tool writes.
 
 Every conversion returns ``None`` rather than guessing when an input is
 missing, so an uncalibrated session still reports the units it can and simply
-omits millimetres.
+omits millimeters.
 
-**The millimetre figure is approximate.** Body length varies frame to frame
+**The millimeter figure is approximate.** Body length varies frame to frame
 (posture, foreshortening, tracking noise), so scaling a normalized threshold
 back to absolute units uses the session's *median* body length as a single
 reference. Report it alongside the value -- :func:`describe_speed_threshold`
@@ -70,7 +70,7 @@ class SpeedScale:
         Session median body length in pixels, the reference for undoing the
         body-length normalization. Ignored when ``normalized`` is False.
     px_per_mm
-        Pixel-to-millimetre scale for the source video, from the master
+        Pixel-to-millimeter scale for the source video, from the master
         calibration file. None when the session was never calibrated.
     normalized
         Whether the speeds are body-lengths/frame (the feature pipeline's
@@ -109,7 +109,7 @@ class SpeedScale:
         return s * length
 
     def to_mm_per_s(self, speed: float | None) -> float | None:
-        """Millimetres per second. Approximate — see the module docstring."""
+        """Millimeters per second. Approximate — see the module docstring."""
         px = self.to_px_per_frame(speed)
         fps = _finite(self.fps)
         ppm = _finite(self.px_per_mm)
@@ -121,7 +121,7 @@ class SpeedScale:
 def mm_per_s_to_px_per_frame(
     mm_per_s: float | None, *, px_per_mm: float | None, fps: float | None
 ) -> float | None:
-    """Millimetres per second -> pixels per frame, for the live speed detector.
+    """Millimeters per second -> pixels per frame, for the live speed detector.
 
     Exact, unlike the hybrid prior's conversion: the live
     :class:`~glider.analysis.behavior.classify.speed_state.CausalSpeed` measures
@@ -165,7 +165,7 @@ def describe_speed_threshold(
     """One threshold expressed in every unit the scale can reach.
 
     The reference values (``body_length_px``, ``px_per_mm``, ``fps``) are
-    included so a reader can audit the millimetre figure rather than take it on
+    included so a reader can audit the millimeter figure rather than take it on
     faith. ``value`` is None when the prior was never calibrated.
     """
     return {
@@ -217,7 +217,7 @@ def _borrow_from_folder_mate(cal_set, video: Path) -> float | None:
     resolution = video_resolution(video)
     if resolution is None:
         # Without the true resolution the scale cannot be validated, and an
-        # unvalidated borrow is exactly the wrong-millimetres bug.
+        # unvalidated borrow is exactly the wrong-millimeters bug.
         logger.info("cannot borrow a calibration for %s: its resolution is unreadable", video)
         return None
 
@@ -263,7 +263,7 @@ def load_px_per_mm(
     *,
     allow_folder_fallback: bool = True,
 ) -> float | None:
-    """Pixel-to-millimetre scale for *video* from a master calibration file.
+    """Pixel-to-millimeter scale for *video* from a master calibration file.
 
     Falls back to a folder-mate's calibration when *video* has none of its own
     and the resolutions match — see :func:`_borrow_from_folder_mate`. Pass
@@ -271,7 +271,7 @@ def load_px_per_mm(
 
     Tolerant by design: a missing, unreadable, or malformed file, or a video the
     file does not cover, all yield None. An uncalibrated session must still be
-    analysable — it simply cannot report millimetres.
+    analyzable — it simply cannot report millimeters.
     """
     if master_path is None:
         return None

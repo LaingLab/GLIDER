@@ -64,21 +64,21 @@ def build_review_clips(videos_meta: dict[Path, Path], fps: float) -> list[Propos
     return clips
 
 
-def merge_queue_with_labelled(
+def merge_queue_with_labeled(
     queue_clips: list[ProposedClip],
     videos_meta: dict[Path, Path],
     fps: float,
 ) -> list[ProposedClip]:
-    """The saved queue plus everything already labelled, in one list.
+    """The saved queue plus everything already labeled, in one list.
 
     Resuming should show the whole job: the clips still to do *and* the ones
-    already done, marked done. The saved queue alone misses zones labelled
+    already done, marked done. The saved queue alone misses zones labeled
     outside it — anything added by "render more", or carried over from an
     earlier queue — and those would silently vanish from the session.
 
     A saved zone that overlaps a queued clip is dropped: the queued clip
     already covers that stretch and the annotator marks it done by the same
-    overlap rule, so keeping both would show the labeller the same moment
+    overlap rule, so keeping both would show the labeler the same moment
     twice. Only the same animal's clip counts: another animal's zone over the
     same frames is separate work, and dropping it left it unreviewable.
     """
@@ -125,7 +125,7 @@ def make_more_sampler(
     the button rather than having to restate them.
 
     ``tracks`` maps a multi-animal video to every animal's pose CSV in slot
-    order and ``subjects`` to the slot this pass is labelling. A labeller who
+    order and ``subjects`` to the slot this pass is labeling. A labeler who
     launched a pass for animal 1 and pressed "render more" used to be handed
     animal-0 clips, unannounced -- and every zone they then created was
     stamped animal 0. A video absent from ``tracks`` is single-animal: its
@@ -185,7 +185,7 @@ def make_more_sampler(
         if last_error is not None and len(sample.skipped) == len(jobs):
             raise last_error
         # Shuffled cross-video for the same reason propose_clips_multi does
-        # it: a labeller shouldn't sit on one video before switching.
+        # it: a labeler shouldn't sit on one video before switching.
         np.random.default_rng(state["seed"]).shuffle(clips)
         return clips
 
@@ -213,7 +213,7 @@ def run(
     """Launch the annotator GUI on one or more (video, pose_csv) sessions.
 
     When ``review`` is True, skip k-means sampling and load the existing
-    annotation zones as the clip list (all already labelled). Pose CSVs
+    annotation zones as the clip list (all already labeled). Pose CSVs
     that exist enable the in-GUI "render more" button; missing ones just
     disable it.
     """
@@ -263,7 +263,7 @@ def run(
         # Review mode: load existing zones as clips; sampler (if pose CSVs
         # exist) backs the render-more button. No resume cache.
         clips = build_review_clips(videos_meta, fps)
-        print(f"  review mode: loaded {len(clips)} labelled clip(s)")
+        print(f"  review mode: loaded {len(clips)} labeled clip(s)")
         pose_sessions = [(v, p) for v, p in sessions if Path(p).exists()]
         if pose_sessions:
             clip_sampler = make_more_sampler(
@@ -297,7 +297,7 @@ def run(
             print(f"  resumed {len(clips)} clips from {resume.path.name}")
         else:
             pairs = [(p, v) for v, p in sessions]  # (pose_csv, video) for sampler
-            # When excluding labelled regions, load each session's existing
+            # When excluding labeled regions, load each session's existing
             # zones so the sampler won't re-cover already-annotated frames.
             exclude_zones_by_session = None
             if exclude_labeled:
@@ -308,7 +308,7 @@ def run(
                     zlist = [(z.start_frame, z.end_frame) for z in store]
                     n_zones += len(zlist)
                     exclude_zones_by_session.append(zlist)
-                print(f"  excluding {n_zones} already-labelled zone(s) from sampling")
+                print(f"  excluding {n_zones} already-labeled zone(s) from sampling")
             print(f"Sampling {n_clips} clips across {len(sessions)} videos ...")
             clips = propose_clips_multi(
                 sessions=pairs,

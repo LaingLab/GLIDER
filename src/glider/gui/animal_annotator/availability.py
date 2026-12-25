@@ -1,6 +1,6 @@
 """Whether this Python can train a model, so the annotator can say so up front.
 
-Labelling needs only OpenCV and is never disabled, but training and the Auto
+Labeling needs only OpenCV and is never disabled, but training and the Auto
 (SAM) tool need Ultralytics, which is only in the optional ``[vision]`` extra.
 Without this probe the first sign was a training run that started, failed on
 ``import ultralytics`` and left the user to read the log.
@@ -21,7 +21,7 @@ _REQUIRED = [("ultralytics", "ultralytics")]
 
 #: Shown in the grid header, on Train Model's tooltip and in the Train dialog.
 TRAINING_DEPS_NOTICE = (
-    "Labelling works without it, but training and the Auto (SAM) tool need the "
+    "Labeling works without it, but training and the Auto (SAM) tool need the "
     "vision extra: pip install glider[vision]"
 )
 

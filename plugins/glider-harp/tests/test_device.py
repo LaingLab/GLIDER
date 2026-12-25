@@ -420,7 +420,7 @@ async def test_shutdown_stops_the_reader_before_writing_the_register(board, sche
 
 
 async def test_shutdown_joins_the_reader_well_inside_the_managers_budget(device):
-    """B5: a join as long as HardwareManager's 2 s ``wait_for`` is cancelled
+    """B5: a join as long as HardwareManager's 2 s ``wait_for`` is canceled
     mid-wait, so Standby is never sent and the port is never closed."""
     seen: dict[str, float] = {}
     real_stop = device.reader.stop
@@ -439,7 +439,7 @@ async def test_shutdown_joins_the_reader_off_the_event_loop(device):
 
     Run on the loop that is a two-second freeze of the GUI, the recorder and
     every other device, in the middle of a recording -- and nothing about it
-    looks like an error afterwards. Asserted on the *thread* rather than on
+    looks like an error afterward. Asserted on the *thread* rather than on
     elapsed time, which would only be a slow test that sometimes passes.
     """
     loop_thread = threading.get_ident()
@@ -595,7 +595,7 @@ async def test_a_cancelled_shutdown_still_releases_the_port(board, schema_path):
         if dev.port_handle.closed:
             break
         await asyncio.sleep(0.01)
-    assert dev.port_handle.closed, "a cancelled shutdown leaked the port"
+    assert dev.port_handle.closed, "a canceled shutdown leaked the port"
 
 
 # --- a link that breaks mid-recording ------------------------------------
@@ -733,7 +733,7 @@ async def test_shutdown_closes_the_port_even_if_standby_fails(board, schema_path
 
 async def test_a_device_with_no_profile_records_nothing_but_still_acts(board, schema_path):
     """``derive``'s third rule: widening the record is always deliberate, so
-    an unrecognised board is silent until somebody writes a profile -- but its
+    an unrecognized board is silent until somebody writes a profile -- but its
     whole control surface is still reachable from the flow graph."""
     dev = make_device(board, schema_path, profile="")
     assert set(dev.actions) == {"StimulusOn", "Threshold"}
@@ -952,7 +952,7 @@ async def test_value_specs_are_available_before_initialize(board, schema_path):
 
 async def test_recording_a_non_event_register_is_reported_for_the_csv(board, tmp_path):
     """``derive`` logs this, and a log line during an unattended overnight run
-    reaches nobody. The recording is the artefact that survives."""
+    reaches nobody. The recording is the artifact that survives."""
     schema = {
         "whoAmI": LICKETYSPLIT_WHO_AM_I,
         "registers": {"LickState": {"address": 32, "type": "U8", "access": "Write"}},

@@ -215,7 +215,7 @@ class BackendDegradation:
     absent, weights missing, ``lap`` not installed — and the processor falls
     back to something it can run. This is *runtime* state: it never changes
     ``CVSettings``, so the operator's choice survives a save and reappears on
-    a machine that can honour it.
+    a machine that can honor it.
     """
 
     requested: DetectionBackend
@@ -659,7 +659,7 @@ class CVProcessor:
         #: The source's frame rate, set by whoever feeds frames (camera, video
         #: runner). Identity turns timestamp gaps into frame counts with it.
         self._frame_rate: float | None = None
-        #: Per-animal live behaviour classifier (AnimalBehaviorClassifiers).
+        #: Per-animal live behavior classifier (AnimalBehaviorClassifiers).
         self._animal_classifier: Any = None
         self._animal_behavior_callbacks: list[Callable[[Any], None]] = []
         self._initialized = False
@@ -705,7 +705,7 @@ class CVProcessor:
         """The backend actually running.
 
         Equals ``settings.backend`` unless a degradation occurred; see
-        :attr:`degradation`. Read this to describe current behaviour, never to
+        :attr:`degradation`. Read this to describe current behavior, never to
         decide what to save or what to show pre-selected in a settings dialog.
         """
         return self._active_backend
@@ -723,7 +723,7 @@ class CVProcessor:
         """Register a callback fired when a backend can't be brought up.
 
         The fallback is otherwise only a log line, and an operator running a
-        behavioural experiment should not have to read logs to discover their
+        behavioral experiment should not have to read logs to discover their
         tracking model never loaded.
 
         Fired from :meth:`initialize` after ``self._lock`` is released, so a
@@ -780,7 +780,7 @@ class CVProcessor:
         return self.identity_active and self._animal_classifier is not None
 
     def set_animal_classifiers(self, obj: Any) -> None:
-        """Attach (or with None, detach) per-animal live behaviour classifiers."""
+        """Attach (or with None, detach) per-animal live behavior classifiers."""
         self._animal_classifier = obj
 
     def on_animal_behavior(self, callback: Callable[[Any], None]) -> None:
@@ -1160,7 +1160,7 @@ class CVProcessor:
             try:
                 events = classifier.push(tracked, timestamp, self._frame_counter)
             except Exception:
-                logger.exception("Per-animal behaviour classification failed")
+                logger.exception("Per-animal behavior classification failed")
                 events = []
             for event in events:
                 for cb in self._animal_behavior_callbacks:

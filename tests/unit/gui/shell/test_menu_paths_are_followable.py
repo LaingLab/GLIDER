@@ -141,7 +141,7 @@ def test_the_tools_tab_offers_every_tool(qtbot, mock_core):
     on_page = {card.title for card in window._tools_page.cards()}
 
     # Titles differ in punctuation between the two surfaces, so compare on a
-    # normalised form rather than demanding they be written identically.
+    # normalized form rather than demanding they be written identically.
     def _norm(values):
         return {v.replace(" ", "").replace("/", "").lower() for v in values}
 
@@ -178,7 +178,7 @@ def test_the_plugin_manager_is_reachable_without_the_palette(qtbot, mock_core):
         sorted(on_the_rail),
         sorted(on_the_bar),
     )
-    # And it is labelled something a person would recognise, not just keyed.
+    # And it is labeled something a person would recognize, not just keyed.
     assert SECTION_LABELS["plugins"] == "Plugins"
 
 

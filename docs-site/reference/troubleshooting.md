@@ -39,7 +39,7 @@ Video recording needs **FFmpeg** installed and on your PATH. Install it (see
 [Recording prerequisites](../getting-started/installation.md#recording-prerequisites-ffmpeg))
 and restart GLIDER.
 
-## Tracking / Behavior Analysis is greyed out
+## Tracking / Behavior Analysis is grayed out
 
 These are **optional** features behind extras:
 

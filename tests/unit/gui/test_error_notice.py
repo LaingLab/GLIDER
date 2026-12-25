@@ -135,7 +135,7 @@ def test_an_unretrieved_task_error_is_shown_and_a_cancel_is_not(qtbot, caplog):
     try:
         with caplog.at_level(logging.ERROR):
             loop.call_exception_handler(
-                {"message": "Task was cancelled", "exception": asyncio.CancelledError()}
+                {"message": "Task was canceled", "exception": asyncio.CancelledError()}
             )
             qtbot.wait(20)
             assert shown == []

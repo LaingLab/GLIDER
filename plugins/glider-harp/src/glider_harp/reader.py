@@ -61,7 +61,7 @@ def decode_payload(payload: bytes, declared: str | None) -> int | float | None:
 
     ``declared`` of ``None`` means "unsigned, width unchecked", which is what
     this did for every register before types reached it. It stays the default
-    so a caller with no schema to hand keeps the old behaviour rather than
+    so a caller with no schema to hand keeps the old behavior rather than
     getting a new failure.
 
     Two payloads decode to ``None``, and they mean the same thing -- *the event
@@ -266,13 +266,13 @@ class RegisterCache:
         anywhere. Wiring ``read()`` here makes that harmless.
 
         ``peek`` is the fix rather than making the ownership a rule, because it
-        has no clearing behaviour to get wrong: it cannot lose a count, so a
+        has no clearing behavior to get wrong: it cannot lose a count, so a
         second poller becomes safe instead of forbidden. Enforcing ownership
         instead would trade a miscount for a ``RuntimeError`` in the middle of
         a trial, which is worse.
 
         The counts it reports are those accumulated since the last ``snapshot``
-        -- a partial interval, which is what an unsynchronised observer should
+        -- a partial interval, which is what an unsynchronized observer should
         see. Two peeks with no snapshot between them report the same numbers.
         """
         return self._read(clear=False)
@@ -317,7 +317,7 @@ class HarpReader:
     * The **port** belongs to the caller, but not while the reader is running.
       The reader never opens or closes it, and it borrows the handle's read
       timeout between ``start`` and ``stop`` -- the read cadence is the
-      reader's own heartbeat -- putting the caller's value back afterwards.
+      reader's own heartbeat -- putting the caller's value back afterward.
       Two orderings follow, and both are the caller's to keep:
 
       - ``stop`` before ``close``. A read in flight when the handle closes is
@@ -340,7 +340,7 @@ class HarpReader:
       on purpose: a device that was mid-transmission when the port opened is
       normal and costs a resync, and folding that in would make every healthy
       connect look like a failing link. Note the splitter counts *recovered*
-      corruption -- a burst that never resynchronises registers one error, not
+      corruption -- a burst that never resynchronizes registers one error, not
       one per frame lost inside it -- so it is a symptom, not a frame-accurate
       total.
     * ``frame_count`` -- frames decoded and handed to the cache, whatever their

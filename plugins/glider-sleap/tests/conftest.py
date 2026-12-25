@@ -31,7 +31,7 @@ except ImportError:  # pragma: no cover - depends on the host's wheels
 
 @pytest.fixture
 def registered_plugin(monkeypatch):
-    """Register this plugin's converter, and unregister afterwards.
+    """Register this plugin's converter, and unregister afterward.
 
     Not autouse: unlike a device or a node, a converter is reachable without
     the registry, and most of this suite is better off calling it directly.

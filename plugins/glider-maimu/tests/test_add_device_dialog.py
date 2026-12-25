@@ -2,7 +2,7 @@
 
 The device used to be a built-in with its own hand-written branch in the
 hardware panel. As a plugin it goes through the generic path instead: the
-dialog lists anything in DEVICE_REGISTRY it does not recognise and renders that
+dialog lists anything in DEVICE_REGISTRY it does not recognize and renders that
 class's SETTINGS_SCHEMA. This is the test that the generic path is actually
 good enough to replace the special case -- in particular that the address
 field still offers **Scan**, which before the ``ble_address`` schema type only

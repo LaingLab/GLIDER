@@ -354,7 +354,7 @@ def _window_ends_observed(xy_window: np.ndarray) -> bool:
 
     Interpolation inside the window is only honest between two tracked
     frames. A dropout reaching the newest frame means the frame being
-    labelled is itself inside the dropout (filling it repeats the last pose
+    labeled is itself inside the dropout (filling it repeats the last pose
     seen), and one reaching the oldest frame is filled by repeating the first
     pose after it -- a frozen stretch training never sees, since it
     interpolates across the whole session from both sides. Either way the
@@ -384,7 +384,7 @@ def assemble_sequences(
     ``include_features``), ``y`` the per-window labels, ``sess`` the
     session index (for session-grouped CV), and ``mirror`` a bool flag
     (mirror-augmented rows are train-only). Mirrors the keep logic of the
-    LightGBM pipeline: labelled (not ambiguous) frames whose trailing
+    LightGBM pipeline: labeled (not ambiguous) frames whose trailing
     window is fully finite.
 
     With ``include_features``, the per-frame engineered features
@@ -430,7 +430,7 @@ def assemble_sequences(
         slots = sorted({z.individual for z in store})
         if len(slots) > 1:
             # Same refusal as LightGBM cross-validation and evaluate_model:
-            # with no animal filter, every animal would be labelled with
+            # with no animal filter, every animal would be labeled with
             # every animal's zones.
             raise ValueError(
                 f"{ann_csv} holds zones for more than one animal (individuals "
@@ -737,7 +737,7 @@ class SequenceModel:
         tracking dropout (see :func:`_window_ends_observed`), or a keypoint
         is missing for the whole window — the honest "unknown", same
         contract as the LightGBM path. So no frame inside a dropout is ever
-        labelled.
+        labeled.
 
         ``gate`` (a :class:`MovementGate`) optionally relabels a
         translation-requiring class (e.g. locomote) when the body didn't

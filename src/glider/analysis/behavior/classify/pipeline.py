@@ -143,10 +143,10 @@ class LiveInferenceConfig:
 
     source: str | int  # video path or camera index
     keypoint_names: list[str]
-    # Both are None-able because the vectorised apply path in `.batch` needs
+    # Both are None-able because the vectorized apply path in `.batch` needs
     # neither: poses already on disk make the tracker redundant, and a
     # speed-only run (freezing/darting from the speed trace alone) has no
-    # behaviour model to load. The streaming pipeline below still requires
+    # behavior model to load. The streaming pipeline below still requires
     # both, and says so when it is handed neither.
     yolo_model_path: str | Path | None
     behavior_model_path: str | Path | None
@@ -190,13 +190,13 @@ class LiveInferenceConfig:
     # single global threshold above.
     behavior_class_thresholds: dict[str, float] | None = None
     # Majority-vote smoothing over the last N classifier predictions to
-    # stabilise the label stream (overlay, video, ethogram). 1 = off.
+    # stabilize the label stream (overlay, video, ethogram). 1 = off.
     smooth_window: int = 1
-    # Offline-only: a CENTRED vote of this many frames, replacing the causal
+    # Offline-only: a CENTERED vote of this many frames, replacing the causal
     # one above. Ignored by the live path, which cannot read frames it has not
     # reached. Scoring a recording can, and it is worth 0.780 -> 0.823 macro F1
     # on held-out data; a causal vote of the same width instead lags every bout
-    # boundary by half its window. 0 = keep the causal behaviour.
+    # boundary by half its window. 0 = keep the causal behavior.
     offline_smooth_window: int = 0
     # Realtime 3D behavior-embedding window: removed (Phase-2, Qt-dependent).
     # Kept as a config field for compatibility with persisted configs; always
@@ -215,7 +215,7 @@ class LiveInferenceConfig:
     # simply not have, and a guessed number in real units is worse than none.
     cm_s_per_px_frame: float | None = None
     # Where to write the tracked poses as a DeepLabCut CSV. None = discard
-    # them, which is the old behaviour; the poses are computed either way.
+    # them, which is the old behavior; the poses are computed either way.
     pose_csv_out: Path | None = None
     # Read poses from this CSV instead of running the pose model. The single
     # biggest cost in an apply run is re-deriving poses that Batch Pose
@@ -297,7 +297,7 @@ class LiveInferencePipeline:
         if model is None and config.behavior_model_path is None:
             raise ValueError(
                 "the streaming pipeline classifies every frame, so it needs a "
-                "behaviour model; a speed-only run scores poses on disk through "
+                "behavior model; a speed-only run scores poses on disk through "
                 "glider.analysis.behavior.classify.batch instead"
             )
         self.model = (
@@ -374,7 +374,7 @@ class LiveInferencePipeline:
         self.spec = self.model.spec
 
         # Image lane: an extra stage between the tracker and the feature
-        # engine. Refused up front for a centred lane, which would need frames
+        # engine. Refused up front for a centered lane, which would need frames
         # the stream has not reached.
         self.image_lane = getattr(self.model, "image_lane", None)
         self.lane_worker = None
@@ -382,7 +382,7 @@ class LiveInferencePipeline:
         if self.image_lane is not None:
             if self.image_lane.config.center:
                 raise RuntimeError(
-                    "this model's image lane uses a centred window, which reads "
+                    "this model's image lane uses a centered window, which reads "
                     "frames after the one it describes, so it cannot run live. "
                     "Retrain with the default past-only lane."
                 )

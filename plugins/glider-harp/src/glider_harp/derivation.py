@@ -5,7 +5,7 @@ This module is where that choice is made, and it is made from data -- a device
 schema plus a *profile*, a small JSON file naming the registers worth
 recording. Keeping it apart from ``schema`` is the point: building a register
 class from a type name and choosing what a trial writes to disk fail in
-completely different ways, and only one of them is a judgement call.
+completely different ways, and only one of them is a judgment call.
 
 Three rules, and the third is the one that matters:
 
@@ -19,7 +19,7 @@ Three rules, and the third is the one that matters:
 * **Without a profile, nothing is recorded.** A Behavior board declares about
   thirty registers; deriving columns from "everything that emits events" would
   drop thirty columns into a CSV that a person then has to explain. Widening
-  the record is always a deliberate act, so an unrecognised device is silent
+  the record is always a deliberate act, so an unrecognized device is silent
   until somebody writes a profile for it.
 
 Profiles come from two places, and the second is the point of the first
@@ -32,7 +32,7 @@ a file inside an installed package, which the next upgrade overwrites. See
 This module also owns the invariant that column names are well formed, and it
 owns it because it is the first point where those names stop being Python
 literals and start being JSON a user can edit. ``RegisterCache.__init__``
-checks the same things and is the last line of defence, but by then the name
+checks the same things and is the last line of defense, but by then the name
 has lost its provenance -- all it can say is "column names must be unique",
 while this can say which profile entry is at fault.
 """
@@ -522,7 +522,7 @@ def _who_am_i(raw: Any) -> Any:
     A schema hand-copied from a datasheet may quote it, or write it in hex --
     ``"1400"`` and ``0x578`` are the same device as ``1400``. Anything that is
     not a number at all comes back unchanged, so it still fails the comparison
-    and still prints recognisably.
+    and still prints recognizably.
     """
     if isinstance(raw, bool) or raw is None:
         return raw

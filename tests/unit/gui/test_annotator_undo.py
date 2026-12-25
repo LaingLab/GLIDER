@@ -95,7 +95,7 @@ def test_undo_removes_the_last_point_and_redo_puts_it_back(window):
     assert sum(window._canvas.placed()) == 1  # the canvas follows the file
     window._undo()
     assert _placed(window) == 0
-    assert not window._project.is_labelled(window._project.frames[0])
+    assert not window._project.is_labeled(window._project.frames[0])
     window._redo()
     window._redo()
     assert _placed(window) == 2 and not window._redo_btn.isEnabled()
@@ -107,7 +107,7 @@ def test_undo_goes_back_to_the_frame_the_edit_was_on(window):
     assert window._frame_index == 1
     window._undo()
     assert window._frame_index == 0
-    assert not window._project.is_labelled(window._project.frames[0])
+    assert not window._project.is_labeled(window._project.frames[0])
 
 
 def test_skip_can_be_undone(window):

@@ -101,7 +101,7 @@ def test_segment_project_round_trips(project):
 def test_project_reads_and_writes_outlines(project):
     (frame,) = _add_frames(project, 1)
     project.write_instances(frame, [SegInstance(SQUARE, 1)])
-    assert project.is_labelled(frame)
+    assert project.is_labeled(frame)
     (inst,) = project.read_instances(frame)
     assert isinstance(inst, SegInstance) and inst.class_id == 1
 
@@ -120,8 +120,8 @@ def test_class_names_checked(tmp_path):
         StudioProject.create(tmp_path / "b", "x", [], task=TASK_SEGMENT, class_names=["a", "a"])
 
 
-def test_classes_can_be_renamed_and_added_but_not_removed_once_labelled(project):
-    project.set_class_names(["dam"])  # nothing labelled yet: fine
+def test_classes_can_be_renamed_and_added_but_not_removed_once_labeled(project):
+    project.set_class_names(["dam"])  # nothing labeled yet: fine
     project.set_class_names(["dam", "pup"])
     (frame,) = _add_frames(project, 1)
     project.write_instances(frame, [SegInstance(SQUARE, 1)])

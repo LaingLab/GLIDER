@@ -195,7 +195,7 @@ def test_a_stage_failure_mid_run_raises_even_though_an_ethogram_was_written(tmp_
 
 class TestFreezingIsAnOrdinaryState:
     """Freezing and darting override the postural label, so they are values of
-    `behavior` — and every table that counts behaviours counts them too. No
+    `behavior` — and every table that counts behaviors counts them too. No
     separate speed files: a second pair saying the same thing is a second
     answer to a question that has one."""
 

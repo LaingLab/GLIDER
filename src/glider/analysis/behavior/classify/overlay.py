@@ -11,7 +11,7 @@ Default palette
   by confidence.
 * Skeleton lines: thin cyan ``(200, 180, 30)`` connecting adjacent
   keypoints along the configured edges.
-* Behavior label badge: top-left, white-on-coloured background. The
+* Behavior label badge: top-left, white-on-colored background. The
   color is picked per behavior from the same categorical palette the
   annotator uses, so labels stay consistent across the two tools.
 * FPS overlay: bottom-right, tiny gray text.
@@ -31,9 +31,9 @@ from collections.abc import Iterable
 import numpy as np
 
 
-def _to_bgr(hex_colour: str) -> tuple[int, int, int]:
+def _to_bgr(hex_color: str) -> tuple[int, int, int]:
     """``#rrggbb`` to the BGR triple OpenCV draws in."""
-    value = hex_colour.lstrip("#")
+    value = hex_color.lstrip("#")
     r, g, b = (int(value[i : i + 2], 16) for i in (0, 2, 4))
     return (b, g, r)
 
@@ -42,7 +42,7 @@ def _palette_bgr() -> tuple[tuple[int, int, int], ...]:
     """The vocabulary's palette, in OpenCV's channel order.
 
     Derived rather than transcribed: the overlay and the annotator must agree
-    about what colour a behaviour is, and a second hand-maintained copy of
+    about what color a behavior is, and a second hand-maintained copy of
     twelve hex values is a guarantee that one day they will not.
     """
     from glider.analysis.behavior.vocabulary import DEFAULT_PALETTE
@@ -96,9 +96,9 @@ def draw_skeleton(
         Pairs of keypoint indices to connect with a line. Defaults to
         the consecutive chain.
     color
-        Keypoint dot colour (BGR). Defaults to the module's green.
+        Keypoint dot color (BGR). Defaults to the module's green.
     edge_color
-        Skeleton line colour (BGR). Defaults to the module's cyan.
+        Skeleton line color (BGR). Defaults to the module's cyan.
     """
     import cv2
 

@@ -84,7 +84,7 @@ def test_cancel_cb_returning_false_completes_normally(stub_yolo, tmp_path):
     assert pose.n_frames == 5
 
 
-def test_without_callbacks_behaviour_is_unchanged(stub_yolo, tmp_path):
+def test_without_callbacks_behavior_is_unchanged(stub_yolo, tmp_path):
     pose = _run(tmp_path)
     assert pose.n_frames == 5
     assert pose.n_keypoints == 3

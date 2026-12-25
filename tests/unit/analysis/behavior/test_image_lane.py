@@ -138,7 +138,7 @@ def test_windows_match_the_research_pandas_recipe(center):
     assert (np.isnan(got) == np.isnan(ref)).all()
 
 
-def test_absent_frames_count_as_missing_not_as_neighbours():
+def test_absent_frames_count_as_missing_not_as_neighbors():
     """A sparse frame set must give what the dense, NaN-filled one does."""
     rng = np.random.default_rng(1)
     dense = rng.normal(size=(50, 3))
@@ -202,7 +202,7 @@ def test_fit_refuses_rows_it_cannot_split():
 # ---------------------------------------------------------------------------
 
 
-def test_crop_tracker_carries_the_centre_and_takes_a_running_median_scale():
+def test_crop_tracker_carries_the_center_and_takes_a_running_median_scale():
     tracker = CropTracker(CONFIG, body_axis=(0, 1))
     assert tracker.push(np.full((2, 2), np.nan)) is None  # nothing seen yet
 
@@ -210,7 +210,7 @@ def test_crop_tracker_carries_the_centre_and_takes_a_running_median_scale():
     np.testing.assert_allclose(center, [50.0, 0.0])
     assert scale == pytest.approx(CONFIG.crop_px / (CONFIG.crop_body_lengths * 100.0))
 
-    # A missed frame keeps the last centre; a short (rearing) body barely moves the scale.
+    # A missed frame keeps the last center; a short (rearing) body barely moves the scale.
     center2, scale2 = tracker.push(np.full((2, 2), np.nan))
     np.testing.assert_allclose(center2, center)
     tracker.push(np.array([[0.0, 0.0], [100.0, 0.0]]))
@@ -218,7 +218,7 @@ def test_crop_tracker_carries_the_centre_and_takes_a_running_median_scale():
     assert scale3 == pytest.approx(scale)
 
 
-def test_crop_tracker_can_centre_on_a_named_keypoint():
+def test_crop_tracker_can_center_on_a_named_keypoint():
     cfg = ImageLaneConfig(seg_model="s", neck_model="n", center_keypoint=1)
     center, _ = CropTracker(cfg, (0, 1)).push(np.array([[0.0, 0.0], [10.0, 4.0]]))
     np.testing.assert_allclose(center, [10.0, 4.0])
@@ -429,9 +429,9 @@ def test_the_live_stream_reproduces_the_offline_lane_columns(lane_model):
             np.testing.assert_allclose(stream.row(f - lag), offline[f - lag], equal_nan=True)
 
 
-def test_the_stream_refuses_a_centred_lane():
+def test_the_stream_refuses_a_centered_lane():
     art = ImageLaneArtifact.fit([_raw_for(100, 0)], ImageLaneConfig("s", "n", center=True))
-    with pytest.raises(ValueError, match="centred"):
+    with pytest.raises(ValueError, match="centered"):
         StreamingImageLane(art)
 
 
@@ -555,15 +555,15 @@ def test_the_display_draws_on_a_copy_not_the_frame_the_lane_crops():
     assert not frame.any()
 
 
-def test_live_pipeline_refuses_a_centred_lane(sessions, fake_raw):
+def test_live_pipeline_refuses_a_centered_lane(sessions, fake_raw):
     from glider.analysis.behavior.classify.pipeline import (
         LiveInferenceConfig,
         LiveInferencePipeline,
     )
     from glider.analysis.behavior.pipeline import train_model
 
-    centred = ImageLaneConfig(seg_model="seg.pt", neck_model="neck.pt", dims=4, center=True)
-    model = train_model(sessions[:2], spec=SPEC, image_lane=centred, **COMMON).model
+    centered = ImageLaneConfig(seg_model="seg.pt", neck_model="neck.pt", dims=4, center=True)
+    model = train_model(sessions[:2], spec=SPEC, image_lane=centered, **COMMON).model
     config = LiveInferenceConfig(
         source="x.mp4",
         keypoint_names=["snout", "left_ear", "right_ear", "neck", "tail_base"],
@@ -571,7 +571,7 @@ def test_live_pipeline_refuses_a_centred_lane(sessions, fake_raw):
         behavior_model_path=None,
         display=False,
     )
-    with pytest.raises(RuntimeError, match="centred"):
+    with pytest.raises(RuntimeError, match="centered"):
         LiveInferencePipeline(config, model=model)
 
 

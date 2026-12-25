@@ -13,10 +13,10 @@ sizeHint, not the thing that ships. On an earlier branch 36 dialog tests passed
 against never-shown widgets, two while asserting the opposite of reality.
 
 Three tests go further and mount the strip under the **real** ``desktop.qss``,
-then read the colour Qt actually resolved. That is the only way to tell the
+then read the color Qt actually resolved. That is the only way to tell the
 three failure modes apart: property set but never re-polished, re-polished but
 no matching rule in the stylesheet, and a rule that fires. A widget whose
-``state`` property is correct and whose colour never changed is exactly the bug
+``state`` property is correct and whose color never changed is exactly the bug
 this file exists to catch.
 """
 
@@ -39,8 +39,8 @@ DEVICES = [("arduino", "ok"), ("harp1", "ok"), ("camera", "warn")]
 _HOST_HEIGHT = 200
 
 
-def _text_colour(widget: QWidget) -> str:
-    """The colour Qt resolved for *widget*'s text, after the stylesheet ran."""
+def _text_color(widget: QWidget) -> str:
+    """The color Qt resolved for *widget*'s text, after the stylesheet ran."""
     return widget.palette().color(QPalette.ColorRole.WindowText).name()
 
 
@@ -61,7 +61,7 @@ def _shown(qtbot, *, themed: bool = False, width: int = 900) -> tuple[QWidget, S
         # Through the app's loader, not the raw file: load_stylesheet is what
         # resolves @RADIUS_*@ and @ICONS@, and Qt discards a whole sheet it
         # cannot parse -- so reading the file directly would mount an
-        # unstyled strip and fail on the colour, several steps from the cause.
+        # unstyled strip and fail on the color, several steps from the cause.
         host.setStyleSheet(load_stylesheet("desktop"))
 
     layout = QVBoxLayout(host)
@@ -118,8 +118,8 @@ def test_the_dirty_marker_is_tracked_but_never_shown(strip):
 
 
 def test_the_dirty_marker_is_kept_out_of_the_name(strip):
-    """Two labels, not one string: the stylesheet greys the marker without
-    greying the name, and a caller reading the name back gets the name."""
+    """Two labels, not one string: the stylesheet grays the marker without
+    graying the name, and a caller reading the name back gets the name."""
     assert strip.dirty_label().text() not in strip.name_label().text()
 
 
@@ -171,16 +171,16 @@ def test_an_unknown_run_state_is_refused_rather_than_shown_wrong(strip):
     assert strip.pill().property("state") == "idle"
 
 
-def test_changing_the_run_state_repolishes_so_the_new_colour_lands(themed_strip):
+def test_changing_the_run_state_repolishes_so_the_new_color_lands(themed_strip):
     """Qt resolves ``[state="..."]`` at polish time, not when the property is
-    set. Without the re-polish the pill keeps the colour it opened with, and
+    set. Without the re-polish the pill keeps the color it opened with, and
     the property assertions above would all still pass."""
-    idle = _text_colour(themed_strip.pill())
+    idle = _text_color(themed_strip.pill())
 
     themed_strip.set_run_state("recording")
 
-    assert _text_colour(themed_strip.pill()) != idle
-    assert _text_colour(themed_strip.pill()) == STATE_ERR
+    assert _text_color(themed_strip.pill()) != idle
+    assert _text_color(themed_strip.pill()) == STATE_ERR
 
 
 def test_the_pill_carries_a_detail_when_it_is_given_one(strip):
@@ -220,7 +220,7 @@ def test_each_dot_carries_its_state_for_the_stylesheet(strip):
 
 def test_a_device_says_its_name_and_its_state_on_hover(strip):
     """The dot is 8 px. Anyone who has to act on a red one needs the state
-    spelled out, not inferred from a colour."""
+    spelled out, not inferred from a color."""
     tips = [chip.toolTip() for chip in strip.device_chips()]
 
     assert "harp1" in tips[1]
@@ -240,12 +240,12 @@ def test_changing_one_device_touches_only_that_device(strip):
 
 
 def test_a_device_going_down_repolishes_its_dot(themed_strip):
-    healthy = _text_colour(themed_strip.device_dots()[1])
+    healthy = _text_color(themed_strip.device_dots()[1])
 
     themed_strip.set_devices([("arduino", "ok"), ("harp1", "error"), ("camera", "warn")])
 
-    assert _text_colour(themed_strip.device_dots()[1]) != healthy
-    assert _text_colour(themed_strip.device_dots()[0]) == healthy
+    assert _text_color(themed_strip.device_dots()[1]) != healthy
+    assert _text_color(themed_strip.device_dots()[0]) == healthy
 
 
 def test_a_different_rig_replaces_the_row(strip):
@@ -268,7 +268,7 @@ def test_a_rig_with_no_devices_renders_rather_than_raising(strip):
 
 def test_an_unfamiliar_device_state_never_renders_as_healthy(strip):
     """Device states arrive from drivers, so the vocabulary can widen without
-    this file changing. What must never happen is a state nobody recognises
+    this file changing. What must never happen is a state nobody recognizes
     being painted the same green as a working board."""
     strip.set_devices([("harp1", "reconnecting")])
 
@@ -303,23 +303,23 @@ def test_a_detail_that_changes_reaches_the_tooltip_without_a_rebuild(strip):
 # ------------------------------------------------------ mockup state 3, in full
 
 
-def test_a_warn_device_stands_out_from_its_neighbours(themed_strip):
+def test_a_warn_device_stands_out_from_its_neighbors(themed_strip):
     """Amber is "a board you cannot trust", and the docs tell operators to treat
-    it as they would red. An 8 px dot beside a normally-coloured name does not
+    it as they would red. An 8 px dot beside a normally-colored name does not
     do that -- the chip has to differ from the healthy devices *beside* it."""
     themed_strip.set_devices([("arduino", "ok"), ("harp1", "warn"), ("camera", "ok")])
 
     warn, healthy = themed_strip.device_chips()[1], themed_strip.device_chips()[0]
 
     assert warn.property("state") == "warn"
-    assert _text_colour(warn) != _text_colour(healthy), "the name must carry the warning too"
-    assert _text_colour(warn) == STATE_WARN
+    assert _text_color(warn) != _text_color(healthy), "the name must carry the warning too"
+    assert _text_color(warn) == STATE_WARN
 
 
-def test_a_device_down_mid_recording_stands_out_from_its_neighbours(themed_strip):
+def test_a_device_down_mid_recording_stands_out_from_its_neighbors(themed_strip):
     """The case the whole widget is judged on.
 
-    Being a different colour than it was a moment ago is not enough -- nobody
+    Being a different color than it was a moment ago is not enough -- nobody
     was watching a moment ago. The down device has to differ from the healthy
     devices *beside it*, in the same glance, while the pill is red for a
     reason of its own.
@@ -331,10 +331,8 @@ def test_a_device_down_mid_recording_stands_out_from_its_neighbours(themed_strip
 
     assert themed_strip.pill().property("state") == "recording"
     assert down.property("state") == "error"
-    assert _text_colour(down) != _text_colour(healthy), "the name must carry the alarm too"
-    assert _text_colour(themed_strip.device_dots()[1]) != _text_colour(
-        themed_strip.device_dots()[0]
-    )
+    assert _text_color(down) != _text_color(healthy), "the name must carry the alarm too"
+    assert _text_color(themed_strip.device_dots()[1]) != _text_color(themed_strip.device_dots()[0])
 
 
 # --------------------------------------------------------------------- signals
@@ -437,9 +435,9 @@ def test_each_toggle_sits_at_the_edge_of_the_panel_it_controls(strip):
 
 def test_a_toggle_carries_no_text_so_no_font_has_to_have_its_icon(strip):
     """The half-block characters this replaced are not in every font, and where
-    they were they read as a rendering artefact rather than as a control. The
+    they were they read as a rendering artifact rather than as a control. The
     icon is painted by the button itself, so it needs no glyph and takes its
-    colour from the same ``desktop.qss`` rule as the button around it."""
+    color from the same ``desktop.qss`` rule as the button around it."""
     for toggle in (strip.left_toggle(), strip.right_toggle()):
         assert toggle.text() == ""
         assert not toggle.icon().isNull()
@@ -535,7 +533,7 @@ def test_the_strip_is_forty_pixels_tall_and_refuses_more(strip):
 
 
 def test_nothing_in_the_strip_sets_its_own_stylesheet(strip):
-    """A widget-level stylesheet out-prioritises the application stylesheet and
+    """A widget-level stylesheet out-prioritizes the application stylesheet and
     silently blocks all future theming. That trap has cost this project once."""
     offenders = [
         w.objectName() or type(w).__name__ for w in strip.findChildren(QWidget) if w.styleSheet()

@@ -345,7 +345,7 @@ class NodeGraphView(QGraphicsView):
         return self._locked
 
     def set_lock_enabled(self, enabled: bool) -> None:
-        """Enable or grey out the lock toggle (e.g. while a run is in progress)."""
+        """Enable or gray out the lock toggle (e.g. while a run is in progress)."""
         self._overlay.lock_btn.setEnabled(enabled)
 
     @property
@@ -633,7 +633,7 @@ class NodeGraphView(QGraphicsView):
             return
         scale = min(free.width() / rect.width(), free.height() / rect.height())
         self.setTransform(QTransform.fromScale(scale, scale))
-        # centerOn aims at the viewport's centre; shift by the band's offset.
+        # centerOn aims at the viewport's center; shift by the band's offset.
         self.centerOn(rect.center() - (free.center() - view.center()) / scale)
 
     def _zoom_by(self, factor: float, *, anchor_under_mouse: bool) -> None:

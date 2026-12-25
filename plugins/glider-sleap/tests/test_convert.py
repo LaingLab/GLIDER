@@ -224,9 +224,9 @@ def test_the_cli_writes_its_result_to_a_file(tmp_path, monkeypatch):
 def test_keras2_conv2dtranspose_groups_is_dropped():
     """SLEAP checkpoints are Keras 2; Keras 3 dropped `groups` from the transpose.
 
-    Keras 2 serialised `groups` into every convolution's config. Keras 3 keeps
+    Keras 2 serialized `groups` into every convolution's config. Keras 3 keeps
     it on Conv2D and removed it from Conv2DTranspose, so a SLEAP UNet trained
-    with `upsampling: transposed_conv` fails to deserialise with:
+    with `upsampling: transposed_conv` fails to deserialize with:
 
         Unrecognized keyword arguments passed to Conv2DTranspose: {'groups': 1}
 

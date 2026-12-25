@@ -8,14 +8,14 @@ result. This module covers that gap.
 
 Decisions worth stating, because each is a way the splash could go wrong:
 
-* **The animation runs in its own process.** Initialisation blocks the GUI
+* **The animation runs in its own process.** Initialization blocks the GUI
   thread for seconds at a time (imports, enumeration), and an animation drawn
   on that thread freezes with it. The child is a few-hundred-millisecond
   Qt-only process that plays ``assets/splash.gif`` and exits when told to --
   or when the parent dies, which it learns from its stdin closing.
 
 * **The floor is a floor, not a duration.** :data:`MIN_VISIBLE_MS` is the
-  *shortest* the splash may be up. Initialisation that takes longer keeps it
+  *shortest* the splash may be up. Initialization that takes longer keeps it
   up; the animation plays once and holds on the wordmark. A splash that
   vanished on a timer while the app was still building would hand the user the
   empty desktop again.
@@ -46,8 +46,8 @@ logger = logging.getLogger(__name__)
 
 __all__ = ["CHILD_ARG", "MIN_VISIBLE_MS", "GliderSplash", "run_child", "show_splash"]
 
-#: How long the splash stays up at minimum, in milliseconds. Initialisation
-#: that outlasts this keeps it up; initialisation that beats it waits. Just
+#: How long the splash stays up at minimum, in milliseconds. Initialization
+#: that outlasts this keeps it up; initialization that beats it waits. Just
 #: longer than the animation, so a fast launch still sees the whole flight.
 MIN_VISIBLE_MS = 5000
 
@@ -236,7 +236,7 @@ def run_child() -> int:
         | Qt.WindowType.FramelessWindowHint
         | Qt.WindowType.WindowStaysOnTopHint,
     )
-    # Best-effort: honoured on macOS and composited desktops; elsewhere the
+    # Best-effort: honored on macOS and composited desktops; elsewhere the
     # rounded corners paint opaque and nothing else changes.
     player.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
     player.setFixedSize(size)

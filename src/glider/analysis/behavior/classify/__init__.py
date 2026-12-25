@@ -62,7 +62,7 @@ def _track_poses(config, pose_csv_out):
 
     The streaming pipeline is not an option here — it classifies every frame,
     and this mode has no classifier — so tracking happens as its own pass and
-    the result is handed to the vectorised scorer in memory. It is still
+    the result is handed to the vectorized scorer in memory. It is still
     written out when the run asked for a pose CSV, both because the operator
     asked and because it turns the next run of this video into a replay.
     """
@@ -207,7 +207,7 @@ def resolve_speed_thresholds(
 
     Returns ``{}`` when no thresholds were requested, leaving the speed axis
     off. Raises ValueError — rather than silently disabling the axis — when
-    thresholds were asked for but cannot be honoured, because a silently
+    thresholds were asked for but cannot be honored, because a silently
     missing freeze/dart column is worse than a failed run.
 
     ``score_freezing`` / ``score_darting`` choose which of the two the run is
@@ -221,7 +221,7 @@ def resolve_speed_thresholds(
     from glider.analysis.behavior.units import load_px_per_mm, mm_per_s_to_px_per_frame
 
     # cm/s is the operator-facing unit; mm/s stays accepted for callers that
-    # already speak it. Normalise to mm/s once, here.
+    # already speak it. Normalize to mm/s once, here.
     if freeze_cm_s is not None or dart_cm_s is not None:
         if freeze_mm_s is not None or dart_mm_s is not None:
             raise ValueError("give the absolute thresholds in cm/s or mm/s, not both")
@@ -512,10 +512,10 @@ def classify(
     Both model paths are optional, for two independent reasons:
 
     ``model_path=None`` (and no ``model``) is a **speed-only** run: freezing
-    and darting scored from the speed trace, with no behaviour classifier
+    and darting scored from the speed trace, with no behavior classifier
     involved. Fear-conditioning work that only wants immobility should not
     have to train a classifier first. It needs both speed thresholds, and it
-    goes through the vectorised path, so an annotated video cannot be
+    goes through the vectorized path, so an annotated video cannot be
     requested at the same time.
 
     ``yolo_path=None`` is valid whenever the poses already exist — supplied
@@ -538,7 +538,7 @@ def classify(
     output_video = output_dir / "annotated.mp4" if write_annotated else None
     ethogram_csv = output_dir / "ethogram_raw.csv"
     # Named the way Batch Pose Tracking names its output, so the same
-    # discovery and cohort tooling recognises it. The poses are computed
+    # discovery and cohort tooling recognizes it. The poses are computed
     # regardless; keeping them saves the whole pass next time.
     pose_csv_out = (
         output_dir / f"{Path(video).stem}DLC_{Path(yolo_path).stem}.csv"
@@ -686,7 +686,7 @@ def classify(
     )
     # With the poses already tracked and no annotated video to render, every
     # frame is known up front and there is nothing to stream. Scoring the
-    # session in one vectorised pass is ~700x faster than pushing it through
+    # session in one vectorized pass is ~700x faster than pushing it through
     # the realtime threads, and it computes `body_angular_velocity` over the
     # whole session the way training does -- the five-frame streaming window
     # cannot, because angle unwrapping is cumulative, not a local stencil.
@@ -838,7 +838,7 @@ def classify(
 
         # A speed-only run still needs coordinates. With none on disk the
         # weights track them here, in one pass, and the result goes straight
-        # into the vectorised scorer — the streaming pipeline can't serve this
+        # into the vectorized scorer — the streaming pipeline can't serve this
         # mode at all, since every one of its frames goes to a classifier.
         pose = None if pose_csv_in is not None else _track_poses(config, pose_csv_out)
         used_batch = _batch.batch_apply(
@@ -957,7 +957,7 @@ def classify(
 
     # No separate speed summary: freezing and darting are states of `behavior`
     # now, so bouts.csv and stats.csv already carry their bouts, totals and
-    # fractions alongside every other behaviour. A second pair of files saying
+    # fractions alongside every other behavior. A second pair of files saying
     # the same thing is a second answer to a question that has one.
 
     # run.json: what produced these files. Written last, so it only appears
@@ -1070,8 +1070,8 @@ def _relabel_speed_axis_offline(ethogram_csv: Path, pose_csv: Path | None, confi
     The live detector labels a bout only from its ``min_frames``-th frame, so
     a streamed run (e.g. ``write_annotated=True``) reported ~``min_frames-1``
     fewer frames per freeze than the batch path on the same poses. The
-    offline labelling is a superset of the streamed one on the same speed
-    signal, so relabelling only turns posture rows into speed rows and never
+    offline labeling is a superset of the streamed one on the same speed
+    signal, so relabeling only turns posture rows into speed rows and never
     needs the postural label the stream overwrote. Without poses on disk it
     cannot be done, which is warned rather than left to show up in stats.csv.
     """

@@ -83,7 +83,7 @@ def test_a_read_only_setup_disables_editing(qtbot):
 
 
 def test_the_read_only_reason_outlives_the_score_reason(qtbot):
-    # Otherwise "Draw the nest to score" hides why the buttons are greyed out.
+    # Otherwise "Draw the nest to score" hides why the buttons are grayed out.
     panel = _panel(qtbot)
     panel.show_setup(RetrievalSetup(), RetrievalProtocol(), writable=False, error="bad JSON")
     panel.show_result(None, "Draw the nest to score")

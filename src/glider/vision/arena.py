@@ -1,16 +1,16 @@
 """Arena calibration - perspective-correct mapping between pixels and the floor.
 
 :class:`~glider.vision.calibration.CameraCalibration` answers "how many pixels
-is a centimetre" with a single number drawn from one line. That is enough for a
+is a centimeter" with a single number drawn from one line. That is enough for a
 camera looking straight down and nothing else: tilt it over the arena and the
-far wall is genuinely fewer pixels per centimetre than the near wall, so one
+far wall is genuinely fewer pixels per centimeter than the near wall, so one
 scalar is wrong at both ends and right only somewhere in between.
 
 Drawing the whole floor perimeter instead fixes a homography, which carries the
 perspective rather than averaging it away. Two things fall out of that:
 
-**Zones that mean the same thing in every video.** A centred 10x10 cm square is
-defined in centimetres and mapped back into the image, so it is the same region
+**Zones that mean the same thing in every video.** A centered 10x10 cm square is
+defined in centimeters and mapped back into the image, so it is the same region
 of floor in every session regardless of where the camera sat. It lands as a
 quadrilateral, not an axis-aligned rectangle - :class:`glider.vision.zones.Zone`
 stores that as a ``polygon``.
@@ -58,11 +58,11 @@ __all__ = [
 #: the ellipse inscribed in the corners' parallelogram -- a round arena, seen
 #: under a mild tilt. An ellipse is the affine image of a circle, so the same
 #: homography maps it onto a ``width_cm`` x ``height_cm`` box with the floor as
-#: that box's inscribed ellipse; only containment and the centre zone differ.
+#: that box's inscribed ellipse; only containment and the center zone differ.
 #: ``plus``: an elevated plus maze (#217). The box is the square the arm ends
-#: span, and the floor is the cross of two ``arm_width_cm``-wide arms centred in
+#: span, and the floor is the cross of two ``arm_width_cm``-wide arms centered in
 #: it - so the homography, scale and residuals are exactly the rectangle's, and
-#: only containment, outline and the centre zone (the arms' crossing) differ.
+#: only containment, outline and the center zone (the arms' crossing) differ.
 SHAPES = ("rectangle", "ellipse", "plus")
 
 #: Corner order, as the operator is asked to click them.
@@ -81,7 +81,7 @@ DEFAULT_ARM_WIDTH_CM = 5.0
 #: above any plausible mounting and catches only gross errors.
 _MAX_EDGE_RATIO = 1.30
 
-#: How much the local pixels-per-centimetre may vary across the floor before
+#: How much the local pixels-per-centimeter may vary across the floor before
 #: the same warning fires. 1.0 is a camera looking straight down; the rigs here
 #: sit near 1.15. Past 1.6 the implied view is more oblique than a mounting
 #: that films a whole open field can be, so a corner is likelier misplaced.
@@ -193,7 +193,7 @@ class ArenaCalibration:
     @classmethod
     def from_ellipse(
         cls,
-        centre: tuple[float, float],
+        center: tuple[float, float],
         axis_u: tuple[float, float],
         axis_v: tuple[float, float],
         *,
@@ -201,13 +201,13 @@ class ArenaCalibration:
         height_cm: float | None = None,
         frame_size: tuple[int, int] = (640, 480),
     ) -> ArenaCalibration:
-        """A round arena from its centre and the ends of two semi-axes.
+        """A round arena from its center and the ends of two semi-axes.
 
         All three points are normalized image coordinates. The axes need not be
         perpendicular in the image (conjugate diameters describe the same
         ellipse), which is what lets a tilted view be fitted by dragging.
         """
-        c, u, v = (np.asarray(p, dtype=np.float64) for p in (centre, axis_u, axis_v))
+        c, u, v = (np.asarray(p, dtype=np.float64) for p in (center, axis_u, axis_v))
         du, dv = u - c, v - c
         corners = [c - du - dv, c + du - dv, c + du + dv, c - du + dv]
         return cls(
@@ -219,7 +219,7 @@ class ArenaCalibration:
         )
 
     def ellipse_handles(self) -> list[tuple[float, float]]:
-        """``[centre, axis_u end, axis_v end]``: the inverse of :meth:`from_ellipse`."""
+        """``[center, axis_u end, axis_v end]``: the inverse of :meth:`from_ellipse`."""
         tl, tr, br, bl = _as_array(self.corners)
         c = (tl + tr + br + bl) / 4
         return [tuple(map(float, p)) for p in (c, (tr + br) / 2, (bl + br) / 2)]
@@ -290,7 +290,7 @@ class ArenaCalibration:
 
     @property
     def _arena_corners(self) -> np.ndarray:
-        """The same four corners in centimetres, origin at the top-left."""
+        """The same four corners in centimeters, origin at the top-left."""
         w, h = self.width_cm, self.height_cm
         return np.array([[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]], dtype=np.float64)
 
@@ -299,7 +299,7 @@ class ArenaCalibration:
         _check_quad(self.corners, CORNER_NAMES)
 
     def homography(self) -> np.ndarray:
-        """3x3 matrix taking normalized image coordinates to arena centimetres.
+        """3x3 matrix taking normalized image coordinates to arena centimeters.
 
         Exact on the four corners - see :func:`_solve_homography` for why it is
         not left to OpenCV.
@@ -310,7 +310,7 @@ class ArenaCalibration:
         return self._homography
 
     def inverse(self) -> np.ndarray:
-        """3x3 matrix taking arena centimetres to normalized image coordinates."""
+        """3x3 matrix taking arena centimeters to normalized image coordinates."""
         return np.linalg.inv(self.homography())
 
     @staticmethod
@@ -322,29 +322,29 @@ class ArenaCalibration:
         return [(float(x), float(y)) for x, y in out]
 
     def to_arena_cm(self, points) -> list[tuple[float, float]]:
-        """Map normalized image points onto the floor, in centimetres."""
+        """Map normalized image points onto the floor, in centimeters."""
         return self._apply(self.homography(), points)
 
     def to_image(self, points) -> list[tuple[float, float]]:
-        """Map floor points in centimetres back to normalized image coordinates."""
+        """Map floor points in centimeters back to normalized image coordinates."""
         return self._apply(self.inverse(), points)
 
     # ------------------------------------------------------------------
     # zones
     # ------------------------------------------------------------------
 
-    def centre_zone_vertices(self, size_cm: float = 10.0) -> list[tuple[float, float]]:
-        """A centred square of *size_cm*, as normalized image vertices.
+    def center_zone_vertices(self, size_cm: float = 10.0) -> list[tuple[float, float]]:
+        """A centered square of *size_cm*, as normalized image vertices.
 
         Returned in the same winding as :attr:`corners`, so it can go straight
         into a ``polygon`` :class:`glider.vision.zones.Zone`. Under perspective
         this is a quadrilateral rather than an axis-aligned rectangle; that is
-        the correction, not an artefact.
+        the correction, not an artifact.
         """
         if self.shape == "plus":
-            # An EPM's centre is not a size the operator picks: it is the square
+            # An EPM's center is not a size the operator picks: it is the square
             # where the arms cross, and anything larger reaches into the arms.
-            return self.to_image(self.plus_regions_cm()["centre"])
+            return self.to_image(self.plus_regions_cm()["center"])
         if size_cm <= 0:
             raise ValueError("Zone size must be positive")
         if size_cm > self.width_cm or size_cm > self.height_cm:
@@ -355,7 +355,7 @@ class ArenaCalibration:
         cx, cy = self.width_cm / 2, self.height_cm / 2
         half = size_cm / 2
         if self.shape == "ellipse":
-            # A round arena gets a round centre zone, as a 48-gon.
+            # A round arena gets a round center zone, as a 48-gon.
             return self.to_image(
                 [
                     (cx + half * math.cos(t), cy + half * math.sin(t))
@@ -371,7 +371,7 @@ class ArenaCalibration:
         return self.to_image(square)
 
     def plus_polygon_cm(self) -> list[tuple[float, float]]:
-        """The plus maze's 12-vertex outline in centimetres, clockwise from the top arm."""
+        """The plus maze's 12-vertex outline in centimeters, clockwise from the top arm."""
         w, h, a = self.width_cm, self.height_cm, self.arm_width_cm / 2
         cx, cy = w / 2, h / 2
         return [
@@ -390,10 +390,10 @@ class ArenaCalibration:
         ]
 
     def plus_regions_cm(self) -> dict[str, list[tuple[float, float]]]:
-        """The five EPM regions as centimetre rectangles: four arms and the centre.
+        """The five EPM regions as centimeter rectangles: four arms and the center.
 
-        Keys are ``top``, ``right``, ``bottom``, ``left`` and ``centre``. The
-        arms stop at the centre square rather than overlapping it, so the
+        Keys are ``top``, ``right``, ``bottom``, ``left`` and ``center``. The
+        arms stop at the center square rather than overlapping it, so the
         regions tile the maze and every on-maze point is in exactly one - which
         is what time-in-arm percentages assume.
         """
@@ -408,7 +408,7 @@ class ArenaCalibration:
             "right": box(cx + a, cy - a, w, cy + a),
             "bottom": box(cx - a, cy + a, cx + a, h),
             "left": box(0.0, cy - a, cx - a, cy + a),
-            "centre": box(cx - a, cy - a, cx + a, cy + a),
+            "center": box(cx - a, cy - a, cx + a, cy + a),
         }
 
     def epm_zone_vertices(self, open_arms: str = "horizontal") -> dict[str, list]:
@@ -417,7 +417,7 @@ class ArenaCalibration:
         Which pair of arms is open depends on how the maze sits under the camera,
         so the caller says: *open_arms* is ``"horizontal"`` (left and right) or
         ``"vertical"`` (top and bottom). Keys are ``open_1``, ``open_2``,
-        ``closed_1``, ``closed_2`` and ``centre``.
+        ``closed_1``, ``closed_2`` and ``center``.
         """
         if self.shape != "plus":
             raise ValueError(f"EPM zones need a plus-maze arena, not a {self.shape}")
@@ -428,7 +428,7 @@ class ArenaCalibration:
         open_pair, closed_pair = (across, along) if open_arms == "horizontal" else (along, across)
         out = {f"open_{i}": self.to_image(regions[k]) for i, k in enumerate(open_pair, 1)}
         out |= {f"closed_{i}": self.to_image(regions[k]) for i, k in enumerate(closed_pair, 1)}
-        out["centre"] = self.to_image(regions["centre"])
+        out["center"] = self.to_image(regions["center"])
         return out
 
     # ------------------------------------------------------------------
@@ -438,7 +438,7 @@ class ArenaCalibration:
     def px_per_cm_at(self, x_cm: float, y_cm: float) -> float:
         """Local image scale at a point on the floor.
 
-        The Jacobian of the inverse homography maps a centimetre step on the
+        The Jacobian of the inverse homography maps a centimeter step on the
         floor to a pixel step in the image; its two singular values are the
         scale along each principal direction, and their geometric mean is the
         scale that preserves area. Under perspective this genuinely varies
@@ -456,8 +456,8 @@ class ArenaCalibration:
         return float(math.sqrt(abs(np.linalg.det(jacobian))))
 
     @property
-    def px_per_cm_centre(self) -> float:
-        """Local scale at the centre of the floor.
+    def px_per_cm_center(self) -> float:
+        """Local scale at the center of the floor.
 
         The single number to quote when one is needed - a defensible choice for
         a whole-arena scale, since it is where the animal spends most of its
@@ -466,9 +466,14 @@ class ArenaCalibration:
         return self.px_per_cm_at(self.width_cm / 2, self.height_cm / 2)
 
     @property
-    def px_per_mm_centre(self) -> float:
-        """Centre scale in the units :mod:`glider.analysis.behavior.units` uses."""
-        return self.px_per_cm_centre / 10.0
+    def px_per_cm_centre(self) -> float:
+        """Old spelling, kept because released plugins read it."""
+        return self.px_per_cm_center
+
+    @property
+    def px_per_mm_center(self) -> float:
+        """Center scale in the units :mod:`glider.analysis.behavior.units` uses."""
+        return self.px_per_cm_center / 10.0
 
     # The scalar interface the tracking logger reads off a calibration, so a
     # live rig's arena drops in where a measurement line used to (#212).
@@ -477,7 +482,7 @@ class ArenaCalibration:
 
     @property
     def pixels_per_mm(self) -> float:
-        return self.px_per_mm_centre
+        return self.px_per_mm_center
 
     @property
     def calibration_width(self) -> int:
@@ -488,7 +493,7 @@ class ArenaCalibration:
         return int(self.frame_size[1])
 
     def pixels_to_mm(self, pixels: float, current_width: int | None = None, _height=None) -> float:
-        """*pixels* at the centre scale, rescaled if the frame is not the one drawn on."""
+        """*pixels* at the center scale, rescaled if the frame is not the one drawn on."""
         ppm = self.pixels_per_mm
         if current_width:
             ppm *= current_width / self.calibration_width
@@ -508,12 +513,12 @@ class ArenaCalibration:
             norm = self.corners
         return [(int(round(x * width)), int(round(y * height))) for x, y in norm]
 
-    def draw(self, frame: np.ndarray, colour=(248, 189, 56)) -> np.ndarray:
+    def draw(self, frame: np.ndarray, color=(248, 189, 56)) -> np.ndarray:
         """A copy of *frame* with the arena outline drawn on it (BGR)."""
         out = frame.copy()
         h, w = out.shape[:2]
         points = np.array(self.outline(w, h), dtype=np.int32).reshape(-1, 1, 2)
-        cv2.polylines(out, [points], True, colour, 2, cv2.LINE_AA)
+        cv2.polylines(out, [points], True, color, 2, cv2.LINE_AA)
         return out
 
     # ------------------------------------------------------------------
@@ -541,7 +546,7 @@ class ArenaCalibration:
         corner by degree rather than by kind.
 
         Returns ``edge_ratio`` (the worse of the two opposite-edge length
-        ratios), ``scale_ratio`` (how much the local pixels-per-centimetre
+        ratios), ``scale_ratio`` (how much the local pixels-per-centimeter
         varies across the floor) and ``suspect``.
         """
         # Same refusal as homography(): a quad with no area has no residuals to

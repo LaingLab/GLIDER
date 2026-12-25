@@ -1,6 +1,6 @@
 """One keystroke to every action in the Builder.
 
-``Ctrl+K`` puts a centred overlay over the window: type, and the list narrows;
+``Ctrl+K`` puts a centered overlay over the window: type, and the list narrows;
 Enter runs what is selected; Escape closes it. Once the menu bar is down to four
 menus this is not a power-user shortcut sitting on top of a discoverable UI --
 it *is* the discoverable UI, and it is read by someone who has never seen it,
@@ -15,13 +15,13 @@ Four decisions carry meaning rather than convenience:
   a second description of the same fact, and this project has been bitten
   repeatedly by two such descriptions drifting apart. :func:`commands_from_menu_bar`
   walks the real menu bar, and :meth:`CommandPalette.open` walks it again on
-  every open so that "Undo" is greyed exactly when the Edit menu would grey it.
+  every open so that "Undo" is grayed exactly when the Edit menu would gray it.
   Since Task 6 the window sources from :func:`commands_from_menus` instead, for
   the same reason one level along: half its menus are no longer on the bar, and
   walking the bar would drop exactly the actions the palette was built to
   rehouse -- silently, since they would still exist and still work.
 
-* **A disabled command is greyed, never hidden.** The palette has to answer
+* **A disabled command is grayed, never hidden.** The palette has to answer
   "can I do this yet?" as well as "where is it?". A command that disappears
   when it is unavailable answers neither: absence reads as "this app cannot do
   that", which is a different and false statement. It is still not a trap --
@@ -39,10 +39,10 @@ Four decisions carry meaning rather than convenience:
   by the text, so a command whose name *begins* with what was typed wins. Thirty
   items do not need a fuzzy-matching dependency.
 
-**No colour is set from Python here**, following ``side_panel.py`` and
+**No color is set from Python here**, following ``side_panel.py`` and
 ``status_strip.py``: every part carries an ``objectName`` -- and, where it
 varies, a dynamic ``state`` property -- and ``desktop.qss`` owns the rest. A
-widget-level ``setStyleSheet`` out-prioritises the application stylesheet, so
+widget-level ``setStyleSheet`` out-prioritizes the application stylesheet, so
 one stray call would make that widget the single thing in the shell the theme
 cannot reach. Property changes go through :func:`glider.gui.styles.restyle`,
 which is the shared helper this module's arrival was the occasion to extract.
@@ -152,7 +152,7 @@ def rank(query: str, entries: Sequence[tuple[str, _T]]) -> list[tuple[str, _T]]:
     corpus happened to be built in, and two runs could disagree.
 
     An empty query returns the entries **untouched, in the order given**. That
-    is deliberate and not an optimisation: the corpus arrives in menu order, so
+    is deliberate and not an optimization: the corpus arrives in menu order, so
     an unfiltered palette reads File, then Edit, then Run -- the same grouping
     the menus had. Sorting it alphabetically would throw away the only structure
     a first-time user has to hold on to.
@@ -321,7 +321,7 @@ class _WholeRow(QStyledItemDelegate):
 
 
 class CommandPalette(QFrame):
-    """A centred, filterable list of every action, over its parent.
+    """A centered, filterable list of every action, over its parent.
 
     Args:
         parent: The widget the overlay covers. The palette sizes itself to the
@@ -635,7 +635,7 @@ class CommandPalette(QFrame):
     # -------------------------------------------------------------- accessors
 
     def card(self) -> QFrame:
-        """The centred card the overlay is dimming the rest of the window for."""
+        """The centered card the overlay is dimming the rest of the window for."""
         return self._card
 
     def search_field(self) -> QLineEdit:

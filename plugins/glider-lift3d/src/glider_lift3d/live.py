@@ -51,9 +51,9 @@ def draw_lift_readout(frame, rear_weight: float, nose_cm: float):
     text = f"rear {rear_weight:4.2f}  nose {nose_cm:4.1f}"
     font = cv2.FONT_HERSHEY_SIMPLEX
     x, y = 12, frame.shape[0] - 12
-    colour = (80, 200, 255) if rear_weight >= 0.5 else (220, 220, 220)
+    color = (80, 200, 255) if rear_weight >= 0.5 else (220, 220, 220)
     cv2.putText(frame, text, (x + 1, y + 1), font, 0.5, (0, 0, 0), 2, cv2.LINE_AA)
-    cv2.putText(frame, text, (x, y), font, 0.5, colour, 1, cv2.LINE_AA)
+    cv2.putText(frame, text, (x, y), font, 0.5, color, 1, cv2.LINE_AA)
     return frame
 
 

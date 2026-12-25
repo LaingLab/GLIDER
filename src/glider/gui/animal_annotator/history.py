@@ -1,4 +1,4 @@
-"""Undo and redo for labelling, across frames.
+"""Undo and redo for labeling, across frames.
 
 One entry per user action -- a click, a finished drag, a tilt, a deleted
 point, a Skip toggle -- holding the frame it happened on and the state

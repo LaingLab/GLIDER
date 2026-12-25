@@ -83,7 +83,7 @@ def keypoint_order_problem(model, entered: Sequence[str]) -> str | None:
     Returns a message naming the first mismatching position, because that is
     what the operator has to fix. None means the names are usable — it does
     NOT promise they are attached to the right body parts, which only a look
-    at a labelled frame can confirm.
+    at a labeled frame can confirm.
     """
     expected = expected_keypoint_order(model)
     if not expected:
@@ -139,7 +139,7 @@ class StreamingFeatureExtractor:
     Training computes velocity/acceleration with ``np.gradient`` over the whole
     session, so an interior frame uses *centered* differences. We reproduce
     that by keeping a full 5-frame keypoint history and returning the MIDDLE
-    frame's features: centered velocity needs the ±1 neighbours and centered
+    frame's features: centered velocity needs the ±1 neighbors and centered
     acceleration the ±2, so a 5-frame window centered on the target frame
     yields the exact training features (``np.gradient`` is a local stencil).
 

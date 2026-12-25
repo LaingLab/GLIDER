@@ -9,7 +9,7 @@ def test_the_tour_reaches_targets_on_a_page_that_is_not_showing(qtbot, main_wind
     ``_raise_tabs`` handled a QStackedWidget owned by a QTabWidget but skipped a
     bare one -- and the window's pages are a bare stack. So on a first run every
     target was on a page that was not showing (measured: all seven), and each
-    step rendered as a centred caption with nothing highlighted. A tour of
+    step rendered as a centered caption with nothing highlighted. A tour of
     nothing, on the one path where a tour is the point.
     """
     from glider.gui.onboarding.tour import Tour, golden_path_steps

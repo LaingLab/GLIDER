@@ -3,8 +3,8 @@
 Harp binary-protocol support for [GLIDER](https://github.com/LaingLab/glider),
 a laboratory automation platform.
 
-[Harp](https://harp-tech.org/) is an open hardware standard for behavioural
-neuroscience instruments — lickometers, behaviour boards, olfactometers — that
+[Harp](https://harp-tech.org/) is an open hardware standard for behavioral
+neuroscience instruments — lickometers, behavior boards, olfactometers — that
 speak a common binary protocol over a serial link. This package lets GLIDER
 record from them alongside its cameras and its other hardware.
 
@@ -51,7 +51,7 @@ column name would be ambiguous.
 **GLIDER keeps the master clock.** Harp devices carry their own hardware
 timestamps, and this package records them *alongside* GLIDER's row timestamps
 rather than in place of them. It does not adopt Harp's clock, and it does not
-attempt to synchronise GLIDER to it.
+attempt to synchronize GLIDER to it.
 
 The device timestamp is `seconds + micros × 32 µs`, as the Harp protocol
 defines. Intervals between events on one device are reliable. Aligning
@@ -79,7 +79,7 @@ ones, and it survives upgrades of this package.
 ```json
 {
   "schema_version": "1.0",
-  "name": "My Behaviour Board",
+  "name": "My Behavior Board",
   "who_am_i": 1216,
   "record": [
     { "register": "DigitalInputState", "as": "poke" },
@@ -143,7 +143,7 @@ Known gaps beyond that:
 - Devices boot in Standby and emit no events until set Active; the driver does
   this and reads the register back to confirm, but only that path is tested.
 
-## Licence
+## License
 
 MIT — see `LICENSE`.
 
