@@ -242,7 +242,7 @@ class TestFixedSize:
         assert again._fixed_size_check.isChecked()
         assert (again._width_spin.value(), again._height_spin.value()) == (123, 45)
 
-        # Centimetres are a different quantity: they keep their own default.
+        # Centimeters are a different quantity: they keep their own default.
         arena = ArenaCalibration(corners=[(0, 0), (1, 0), (1, 1), (0, 1)])
         again.set_calibration(arena)
         assert again._unit_combo.currentText() == "cm"

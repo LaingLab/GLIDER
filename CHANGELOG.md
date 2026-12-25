@@ -91,14 +91,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   loader before they are written, and summarize, tabulate and plot recordings.
   The server never connects hardware or runs an experiment. Node and device
   settings are published and checked, the validator names misplaced or misspelled
-  fields, and `session_summary` reports time in each behavioural state.
+  fields, and `session_summary` reports time in each behavioral state.
 - **Session Review is rebuilt as an editor**, laid out like DaVinci Resolve's
   Edit page: the loaded **sessions** down the left, grouped by treatment, each
   row badged with the video, poses and hardware it has; the **viewer** in the
-  middle, with a HUD naming the behaviour under the playhead and every output
+  middle, with a HUD naming the behavior under the playhead and every output
   the rig is driving; an **inspector** on the right that fills with the
   selected range's numbers as soon as a drag ends; and a full-width
-  **timeline** below, behaviour and hardware as tracks under one playhead, with
+  **timeline** below, behavior and hardware as tracks under one playhead, with
   a **navigator** above it that always shows the whole session.
   - **A live recording folder opens without an ethogram.** Its labels are the
     rig's `behavioral_state` and its position the tracked centroid.
@@ -110,7 +110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     range; ⌘A (Ctrl+A elsewhere) selects the whole session.
   - **Markers.** M drops a point marker at the playhead ("door stuck here");
     ⇧M keeps the In/Out range as a named range marker. Double-click one to
-    name it, colour it, add a note, or share it with the **whole cohort**;
+    name it, color it, add a note, or share it with the **whole cohort**;
     drag it to move it; ↑ and ↓ step between them. They are saved beside the
     data (`review_markers.json`, and `cohort_markers.json` in a folder opened
     as a cohort), never over a file that could not be read.
@@ -123,14 +123,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with no sign it was still starting up.
   - The **splash** shows the logo while plugin discovery, hardware enumeration
     and the vision imports run. Its five seconds are a *floor*, not a duration:
-    initialisation that runs longer keeps it up, and the main window is not
+    initialization that runs longer keeps it up, and the main window is not
     shown until it hands over, so the window never appears before the logo it
     was meant to be hiding behind.
   - The **landing page** offers New Experiment, Open Experiment… and a recent
     list (pruned on read, so an entry that no longer resolves is not offered).
     Skipped when `--file` named something, and on the Pi, which is a kiosk
     beside a rig and opens on the run.
-  - Four **tabs**, centred: **Experiment**, **Dashboard**, **Run**, **Analyze**.
+  - Four **tabs**, centered: **Experiment**, **Dashboard**, **Run**, **Analyze**.
     New and Open land on Experiment, because naming the experiment and entering
     its animals comes before wiring anything up.
 - **Experiment setup is a page, not four modal dialogs.** Experiment Settings,
@@ -145,18 +145,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Multi-Camera Recording and the device check each get a card. They stay
   windows — each wants a whole screen — so the cards are front doors; what was
   missing was never the window, it was any sign that the window existed. A card
-  can also do what a greyed menu item could not: for the three tools that need
+  can also do what a grayed menu item could not: for the three tools that need
   an optional dependency stack, it prints the exact install line.
 - **The experiment name, run state and board dots are on every tab.** The status
   strip moved out of the Builder frame and onto the window, which also means it
   finally reports in runner mode, where there is no Builder frame and every
-  refresh used to be dropped. The tabs are centred on the *window* by overlay
+  refresh used to be dropped. The tabs are centered on the *window* by overlay
   rather than by a stretch, so the group does not slide sideways when the
   experiment name changes length.
 - **Section and tool icons**, drawn from the vendored [Lucide](https://lucide.dev)
-  set (ISC, in `gui/styles/icons/lucide/` with its licence) and recoloured to a
-  pastel per section. The colour is identity rather than state: an icon keeps
-  its hue when its row is selected, because an icon that changed colour on
+  set (ISC, in `gui/styles/icons/lucide/` with its license) and recolored to a
+  pastel per section. The color is identity rather than state: an icon keeps
+  its hue when its row is selected, because an icon that changed color on
   selection would throw away the thing that made it findable.
 
 - **BLE peripherals report their own connection state**, separately from the
@@ -172,20 +172,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with nothing attached to stop it; the reconnect now puts it in a known state
   before anything else touches the device.
 - **Devices can declare an action's arguments** (`ACTION_ARGS_SCHEMA`),
-  rendered as labelled number fields beside the action's button in both the
+  rendered as labeled number fields beside the action's button in both the
   Builder's Device Control panel and the Runner's manual controls. This is
   what makes Maimu's `pulse` — a period and a duration — pressable from
   either.
 - **Plugins can teach GLIDER to read a new pose format.** A plugin that
   registers a `POSE_CONVERTERS` table (entry point group `glider.pose`) is
   asked about every model folder a researcher selects, and converts the ones it
-  recognises into the ONNX + `glider_pose.json` pair GLIDER runs. The division
+  recognizes into the ONNX + `glider_pose.json` pair GLIDER runs. The division
   is that core runs ONNX and plugins turn a vendor's folder into it, which is
   what lets each vendor's framework stay out of GLIDER's dependency tree.
 - **DeepLabCut models load, through the new `glider-dlc` plugin.** Select the
   folder DeepLabCut wrote — `pytorch_config.yaml` beside a `snapshot-*.pt`, or
   the project above it — and GLIDER converts it once and runs it. DeepLabCut
-  3.x, single animal; a 2.x (TensorFlow) folder is recognised and says so
+  3.x, single animal; a 2.x (TensorFlow) folder is recognized and says so
   rather than reporting a missing config, and a multi-animal head is named
   rather than converted wrongly.
   - The plugin itself has **no dependencies**. DeepLabCut is needed to read a
@@ -217,8 +217,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     requests the token and does not support reusable workflows
     (warehouse#11096), so factoring the body out would stop publishing working.
 - **The Plugins window lists all four in-repo plugins.** `glider-maimu` was
-  installable but absent from the bundled catalogue, so it did not appear
-  there at all; `glider-sleap` and `glider-dlc` join it. The catalogue is what
+  installable but absent from the bundled catalog, so it did not appear
+  there at all; `glider-sleap` and `glider-dlc` join it. The catalog is what
   the window reads, so an entry is what makes a plugin visible and described
   rather than something you have to already know about.
 - **A converter can say what a conversion will cost before it starts**
@@ -240,7 +240,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Written as one plain **three-row DeepLabCut CSV per animal**
     (`animal0.csv`, `animal1.csv`, ...) into a `<video>_animals/` directory
     beside the video — the same format a single-animal run has always
-    written, so any tool you point at `animal0.csv` directly (behaviour
+    written, so any tool you point at `animal0.csv` directly (behavior
     classification, the annotator, cohort speed, training, zone scoring, the
     arena gate) opens it unmodified, with nothing new to teach any of them.
     `n_animals=1` is unaffected: one file at today's path, no subdirectory.
@@ -279,7 +279,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The behavior annotator labels a multi-animal session one animal at a
   time, and training reads that back per animal too.** Launching the
   annotator on a video tracked with more than one animal asks which slot
-  you're labelling this pass; every zone you create is stamped with it, and
+  you're labeling this pass; every zone you create is stamped with it, and
   the clip view draws every tracked animal with the one you picked
   highlighted, since two mice in a social assay usually look identical
   otherwise. Re-trimming a zone never moves it to a different animal, even
@@ -316,6 +316,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **American spelling throughout** the interface, docs and code. Three outputs
+  change name with it: object-distance exports now use `_center_` instead of
+  `_centre_` in their columns, new automatic arena zones are named
+  "Center 10cm" instead of "Centre 10cm", and EPM zones use the key `center`.
+  Files already saved keep the names they were saved with.
 - **GLIDER uses PySide6 instead of PyQt6.** PySide6 is the Qt Company's own
   binding and is licensed under the LGPL, where PyQt6 is GPL. Nothing changes
   in how GLIDER looks or works. A desktop install gets PySide6 with the `pc`
@@ -346,7 +351,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file is now an opt-in export.** The four-row file was the one place this
   feature didn't match the rest of GLIDER: `PoseData` stayed single-animal
   everywhere else, and every one of the seventeen call sites that read pose
-  data — behaviour classification, the annotator, cohort speed, training,
+  data — behavior classification, the annotator, cohort speed, training,
   zone scoring, the arena gate — refused it outright, correctly, because
   scoring one arbitrary animal out of a social recording is the exact
   failure multi-animal tracking exists to end. That refusal also meant those
@@ -506,7 +511,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     with the same pose file name.
   - **Event-triggered average SEM is across trials**, not pooled frames, which
     understated it.
-  - **The behaviour under the playhead is blank past the end of a windowed
+  - **The behavior under the playhead is blank past the end of a windowed
     ethogram**, instead of holding the last label.
   - **A `#` inside a CSV field no longer truncates it** when reading a
     session, and **annotation files are saved atomically**, so a failed save
@@ -514,7 +519,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A session whose poses are gone no longer reads every frame at a
   hardcoded 30 fps.** `SessionView.load` fell back to 30 whenever the pose
   CSV could not be found — an offline video, a network share, a copy without
-  the DLC sidecar — silently mislabelling every duration and speed on a rig
+  the DLC sidecar — silently mislabeling every duration and speed on a rig
   recorded at any other rate. Found on a 15.59 fps recording, which read
   every duration and speed at nearly twice its true rate.
   `run.json` already records the fps a run classified at; `SessionView.load`
@@ -563,7 +568,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   landing page, and its targets are on the Dashboard — a page of a plain
   `QStackedWidget`. The tour raised `QTabWidget` pages but not bare stacks, so
   all seven targets were on a page that was not showing and every step rendered
-  as a centred caption with nothing highlighted.
+  as a centered caption with nothing highlighted.
 
 - **The Experiment and Tools menus are back on the menu bar.** Slimming the bar
   to four menus took both off it, and unlike Hardware and Run neither had
@@ -617,22 +622,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Harp device support, as an installable plugin** — `glider-harp`, a separate plugin distribution living in `plugins/glider-harp`, adds a Harp transport board and a schema-driven Harp device: binary frame decoding with resync after line noise, a register cache, and a background reader draining the port. Harp stays a plugin; GLIDER keeps the master clock.
 - Core support the Harp work needed, usable by any driver: a device can declare **multiple state columns** and the `DataRecorder` expands them into CSV headers and per-row values; a device that degrades mid-recording writes a **warning row** into the CSV instead of failing silently; a pulled cable is survived and noted in the recording rather than ending it.
 - **PyPI release workflow for glider-harp** — `.github/workflows/release-glider-harp.yml` publishes the plugin to PyPI via Trusted Publishing (OIDC — no API token stored anywhere), driven by namespaced tags (`glider-harp-v*`) with a guard that refuses a tag disagreeing with the package version. `glider-harp` 0.1.0 is published on PyPI.
-- **Plugin catalogue and installer** — **Tools → Plugins…** opens a non-modal window listing a curated catalogue of published plugins, with search and All / Installed / Available filters. Install runs `pip` — or `uv pip install --python …` when the environment has no pip — as a subprocess targeting GLIDER's own interpreter, and streams its output onto the row; failures render inline on the row that caused them, with pip's message verbatim, never in a modal. A newly installed plugin loads without a restart; upgrading one already in use does not, and the window says so. Rows offer Disable / Enable / Reload — there is no uninstall.
+- **Plugin catalog and installer** — **Tools → Plugins…** opens a non-modal window listing a curated catalog of published plugins, with search and All / Installed / Available filters. Install runs `pip` — or `uv pip install --python …` when the environment has no pip — as a subprocess targeting GLIDER's own interpreter, and streams its output onto the row; failures render inline on the row that caused them, with pip's message verbatim, never in a modal. A newly installed plugin loads without a restart; upgrading one already in use does not, and the window says so. Rows offer Disable / Enable / Reload — there is no uninstall.
 - A plugin that installs but then fails to import reads as **Not loaded**, with the import error on its own row, rather than as a green "Enabled". pip succeeding and the plugin working are different things, and the load error was previously recorded and then discarded.
-- A row whose catalogue entry has an unreadable `glider_requires` says so instead of taking the window down. The index arrives over the network and nothing validates its fields, so `"1.0"` where `">=1.0"` was meant is data, not a crash.
+- A row whose catalog entry has an unreadable `glider_requires` says so instead of taking the window down. The index arrives over the network and nothing validates its fields, so `"1.0"` where `">=1.0"` was meant is data, not a crash.
 - A failure that stops the Plugins window opening at all now reaches the user as a message box, instead of a garbage-collection-time warning behind a menu item that appeared to do nothing. Opening the window twice reuses the one that is already up.
-- Plugin catalogue resolution with three sources in order — the live index, the last cached copy, then the copy bundled in the release. The window's footer permanently names which one won and how old it is: the catalogue is curated, installing runs arbitrary code with GLIDER's privileges, and that footer is where the trust question is answered.
-- Compatibility gate: a plugin declaring a `glider_requires` specifier the running version does not satisfy is shown greyed out with both versions named, rather than offering an Install that pip would then decline.
-- Documentation: "Installing plugins from the catalogue" in the Custom Devices & Plugins guide.
+- Plugin catalog resolution with three sources in order — the live index, the last cached copy, then the copy bundled in the release. The window's footer permanently names which one won and how old it is: the catalog is curated, installing runs arbitrary code with GLIDER's privileges, and that footer is where the trust question is answered.
+- Compatibility gate: a plugin declaring a `glider_requires` specifier the running version does not satisfy is shown grayed out with both versions named, rather than offering an Install that pip would then decline.
+- Documentation: "Installing plugins from the catalog" in the Custom Devices & Plugins guide.
 
 ### Changed
 
-- The Maimu node's Mode / Period / Duration are now rendered from a declared `PROPERTIES_SCHEMA` rather than a hardcoded branch in the editor. One deliberate loss: the schema form has no notion of one field depending on another, so Period and Duration no longer grey out outside Pulse mode — that cue moved into their help text.
+- The Maimu node's Mode / Period / Duration are now rendered from a declared `PROPERTIES_SCHEMA` rather than a hardcoded branch in the editor. One deliberate loss: the schema form has no notion of one field depending on another, so Period and Duration no longer gray out outside Pulse mode — that cue moved into their help text.
 - Entry points of the `module:Class` shape now register the class, instead of calling it and discarding the result.
-- Desktop theme: styling for the Plugins window — card rows, the seven state pills, filter chips, the pip transcript and the indeterminate progress bar — added to `desktop.qss`. The plugin card and dialog set no colours from Python at all, so the whole surface stays restylable from the stylesheet.
-- The Plugins window shows the version pip actually installed, not the one the catalogue advertised, and no longer hides a row at the moment its install completes when a filter is active.
+- Desktop theme: styling for the Plugins window — card rows, the seven state pills, filter chips, the pip transcript and the indeterminate progress bar — added to `desktop.qss`. The plugin card and dialog set no colors from Python at all, so the whole surface stays restylable from the stylesheet.
+- The Plugins window shows the version pip actually installed, not the one the catalog advertised, and no longer hides a row at the moment its install completes when a filter is active.
 - **Reload** says when a package registers no entry points, rather than reporting "Reloaded." for having reloaded nothing.
-- Documentation now describes what **Disable** really does: it skips the plugin at the *next* load, does not unregister anything already registered, and is not saved across restarts. The previous text claimed the opposite. Disable's behaviour is unchanged; only the claims about it are.
+- Documentation now describes what **Disable** really does: it skips the plugin at the *next* load, does not unregister anything already registered, and is not saved across restarts. The previous text claimed the opposite. Disable's behavior is unchanged; only the claims about it are.
 
 ### Fixed
 
@@ -646,7 +651,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A flow engine asked to restore a node's device binding without a hardware manager says so in the log, rather than leaving the node silently unbound.
 - A device whose settings include a key named `name` — every BLE device, which uses it for the advertised local name — could not be added or loaded at all: `add_device`/`add_device_multi_pin` took the display name as `name=` and splatted the rest, so the two collided and raised `TypeError: got multiple values for keyword argument 'name'`. Both now take a `settings=` dict; `**kwargs` still works and still wins on a conflict. This affected the existing `BLE` (read/notify/write) device type as well as the new Maimu.
 - The plugin installer now works on the documented setup. `uv venv` + `uv sync` creates an environment **without pip**, and the installer ran `sys.executable -m pip`, which failed immediately. It now uses pip when the interpreter has it and falls back to `uv pip install --python <GLIDER's interpreter>` otherwise — the `--python` is what keeps the plugin in GLIDER's environment. Neither being available is reported on the row, not raised.
-- A catalogue entry can carry **direct `requirements`** — PEP 508 strings appended to the install command. uv honours a pre-release marker only on a *direct* requirement, so this is what lets `glider-harp` (whose dependency pins `harp-protocol>=0.5.0rc1`, pre-release-only upstream) install through the catalogue in uv-built environments; under pip the field is a no-op.
+- A catalog entry can carry **direct `requirements`** — PEP 508 strings appended to the install command. uv honors a pre-release marker only on a *direct* requirement, so this is what lets `glider-harp` (whose dependency pins `harp-protocol>=0.5.0rc1`, pre-release-only upstream) install through the catalog in uv-built environments; under pip the field is a no-op.
 
 ## [1.0.0] — 2026-08-07
 
@@ -659,7 +664,7 @@ Initial public release. This is the version described in Bradham et al.
 - Direct GPIO / serial / I²C / camera control across Arduino, Raspberry Pi, and PC.
 - Multi-camera capture with YOLO + ByteTrack object tracking and zone enter/exit events.
 - UCLA Miniscope V4 integration (LED + electrowetting-lens focus control).
-- Touchscreen-optimised "runner mode" for Pi kiosk deployment.
+- Touchscreen-optimized "runner mode" for Pi kiosk deployment.
 - One-file `.glider` JSON experiment storage with embedded metadata.
 - Live behavior-state classification (resting / walking / darting / freezing).
 - Synchronous CSV logging of every trial event and per-frame tracking position.
@@ -695,7 +700,7 @@ Initial public release. This is the version described in Bradham et al.
 - Desktop theme: dock separators blend into the panel background, the node-editor canvas no longer draws a contrasting border, and tabbed-dock tabs stretch the full width of the tab bar.
 - `diagnose()`/`format_gpu_info()` no longer advise reinstalling a CUDA wheel on macOS (where CUDA is not applicable); they report MPS as the platform accelerator instead.
 - Python version policy unified across `pyproject.toml`, classifiers, `black` target, `ruff` target, `mypy` config, CI matrix, and README — all now **3.11 / 3.12 / 3.13**.
-- `requires-python` tightened from `>=3.10,<3.14` to `>=3.11,<3.14` (the codebase uses `match` statements and `X | None` unions, which require 3.10+; we standardise on 3.11 as the floor since 3.10 is not CI-tested).
+- `requires-python` tightened from `>=3.10,<3.14` to `>=3.11,<3.14` (the codebase uses `match` statements and `X | None` unions, which require 3.10+; we standardize on 3.11 as the floor since 3.10 is not CI-tested).
 - `[tool.ruff] target-version = "py311"` added.
 - `pyproject.toml` `[dev]` extras group consolidated: now uses `GLIDER[pc,vision,i2c]` self-reference rather than duplicating individual dependencies (no more drift when bumping a `[vision]` pin).
 - `uv.lock` is now tracked (was gitignored). Reproducible installs for the application.
@@ -714,7 +719,7 @@ Initial public release. This is the version described in Bradham et al.
 - **`_handle_flow_complete` raced `stop_experiment` without taking `_experiment_lock`.** When the flow reached an `EndExperiment` node concurrently with the operator clicking STOP, two shutdown sequences ran against the same recorders and devices. `_handle_flow_complete` now acquires the same lock and short-circuits if the session is already in a stop state.
 - **ERROR state was invisible to the operator.** `_on_core_state_change` only mutated a QSS `statusState` property and a status-bar string; `_on_core_error` emitted an `error_occurred` signal that had zero subscribers. After a partial-failure stop, operators could not distinguish "transient error" from "hardware output still driving." `error_occurred` is now wired through the existing `_notify_user` helper, and `_on_core_state_change` opens an explicit critical modal when entering ERROR.
 - **`_run_async` swallowed coroutine exceptions silently.** The done-callback only discarded the task from the pending set; `task.exception()` was never inspected. Emergency-stop or hardware-action failures vanished into Python's "Task exception was never retrieved" message at GC time. Now uses `glider.core.async_utils.log_task_exception` so exceptions surface in the log and through `_notify_user`.
-- **`closeEvent` busy-spun without sleep and raced shutdown with task cancellation.** Replaced the spin loop with `asyncio.gather(..., return_exceptions=True)` to drain cancelled tasks before invoking `_core.shutdown()`.
+- **`closeEvent` busy-spun without sleep and raced shutdown with task cancellation.** Replaced the spin loop with `asyncio.gather(..., return_exceptions=True)` to drain canceled tasks before invoking `_core.shutdown()`.
 - **Miniscope LED and EWL public-API methods accepted unbounded values.** `set_led_power` and `set_ewl_focus` stored the raw user value into `self._settings.*` before any clamping; internal helpers clamped before sending to hardware, so the GUI slider and lab notebook value diverged from the actual hardware value. Public methods now validate and raise `ValueError` on out-of-range input; the GUI surfaces the error inline; `CameraSettings.from_dict` validates loaded values.
 - **`tracking_logger` CSV writes were unprotected.** A disk-full or USB unplug during recording would terminate the log silently, leak the file handle, and leave `is_recording` lying to the UI. All `writerow`/`flush`/`close` calls are now wrapped in try/except with a `_failed` flag, a registered `writer_error` callback (mirroring `VideoRecorder`'s pattern), and the file is rotated to a `.csv.partial` suffix until a clean `stop()` renames it.
 - **Auto-reconnect made exactly one attempt then died.** The reconnect task exited because `connect()` failure transitioned state to `ERROR`, breaking the `while _state == RECONNECTING` predicate. Re-firing `start_reconnect()` short-circuited because the now-finished task reference was still non-None. Fixed: the task clears its handle in `finally`, the loop predicate now uses `_auto_reconnect and not is_connected`, and exponential backoff (5 → 10 → 30 → 60 s capped) replaces fixed-interval retries. Error callbacks fire on each failure for UI visibility.

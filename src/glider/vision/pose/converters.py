@@ -6,7 +6,7 @@ per-vendor job, and it is the expensive part: it needs the vendor's own
 framework, or at least a large one, and each vendor pins dependencies that
 disagree with each other and with GLIDER.
 
-So core does not do it. Core runs ONNX and reads sidecars; a plugin recognises
+So core does not do it. Core runs ONNX and reads sidecars; a plugin recognizes
 one vendor's folder and produces that pair. A lab that uses neither DeepLabCut
 nor SLEAP installs neither plugin and carries neither dependency tree, which is
 the point -- TensorFlow is a large thing to hand someone who tracks with YOLO.

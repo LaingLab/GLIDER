@@ -156,7 +156,7 @@ When opening a bug report, please include:
 - **Steps to reproduce**
 - **Expected vs. actual behavior**
 - **Logs** — GLIDER logs to the terminal it was launched from (there are no log files); include the last ~100 lines of that output. On a Pi kiosk, use `journalctl -u glider`.
-- **`.glider` file** if relevant (sanitise any subject IDs first)
+- **`.glider` file** if relevant (sanitize any subject IDs first)
 
 Bugs that involve potential data corruption (CSV truncation, video file unplayable, wrong sensor values) or hardware safety (outputs driving after STOP, hung shutdown) are highest priority and should be tagged `safety`.
 

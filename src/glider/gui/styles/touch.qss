@@ -7,7 +7,7 @@
  * In this sheet a widget's min-height is its *content* height, so a 1 px
  * bordered control asks for 42 px to land on 44.
  *
- * Colour tokens (glider/gui/styles/colors.py; QSS cannot import them):
+ * Color tokens (glider/gui/styles/colors.py; QSS cannot import them):
  *   CANVAS        #0a0e13     BORDER         #1e2530
  *   CHROME        #0b0f14     TEXT_PRIMARY   #e2e8f0
  *   BASE          #0f1419     TEXT_TERTIARY  #94a3b8
@@ -687,7 +687,7 @@ QFrame#statusStripDevice[state="error"] {
 }
 
 /* The name stays neutral: a chip's state can change after it was polished,
- * and only the chip and its dot are re-polished, so a state colour here would
+ * and only the chip and its dot are re-polished, so a state color here would
  * go stale. The dot and the chip's tint carry the state. */
 QLabel#statusStripDeviceName {
     background-color: transparent;
@@ -816,7 +816,7 @@ QFrame#piNoticeBar[level="critical"] QToolButton#piNoticeClose {
 }
 
 /* "Last run was cut off" (LL-67): one 44 px row under the notice bar, in the
- * warning colours, until somebody taps OK. */
+ * warning colors, until somebody taps OK. */
 QFrame#piCutOffBar {
     border: none;
     border-bottom: 1px solid rgba(251, 191, 36, 0.35);
@@ -1002,7 +1002,7 @@ QLabel[statusState="ERROR"] {
 /* Device tiles: the home screen (LL-69). The rim and the link line follow the
  * link -- green Connected, amber Connecting/Reconnecting, red Disconnected --
  * so a dropped device reads from across the room. The value badge keeps its
- * per-value colour, set inline. */
+ * per-value color, set inline. */
 QFrame[deviceTile="true"] {
     background-color: #111820;                      /* SURFACE_1 */
     border: 2px solid #1e2530;                      /* BORDER */
@@ -1101,7 +1101,7 @@ QToolButton#experimentChip:checked {
 }
 
 /* A form label is as tall as the 44 px field beside it, so its text sits on
- * the field's centre line rather than at its top edge. */
+ * the field's center line rather than at its top edge. */
 QWidget#experimentSection QGroupBox > QLabel {
     min-height: 44px;
 }
@@ -1149,7 +1149,7 @@ QFrame[class="props-divider"] {
 }
 
 /* The Control tab's status strip: a persistent notice, a glyph and a tint per
- * level so it never relies on colour alone. */
+ * level so it never relies on color alone. */
 QLabel#runnerStatusStrip {
     padding: 10px 14px;
     border-radius: @RADIUS_MEDIUM@;

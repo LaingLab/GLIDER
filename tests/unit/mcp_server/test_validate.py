@@ -171,7 +171,7 @@ async def test_validate_experiment_path_must_be_absolute():
 
 
 async def test_vision_block_with_missing_weights_does_not_fail_validation():
-    """The loader must not initialise the file's vision backend (weights, torch, downloads)."""
+    """The loader must not initialize the file's vision backend (weights, torch, downloads)."""
     data = copy.deepcopy(VALID)
     data["vision"] = {"backend": "POSE_MODEL", "model_path": "/nonexistent/weights.pt"}
     report = await experiments.validate(data)

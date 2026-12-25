@@ -275,7 +275,7 @@ class CameraStatusTable(QTableWidget):
                         "Untick to switch this camera off: it is disconnected, "
                         "so it is neither previewed nor recorded"
                     )
-                # None hands the colour back to the stylesheet.
+                # None hands the color back to the stylesheet.
                 item.setData(
                     Qt.ItemDataRole.ForegroundRole,
                     None if enabled else QColor(colors.TEXT_DISABLED),
@@ -355,4 +355,4 @@ __all__ = ["CameraStatusTable", "format_elapsed"]
 
 
 # Kept for callers that want the same palette as the rest of the tool windows.
-WARN_COLOUR = colors.WARNING
+WARN_COLOR = colors.WARNING

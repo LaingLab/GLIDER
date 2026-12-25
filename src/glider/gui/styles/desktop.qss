@@ -816,8 +816,8 @@ QToolButton[presetPicker="true"]::menu-indicator {
 
 /* === Plugins window ===
  *
- * Every colour on a plugin row lives here rather than on the widget. A
- * widget-level stylesheet out-prioritises this file, so one stray
+ * Every color on a plugin row lives here rather than on the widget. A
+ * widget-level stylesheet out-prioritizes this file, so one stray
  * `setStyleSheet` in plugin_card.py would make that one label the only thing
  * on the row the theme cannot reach. The card and dialog therefore set nothing
  * but `objectName` and a dynamic `state` property.
@@ -991,7 +991,7 @@ QLabel#pluginStatePill[state="incompatible"] {
 }
 
 /* An install that failed and a package that installed but will not import are
- * the same colour on purpose: both need a human, and the pill text and the
+ * the same color on purpose: both need a human, and the pill text and the
  * message underneath say which is which. */
 QLabel#pluginStatePill[state="failed"],
 QLabel#pluginStatePill[state="broken"] {
@@ -1118,15 +1118,15 @@ QLabel#pluginFooter {
 
 /* === Builder shell: side panels ===
  *
- * Every colour on a side panel lives here rather than on the widget, for the
+ * Every color on a side panel lives here rather than on the widget, for the
  * same reason as the plugin rows above: a widget-level stylesheet
- * out-prioritises this file, so one `setStyleSheet` in side_panel.py would
+ * out-prioritizes this file, so one `setStyleSheet` in side_panel.py would
  * make that widget the only part of the shell the theme cannot reach.
  * `side_panel.py` sets nothing but `objectName` and two dynamic properties.
  *
  * `state` is "expanded" or "collapsed"; `side` is "left" or "right" and only
  * decides which edge carries the divider, so the rail always sits against the
- * window edge and the content always sits against the centre surface.
+ * window edge and the content always sits against the center surface.
  *
  * Property selectors resolve at polish time, so `SidePanel.set_expanded`
  * re-polishes itself after retagging. Without that these rules never fire.
@@ -1222,9 +1222,9 @@ QStackedWidget#sidePanelStack {
  *
  * The one piece of chrome that cannot be summoned, so it is the one place the
  * theme has to get right without anyone opening a panel to check. As with the
- * side panels above, every colour lives here and `status_strip.py` sets nothing
+ * side panels above, every color lives here and `status_strip.py` sets nothing
  * but `objectName` and a dynamic `state` property; a widget-level stylesheet
- * would out-prioritise this file and make that widget unthemeable.
+ * would out-prioritize this file and make that widget unthemeable.
  *
  * `state` is the run state on the pill (idle/running/recording/error) and the
  * device state on a dot and its chip (ok/warn/error/unknown). Selectors resolve
@@ -1258,10 +1258,10 @@ QFrame#statusStripDevices {
  * is a small icon that status_strip.py paints itself -- a window with a bar
  * on the side the panel lives on, filled while open and hollow while
  * collapsed -- rather than a style-drawn arrow, so "expanded or collapsed?"
- * is carried by the shape and does not need a colour change of its own.
+ * is carried by the shape and does not need a color change of its own.
  * `color` below is still what tints it: the icon reads it straight off
  * `self.palette()` at paint time, which is this rule and no other -- Qt does
- * not fold `:hover`/`:checked` colour overrides into the exposed palette the
+ * not fold `:hover`/`:checked` color overrides into the exposed palette the
  * way it folds this one, so only the *plain* rule's `color` ever reaches the
  * icon, and the two pseudo-states below are left to speak through
  * background and border alone.
@@ -1356,10 +1356,10 @@ QLabel#statusStripPill[state="error"] {
  * only from itself a moment ago -- nobody was watching a moment ago. That is
  * the mockup's third state: a device down while the pill says Recording.
  *
- * An amber board gets the same chip in its own colour, and for the same
+ * An amber board gets the same chip in its own color, and for the same
  * argument: `warn` covers a board that has *already dropped once* and is trying
  * to come back, which nobody was watching either. An 8 px dot beside a
- * normally-coloured name is not a thing you notice walking past a rig.
+ * normally-colored name is not a thing you notice walking past a rig.
  */
 
 QFrame#statusStripDevice {
@@ -1389,7 +1389,7 @@ QFrame#statusStripDevice[state="unknown"] {
     color: #718096;                                 /* TEXT_MUTED */
 }
 
-/* No colour of its own: it inherits the chip's, so a red chip has a red name
+/* No color of its own: it inherits the chip's, so a red chip has a red name
  * without a second rule to keep in step. */
 QLabel#statusStripDeviceName {
     background-color: transparent;
@@ -1450,7 +1450,7 @@ QToolButton#statusStripPaletteHint:hover {
  * the Builder's primary navigation, read by someone who has never seen it, so
  * two rules here carry meaning rather than decoration:
  *
- *   - `[state="disabled"]` greys a row; it does not hide it. The palette has to
+ *   - `[state="disabled"]` grays a row; it does not hide it. The palette has to
  *     answer "can I do this yet?" as well as "where is it?", and a row that
  *     vanishes when unavailable answers neither.
  *   - The category and the shortcut are dimmer than the command name, so the
@@ -1458,7 +1458,7 @@ QToolButton#statusStripPaletteHint:hover {
  *     rather than competing with it.
  *
  * `command_palette.py` sets nothing but `objectName` and the `state` property;
- * every colour is here. Property selectors resolve at polish time, so the row
+ * every color is here. Property selectors resolve at polish time, so the row
  * builder re-polishes after tagging -- without that the disabled rule never
  * fires and every row looks available.
  *
@@ -1525,7 +1525,7 @@ QLabel#commandPaletteRowShortcut {
     font-size: 11px;
 }
 
-/* Greyed, never hidden: "not available yet" is a different statement from
+/* Grayed, never hidden: "not available yet" is a different statement from
  * "this app cannot do that", and only one of them is true. */
 QFrame#commandPaletteRow[state="disabled"] QLabel#commandPaletteRowText,
 QFrame#commandPaletteRow[state="disabled"] QLabel#commandPaletteRowCategory,
@@ -1557,7 +1557,7 @@ CameraPanel[dropActive="true"] {
  * comments -- QSS cannot import them.
  * ========================================================================= */
 
-/* -- the centred tab bar --
+/* -- the centered tab bar --
  *
  * Sits directly above StatusStrip on the Dashboard, so it carries the same
  * CHROME ground and no bottom border of its own: two 1px rules 36px apart read
@@ -1665,7 +1665,7 @@ QPushButton#landingSecondary:hover {
 }
 
 /* Recent rows. Full width and left-aligned so the list reads as a list; a
- * centred row of filenames looks like a group of buttons and hides which one
+ * centered row of filenames looks like a group of buttons and hides which one
  * is at the top. */
 QToolButton#landingRecent {
     background-color: transparent;
@@ -1768,7 +1768,7 @@ QLabel#experimentPlaceholder {
     padding: 32px;
 }
 
-/* -- Plugins section: what stands in while the catalogue loads -- */
+/* -- Plugins section: what stands in while the catalog loads -- */
 
 QLabel#pluginsSectionStatus {
     background-color: transparent;

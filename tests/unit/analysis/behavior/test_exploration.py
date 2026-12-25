@@ -138,7 +138,7 @@ class TestFindingTheArena:
         arena = _full_frame()
         bare, wrapped = tmp_path / "a.json", tmp_path / "b.json"
         bare.write_text(json.dumps(arena.to_dict()))
-        wrapped.write_text(json.dumps({"arena": arena.to_dict(), "px_per_cm_centre": 16.0}))
+        wrapped.write_text(json.dumps({"arena": arena.to_dict(), "px_per_cm_center": 16.0}))
         assert read_arena(bare) == arena
         assert read_arena(wrapped) == arena
 

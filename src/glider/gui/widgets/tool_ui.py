@@ -7,7 +7,7 @@ control and its output on the other. They were each built as one flat
 sense of what to do first.
 
 This module supplies the pieces that give them a common structure -- a window
-header, cards, labelled rows, a run rail -- plus the theme they were missing
+header, cards, labeled rows, a run rail -- plus the theme they were missing
 entirely.
 
 **The theme bug.** ``MainWindow`` applies ``desktop.qss`` to itself, and Qt
@@ -52,7 +52,7 @@ __all__ = [
     "caption",
     "data_font",
     "hint",
-    "labelled_row",
+    "labeled_row",
     "path_label",
     "readable_text_on",
     "scroll_column",
@@ -109,19 +109,19 @@ TEXT_ON_DARK = "#ffffff"
 def readable_text_on(background: str) -> str:
     """Black or white for *background*, whichever is easier to read on it.
 
-    Needed wherever a colour comes from data rather than the theme -- a
-    behaviour's vocabulary colour is chosen by whoever set up the project, so
-    no single text colour works: dark text is right on amber and green and
+    Needed wherever a color comes from data rather than the theme -- a
+    behavior's vocabulary color is chosen by whoever set up the project, so
+    no single text color works: dark text is right on amber and green and
     close to illegible on crimson or violet.
 
     Relative luminance per WCAG 2.x, then whichever of the two extremes has
     the better contrast ratio against it.
     """
-    hex_colour = background.lstrip("#")
-    if len(hex_colour) == 3:
-        hex_colour = "".join(c * 2 for c in hex_colour)
+    hex_color = background.lstrip("#")
+    if len(hex_color) == 3:
+        hex_color = "".join(c * 2 for c in hex_color)
     try:
-        channels = [int(hex_colour[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+        channels = [int(hex_color[i : i + 2], 16) / 255 for i in (0, 2, 4)]
     except (ValueError, IndexError):
         return TEXT_ON_DARK  # unparseable: assume a dark ground and stay legible
     linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
@@ -188,7 +188,7 @@ def hint(text: str = "") -> QLabel:
 
 
 class ElidedLabel(QLabel):
-    """A label that gives up width to its neighbours and elides, rather than clipping.
+    """A label that gives up width to its neighbors and elides, rather than clipping.
 
     Its text never widens the layout it sits in. Text that changes every frame
     in an ordinary QLabel resizes the row, and through a splitter the panels
@@ -253,7 +253,7 @@ CAPTION_WIDTH = 132
 NUMBER_WIDTH = 150  # a spin box wide enough for its value and suffix, no wider
 
 
-def labelled_row(text: str, *widgets: QWidget | QLayout, stretch: int = 0) -> QHBoxLayout:
+def labeled_row(text: str, *widgets: QWidget | QLayout, stretch: int = 0) -> QHBoxLayout:
     """``caption  [ widget ] [ button ]`` on one line, captions column-aligned.
 
     The caption gets a fixed width so consecutive rows line up without a
@@ -430,7 +430,7 @@ class ToolHeader(QFrame):
 
 
 class StatusPill(QLabel):
-    """A small coloured state chip: idle / running / ok / warn / error."""
+    """A small colored state chip: idle / running / ok / warn / error."""
 
     def __init__(self, text: str = "Idle", parent=None):
         super().__init__(text, parent)
@@ -504,7 +504,7 @@ class Card(QFrame):
             self.body.addWidget(item, stretch)
 
     def add_row(self, text: str, *widgets: QWidget | QLayout) -> QHBoxLayout:
-        row = labelled_row(text, *widgets)
+        row = labeled_row(text, *widgets)
         self.body.addLayout(row)
         return row
 

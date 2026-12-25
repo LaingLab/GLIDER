@@ -3,7 +3,7 @@
 Windows' default system timer tick is ~15.6 ms, and a blocking wait backed by
 a condition variable -- which is what ``threading.Event.wait(timeout)`` is --
 cannot resolve finer than one tick. So a Delay node asking for 0.5 s returns
-somewhere in 0.5000-0.5625 s, quantised to that tick, with a measured median
+somewhere in 0.5000-0.5625 s, quantized to that tick, with a measured median
 overshoot of 31 ms and a worst case of 63 ms on an ordinary desktop.
 
 That is invisible for a ten-minute habituation and material for anything

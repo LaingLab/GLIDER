@@ -43,7 +43,7 @@ def test_a_dropped_peripheral_is_red():
 
 
 def test_reconnecting_is_amber_and_says_so_in_the_tooltip():
-    """The four-colour mapping cannot tell 'retrying' from 'gone'. The tooltip can."""
+    """The four-color mapping cannot tell 'retrying' from 'gone'. The tooltip can."""
     devices = {"d1": _device("Stimulator", ConnectionState.RECONNECTING)}
     _name, state, detail = _device_chips(devices)[0]
     assert state == "warn"

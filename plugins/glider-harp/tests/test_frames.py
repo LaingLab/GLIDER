@@ -176,14 +176,14 @@ def test_splitter_buffers_partial_frame():
     assert list(splitter.feed(raw[:3])) == []
     assert list(splitter.feed(raw[3:])) == [raw]
     # Consuming one byte too few here leaves the frame's checksum byte behind,
-    # which desynchronises everything after it. Nothing was noise, so a clean
+    # which desynchronizes everything after it. Nothing was noise, so a clean
     # split throws nothing away and never loses framing; an off-by-one shows up
     # as the resync it forces. Asserting the yielded frames alone misses it.
     assert (splitter.bytes_discarded, splitter.resyncs) == (0, 0)
 
 
 def test_splitter_recovers_after_garbage():
-    """A desynchronised byte must not wedge the stream permanently."""
+    """A desynchronized byte must not wedge the stream permanently."""
     splitter = FrameSplitter()
     raw = _frame(3, 32, 0x01, bytes([1]))
     list(splitter.feed(b"\x00"))
@@ -286,7 +286,7 @@ def test_splitter_survives_a_chunk_boundary_at_every_offset():
 
 
 def test_partial_read_does_not_reframe_a_payload_that_looks_like_a_frame():
-    """While synchronised, a short read must wait rather than hunt forward.
+    """While synchronized, a short read must wait rather than hunt forward.
 
     This outer frame's payload happens to contain the bytes of a complete,
     correctly checksummed inner frame -- payloads are arbitrary bytes, so this

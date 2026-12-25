@@ -93,7 +93,7 @@ class NumberPadDialog(QDialog):
 
     @classmethod
     def get_int(cls, title, value=0, minimum=0, maximum=1_000_000, parent=None):
-        """Show the pad; return the entered int, or None if cancelled."""
+        """Show the pad; return the entered int, or None if canceled."""
         dialog = cls(title, value=value, minimum=minimum, maximum=maximum, parent=parent)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             return dialog.value()

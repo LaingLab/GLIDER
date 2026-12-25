@@ -183,7 +183,7 @@ class DeclarativeDevice(BaseDevice):
         finally:
             self._initialized = False
             # Hold the transfer lock so neither the poll loop nor an action
-            # has an ioctl in flight when the bus closes. Cancelling the poll
+            # has an ioctl in flight when the bus closes. Canceling the poll
             # task while we hold the lock guarantees it is not inside to_thread.
             lock = getattr(self._board, "i2c_lock", None) or self._lock
             async with lock:
@@ -192,7 +192,7 @@ class DeclarativeDevice(BaseDevice):
                     try:
                         await self._poll_task
                     except asyncio.CancelledError:
-                        pass  # expected: we just cancelled it
+                        pass  # expected: we just canceled it
                     self._poll_task = None
                 bus, self._bus = self._bus, None
                 if bus is not None:

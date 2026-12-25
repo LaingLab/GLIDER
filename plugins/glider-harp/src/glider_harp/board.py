@@ -21,7 +21,7 @@ success. The two releases share no API. The check imports a *name* rather than
 the module, because ``harp.protocol`` itself imports fine under either version
 and only the name tells them apart.
 
-**This guard is defence-in-depth, not the first line, and in a real
+**This guard is defense-in-depth, not the first line, and in a real
 mis-resolve it will not be what fires.** ``frames`` does
 ``from harp.protocol import HarpMessage, HarpParseError`` at module level and
 the package ``__init__`` imports ``frames``, so importing *anything* from

@@ -22,8 +22,8 @@ tracking is worst.
 **A keypoint that is not there is an error, not a zero.** Ask for a name the
 track does not carry and this raises. The alternative - scoring an absent
 keypoint as never-in-zone - writes a clean-looking file of zeros, and a
-vocabulary slip like ``centre_body`` for ``body_center`` then reads as an
-animal that never entered the centre.
+vocabulary slip like ``center_body`` for ``body_center`` then reads as an
+animal that never entered the center.
 """
 
 from __future__ import annotations
@@ -52,8 +52,8 @@ __all__ = [
     "zone_output_dir",
 ]
 
-#: Default tracked point. The body centre is the convention for open-field
-#: centre-zone scoring: a nose-based score counts an animal that only peered in.
+#: Default tracked point. The body center is the convention for open-field
+#: center-zone scoring: a nose-based score counts an animal that only peered in.
 DEFAULT_KEYPOINT = "body_center"
 
 #: Default confidence floor. Zero keeps every frame, matching

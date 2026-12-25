@@ -12,7 +12,7 @@ would cost more than it returns. Projection is orthographic: for judging
 whether classes separate, parallel lines staying parallel is more useful
 than perspective foreshortening.
 
-What it is for: seeing whether the behaviours occupy distinct regions. Two
+What it is for: seeing whether the behaviors occupy distinct regions. Two
 classes sitting on top of each other here is the same story the confusion
 matrix tells in numbers, and it is usually visible at a glance long before
 anyone reads a table.
@@ -27,7 +27,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from glider.gui.styles import colors
 
-#: Colour-blind-safe categorical palette (Okabe-Ito), matching the one the
+#: Color-blind-safe categorical palette (Okabe-Ito), matching the one the
 #: report charts use so a class looks the same in both.
 _PALETTE = [
     "#0072B2",
@@ -89,7 +89,7 @@ class EmbeddingView(QWidget):
             coords = np.hstack([coords, np.zeros((len(coords), 3 - coords.shape[1]))])
 
         if labels.ndim != 1 or len(labels) != len(coords):
-            # Misaligned labels would colour points as the wrong behaviour (or
+            # Misaligned labels would color points as the wrong behavior (or
             # raise on every repaint); show nothing rather than a wrong cloud.
             self._coords = self._labels = None
             self._names = []
@@ -108,7 +108,7 @@ class EmbeddingView(QWidget):
         self._coords = coords
         self._labels = labels
         self._method = str(getattr(artifact, "method", "") or "")
-        # Sorted, so a class keeps its colour whatever order the rows arrive
+        # Sorted, so a class keeps its color whatever order the rows arrive
         # in — otherwise the legend means something different every refit.
         self._names = sorted({str(v) for v in labels})
         self._colors = {
@@ -160,14 +160,14 @@ class EmbeddingView(QWidget):
     def _project(self) -> tuple[np.ndarray, np.ndarray]:
         """``(xy, depth)`` in widget pixels, orthographic."""
         pts = self._coords
-        centred = pts - pts.mean(axis=0)
+        centered = pts - pts.mean(axis=0)
 
         cy, sy = np.cos(self._yaw), np.sin(self._yaw)
         cp, sp = np.cos(self._pitch), np.sin(self._pitch)
-        x = centred[:, 0] * cy + centred[:, 2] * sy
-        z = -centred[:, 0] * sy + centred[:, 2] * cy
-        y = centred[:, 1] * cp - z * sp
-        depth = centred[:, 1] * sp + z * cp
+        x = centered[:, 0] * cy + centered[:, 2] * sy
+        z = -centered[:, 0] * sy + centered[:, 2] * cy
+        y = centered[:, 1] * cp - z * sp
+        depth = centered[:, 1] * sp + z * cp
 
         pad = 26
         w, h = max(1, self.width() - 2 * pad), max(1, self.height() - 2 * pad)

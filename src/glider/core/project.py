@@ -5,7 +5,7 @@ CSV". It cannot answer "which mouse is this, and what were they given", because
 nothing on disk records that. Recovering it for one cohort meant correlating
 pose tracks against AnyMaze trajectories; an earlier attempt to infer it from
 distance rank agreed with the truth on 0 of 15 videos and would have
-mislabelled the whole experiment. That is what the manifest is for.
+mislabeled the whole experiment. That is what the manifest is for.
 
 Phase 3 of the project-structure work.
 
@@ -22,7 +22,7 @@ the same mouse is saline on one day and drug on the other, so ``group`` and
 a crossover unrepresentable, and - worse - representable incorrectly.
 
 A manifest is optional throughout. A folder with no ``glider_project.json``
-still loads, with every session anonymous. Refusing to read unlabelled data
+still loads, with every session anonymous. Refusing to read unlabeled data
 would make the tool useless for exactly the cohorts that need it most.
 """
 
@@ -102,7 +102,7 @@ class Provenance:
     pose_model: str = ""
     classifier: str = ""
     thresholds: dict[str, Any] = field(default_factory=dict)
-    analysed_at: str = ""
+    analyzed_at: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {}
@@ -112,8 +112,8 @@ class Provenance:
             data["classifier"] = self.classifier
         if self.thresholds:
             data["thresholds"] = dict(self.thresholds)
-        if self.analysed_at:
-            data["analysed_at"] = self.analysed_at
+        if self.analyzed_at:
+            data["analyzed_at"] = self.analyzed_at
         return data
 
     @classmethod
@@ -126,7 +126,7 @@ class Provenance:
             pose_model=str(data.get("pose_model", "") or ""),
             classifier=str(data.get("classifier", "") or ""),
             thresholds=dict(thresholds) if isinstance(thresholds, dict) else {},
-            analysed_at=str(data.get("analysed_at", "") or ""),
+            analyzed_at=str(data.get("analyzed_at", "") or ""),
         )
 
     def __bool__(self) -> bool:
@@ -408,7 +408,7 @@ class Project:
 
     def sessions_for_subject(self, subject_id: str) -> list[str]:
         """Every recording of one animal, which is what makes a crossover
-        analysable: the day-1 and day-2 rows have to be pairable."""
+        analyzable: the day-1 and day-2 rows have to be pairable."""
         return sorted(k for k, r in self.sessions.items() if r.subject == subject_id)
 
     def set_session(

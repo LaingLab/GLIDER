@@ -1,4 +1,4 @@
-"""Resolve the plugin catalogue from the best source available.
+"""Resolve the plugin catalog from the best source available.
 
 Order is network, then cache, then the copy shipped inside the wheel. Each step
 down is a degradation the user should be able to see, so the resolved result
@@ -21,14 +21,14 @@ DEFAULT_INDEX_URL = "https://raw.githubusercontent.com/LaingLab/glider-plugins/m
 CACHE_FILENAME = "plugin_index.json"
 FETCH_TIMEOUT_SECONDS = 3.0
 
-#: A curated catalogue is kilobytes; a megabyte is generous. Anything larger
+#: A curated catalog is kilobytes; a megabyte is generous. Anything larger
 #: is a misconfigured or hostile server, and buffering it unbounded before
 #: parsing is the wrong response.
 INDEX_MAX_BYTES = 1024 * 1024
 
 
 def _within_cap(data: bytes, cap: int = INDEX_MAX_BYTES) -> bytes:
-    """Pass *data* through, or refuse it as too large to be a catalogue.
+    """Pass *data* through, or refuse it as too large to be a catalog.
 
     Raising makes an oversize body a *failed fetch*: ``resolve`` catches it and
     falls through to cache/bundled, the same as every other malformed-network
@@ -44,7 +44,7 @@ Fetcher = Callable[[str, float], Awaitable[str]]
 
 @dataclass(frozen=True)
 class ResolvedIndex:
-    """A catalogue plus the provenance the window has to display."""
+    """A catalog plus the provenance the window has to display."""
 
     plugins: list[dict[str, Any]] = field(default_factory=list)
     updated: str = ""
@@ -62,7 +62,7 @@ def _parse(text: str) -> ResolvedIndex | None:
     Entries that are not objects are dropped rather than passed on. Every
     consumer downstream reads an entry with ``entry.get(...)``, so a bare string
     in the list would fail somewhere far from here with nothing naming the
-    index. One bad entry costs one row, not the whole catalogue.
+    index. One bad entry costs one row, not the whole catalog.
     """
     try:
         data = json.loads(text)
@@ -96,7 +96,7 @@ async def _default_fetcher(url: str, timeout: float) -> str:
     def _get() -> str:
         with urllib.request.urlopen(url, timeout=timeout) as response:
             # Read one byte past the cap, never the whole body: the cap has to
-            # bound what is buffered, not just what is accepted afterwards.
+            # bound what is buffered, not just what is accepted afterward.
             return _within_cap(response.read(INDEX_MAX_BYTES + 1)).decode("utf-8")
 
     return await asyncio.to_thread(_get)

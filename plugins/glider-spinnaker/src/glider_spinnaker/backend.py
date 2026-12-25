@@ -76,7 +76,7 @@ class SpinnakerBackend:
                     del cam
                 if not serial:
                     continue
-                # Not initialised here: Init is slow and fails on a camera
+                # Not initialized here: Init is slow and fails on a camera
                 # another program holds. The size is read back when it opens.
                 cameras.append(BackendCamera(device_id=serial, name=f"{model} ({serial})"))
         finally:

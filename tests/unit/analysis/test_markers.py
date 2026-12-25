@@ -203,7 +203,7 @@ def test_a_newer_file_is_refused(tmp_path: Path):
         load_markers(path)
 
 
-def test_an_unknown_colour_loads_as_the_default(tmp_path: Path):
+def test_an_unknown_color_loads_as_the_default(tmp_path: Path):
     path = tmp_path / SESSION_FILE
     path.write_text(
         '{"version": 1, "markers": [{"kind": "point", "start_s": 1.0, "color": "teal"}]}'

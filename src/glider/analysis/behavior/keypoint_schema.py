@@ -12,7 +12,7 @@ comes back blank, and nothing raises. So the layout is worth capturing as a
 file you can save, reload, and share, rather than a comma-separated string
 retyped from memory each run.
 
-Positions are normalised 0-1 against a reference figure (x left-to-right,
+Positions are normalized 0-1 against a reference figure (x left-to-right,
 y nose-to-tail). They carry no analytical meaning — nothing downstream reads
 them — but they make a schema self-documenting: you can see at a glance which
 body part index 3 is meant to be.

@@ -89,7 +89,7 @@ def _title(name: str) -> str:
 def metric_catalog(rows: Iterable[dict]) -> list[Metric]:
     """Every metric the rows can answer, in reading order.
 
-    Movement; each behaviour as seconds, as a share of the range and as bouts
+    Movement; each behavior as seconds, as a share of the range and as bouts
     begun in it; each
     zone; grid exploration where an arena was drawn; each device; pup
     retrieval where a session was scored for it;
@@ -268,7 +268,7 @@ def time_bins(start_s: float, end_s: float, bin_s: float) -> list[Epoch]:
     Bin edges sit on whole multiples of ``bin_s`` from zero (flow start, or the
     first video frame), so minute 3 is the same stretch in every export
     whatever span was asked for. The last bin is clipped to ``end_s`` and named
-    for what it covers. Labelled in minutes when the bin is a whole number of
+    for what it covers. Labeled in minutes when the bin is a whole number of
     them, in seconds otherwise.
     """
     if not bin_s > 0 or not end_s > start_s:

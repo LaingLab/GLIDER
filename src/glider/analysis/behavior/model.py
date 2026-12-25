@@ -350,6 +350,6 @@ def _verify_library_versions(recorded: dict[str, str] | None) -> None:
         if saved_mm != cur_mm:
             warnings.warn(
                 f"model was saved with {name}=={saved} but this env has "
-                f"{current}; behaviour may differ",
+                f"{current}; behavior may differ",
                 stacklevel=3,
             )

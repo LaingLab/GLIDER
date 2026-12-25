@@ -215,7 +215,7 @@ class TrackingDataLogger:
 
         Names must be in the model's keypoint output order. Any keypoint
         without a corresponding name (empty list, or a list shorter than the
-        model emits) is labelled with its positional index instead, so the
+        model emits) is labeled with its positional index instead, so the
         data is still recorded — just less legibly.
 
         Call before ``start()``; the names are read per row, but changing them
@@ -301,7 +301,7 @@ class TrackingDataLogger:
         self._flow_anchor = float(timestamp)
 
     def set_calibration(self, calibration: "ArenaCalibration | None") -> None:
-        """Set the arena whose scale converts distances to millimetres.
+        """Set the arena whose scale converts distances to millimeters.
 
         Anything with the same scalar interface works (``is_calibrated``,
         ``pixels_per_mm``, ``calibration_width/height``, ``pixels_to_mm``).

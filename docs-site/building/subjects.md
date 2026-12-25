@@ -20,16 +20,16 @@ every time, by everyone.
 
 !!! info "Case, spacing and accents are all treated as the same term"
     The vocabulary compares terms after trimming spaces, ignoring case, and
-    normalising Unicode. `Control`, `control` and `  CONTROL  ` are one entry,
+    normalizing Unicode. `Control`, `control` and `  CONTROL  ` are one entry,
     and so are the composed and decomposed spellings of an accented strain name
     — which matters when one bench machine is a Mac and another is a PC, since
-    they favour different spellings that look identical on screen. The
+    they favor different spellings that look identical on screen. The
     characters that render as nothing — zero-width spaces, soft hyphens, word
     joiners and the byte-order mark, which spreadsheets, Word and PDFs like to
     smuggle into a copy-paste — are stripped for the same reason: they would
     otherwise give you two rows you cannot tell apart. Characters that do show,
     including a real hyphen, are left alone. The **first** spelling your lab
-    used is the one kept, so your own capitalisation survives.
+    used is the one kept, so your own capitalization survives.
 
 ## Setting up your vocabulary
 
@@ -108,7 +108,7 @@ five of the fields across them:
 | **Sex** | Biological | Dropdown you can also type into |
 
 Every one of them opens on a blank row, so nothing is ever pre-selected for you:
-an animal never ends up quietly labelled with whichever group happens to be
+an animal never ends up quietly labeled with whichever group happens to be
 first in the list.
 
 All five behave the same way. The list you define in Lab Setup is what the

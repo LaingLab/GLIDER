@@ -2,7 +2,7 @@
 
 Sessions down the left (the media pool), the video in the middle, what the
 selected range contains on the right, and the timeline full width below:
-behaviour and hardware as tracks under one playhead. Selecting a range *is* the
+behavior and hardware as tracks under one playhead. Selecting a range *is* the
 analysis -- the inspector fills as soon as the drag ends.
 
 Everything computed lives in Qt-free modules
@@ -111,7 +111,7 @@ from glider.gui.review.timeline import (
     TimelinePanel,
     behavior_order,
     behavior_qcolor,
-    lane_colour,
+    lane_color,
     swatch,
 )
 from glider.gui.review.viewer import TRAIL_DEFAULT_S, KeypointCanvas, Transport
@@ -198,7 +198,7 @@ def _settings() -> QSettings:
 
 
 def _short_path(path: Path, keep: int = 3) -> str:
-    """The tail of a path, enough to recognise a session without filling the row.
+    """The tail of a path, enough to recognize a session without filling the row.
 
     Apply-run outputs are nested several folders deep under a share, and the
     last few components (cohort / session / file) are what tells one animal
@@ -240,7 +240,7 @@ def _unique(ids: list[str]) -> list[str]:
 def _measure_item(text: str) -> QTableWidgetItem:
     """A measured value: monospace, right-aligned.
 
-    These columns are read downward to compare animals, and centred
+    These columns are read downward to compare animals, and centered
     proportional digits put every decimal point in a different place, so the
     column could not be scanned at all. See the type-roles note in
     :mod:`glider.gui.widgets.tool_ui`.
@@ -252,10 +252,10 @@ def _measure_item(text: str) -> QTableWidgetItem:
 
 
 def _behavior_item(name: str, order: list[str]) -> QTableWidgetItem:
-    """A behaviour name carrying the colour of its own band on the timeline.
+    """A behavior name carrying the color of its own band on the timeline.
 
-    The colour comes from the same :func:`behavior_qcolor` the ethogram bar
-    and the annotated video overlay use, so one behaviour is one colour in the
+    The color comes from the same :func:`behavior_qcolor` the ethogram bar
+    and the annotated video overlay use, so one behavior is one color in the
     timeline, in this table, and in the exported MP4. Without the chip the
     table and the bar directly above it share no visual link at all, and
     finding which stripe a row refers to means reading the labels one by one.
@@ -343,10 +343,10 @@ def _cumulative_metric(metric):
 def _zero_fill_across_epochs(rows_by_epoch: dict[str, list[dict]]) -> dict[str, list[dict]]:
     """Zero-fill ``<state>_s`` and ``_bouts`` using the states seen in *any* epoch.
 
-    ``range_rows`` already zero-fills a behaviour some session showed within
+    ``range_rows`` already zero-fills a behavior some session showed within
     that one call's own rows (a measurement, not a gap -- see its comment),
     but the epoch table's catalog is the union of states over every epoch. A
-    behaviour seen only in Stim left every Baseline row without a
+    behavior seen only in Stim left every Baseline row without a
     ``<state>_s`` key at all, so the whole Baseline column read "-" where
     0.00 was the true measurement. ``setdefault`` is idempotent, so mutating
     the cached row lists in place is safe.
@@ -635,7 +635,7 @@ class AnalysisWindow(QMainWindow):
     def _menu_button(self, text: str, items, *, role: str | None = None):
         button = QPushButton(text)
         # One size and one arrow for every top-bar menu (tools.qss). Left to
-        # the role styles, Open was taller than its neighbours and each arrow
+        # the role styles, Open was taller than its neighbors and each arrow
         # sat in its button's bottom-right corner.
         button.setObjectName("ReviewMenu")
         if role is not None:
@@ -929,7 +929,7 @@ class AnalysisWindow(QMainWindow):
         self._bout_filter = QComboBox()
         self._bout_filter.setToolTip(
             "Which bouts the [ and ] keys step between. 'Any change' stops at "
-            "every boundary; a behaviour stops only at the starts of that one."
+            "every boundary; a behavior stops only at the starts of that one."
         )
         self._bout_filter.setMinimumWidth(140)
         slot.addWidget(self._bout_filter)
@@ -1120,7 +1120,7 @@ class AnalysisWindow(QMainWindow):
         for name in self._bar.behavior_order():
             self._bout_filter.addItem(name, name)
         index = self._bout_filter.findData(previous)
-        # A behaviour the new session does not contain falls back to "any"
+        # A behavior the new session does not contain falls back to "any"
         # rather than silently stepping over nothing.
         self._bout_filter.setCurrentIndex(max(0, index))
         self._bout_filter.blockSignals(False)
@@ -1550,7 +1550,7 @@ class AnalysisWindow(QMainWindow):
     def _timeline_for(self, path: Path, view: SessionView):
         """``(timeline, recording)`` for a session.
 
-        A recording folder is its own recording, and its behaviour lanes come
+        A recording folder is its own recording, and its behavior lanes come
         from its tracking (passing ``view`` too would draw them twice). An
         ethogram looks for the recording it was scored from, nearest first.
         """
@@ -1668,7 +1668,7 @@ class AnalysisWindow(QMainWindow):
         self._video_on.setEnabled(has_video)
         self._canvas.set_show_video(has_video and self._video_on.isChecked())
 
-        # A recording's one keypoint is the tracked centre, not a pose.
+        # A recording's one keypoint is the tracked center, not a pose.
         poses = "centroid" if view.keypoint_names == ["centroid"] else "poses"
         if view.xy is None:
             self._session_state.set_state("warn", "No poses")
@@ -2006,7 +2006,7 @@ class AnalysisWindow(QMainWindow):
         self._refresh_retrieval()
 
     def _run_zone_dialog(self, frame, config):
-        """The zone editor on *frame*: the edited *config*, or None if cancelled."""
+        """The zone editor on *frame*: the edited *config*, or None if canceled."""
         from glider.gui.dialogs.zone_dialog import ZoneDialog
 
         dialog = ZoneDialog(
@@ -2061,7 +2061,7 @@ class AnalysisWindow(QMainWindow):
         t = math.floor(self._frame / self._view.fps * 1000.0) / 1000.0
         current = state.setup.nest_at(t)
         # The dialog edits its config in place: hand it a copy, so a
-        # cancelled edit leaves the saved outline as it was.
+        # canceled edit leaves the saved outline as it was.
         config = ZoneConfiguration(
             zones=[Zone.from_dict(current.zone.to_dict())] if current else []
         )
@@ -2190,7 +2190,7 @@ class AnalysisWindow(QMainWindow):
             )
 
     def _run_protocol_dialog(self, protocol: RetrievalProtocol, keypoints: list[str]):
-        """The protocol as edited, or None if cancelled."""
+        """The protocol as edited, or None if canceled."""
         from glider.gui.review.protocol_dialog import ProtocolDialog
 
         dialog = ProtocolDialog(protocol, keypoints, self._retrieval_folder(), parent=self)
@@ -2409,9 +2409,11 @@ class AnalysisWindow(QMainWindow):
         return "nose" if "nose" in names else CENTROID
 
     def _object_target(self) -> str:
-        """What the overlay measures to: ``centre`` or ``edge`` (the default)."""
+        """What the overlay measures to: ``center`` or ``edge`` (the default)."""
         saved = _settings().value("review/object_target", "edge", type=str)
-        return saved if saved in ("centre", "edge") else "edge"
+        if saved == "centre":  # written before the spelling changed
+            saved = "center"
+        return saved if saved in ("center", "edge") else "edge"
 
     def _set_object_point(self, point: str) -> None:
         if self._view is None:
@@ -2447,7 +2449,7 @@ class AnalysisWindow(QMainWindow):
         self._canvas.set_object_distance(track, self._object_target())
         self._transport.object_distance_on.setToolTip(
             f"Line and distance from {describe_point(point)} to each object's "
-            f"{'nearest edge' if self._object_target() == 'edge' else 'centre'}. "
+            f"{'nearest edge' if self._object_target() == 'edge' else 'center'}. "
             "Overlays ▸ Object distance from chooses both."
         )
 
@@ -2469,7 +2471,7 @@ class AnalysisWindow(QMainWindow):
         note = menu.addAction("Measured to")
         note.setEnabled(False)
         target = self._object_target()
-        for label, value in (("Nearest edge of the box", "edge"), ("Object centre", "centre")):
+        for label, value in (("Nearest edge of the box", "edge"), ("Object center", "center")):
             action = menu.addAction(label, lambda v=value: self._set_object_target(v))
             action.setCheckable(True)
             action.setChecked(value == target)
@@ -2841,7 +2843,7 @@ class AnalysisWindow(QMainWindow):
                 text, active = describe_value(lane, ms)
                 if active:
                     label = lane.label if is_binary(lane) else f"{lane.label} {text}"
-                    chips.append((label, lane_colour(lane)))
+                    chips.append((label, lane_color(lane)))
         return chips + self._retrieval_chips()
 
     def _retrieval_chips(self) -> list:
@@ -3036,7 +3038,7 @@ class AnalysisWindow(QMainWindow):
                 id=m.id,
                 kind=m.kind,
                 name=m.name,
-                colour=swatch(m.color),
+                color=swatch(m.color),
                 scope=m.scope,
                 time=(
                     f"{format_seconds(m.start_s)} – {format_seconds(m.end_s)}"
@@ -3371,7 +3373,7 @@ class AnalysisWindow(QMainWindow):
             timeline.lanes, self._bar.axis_of_frame(start), self._bar.axis_of_frame(end + 1)
         )
         self._inspector.set_hardware(
-            [(s.label, describe_summary(s), lane_colour(by_key[s.key])) for s in summaries]
+            [(s.label, describe_summary(s), lane_color(by_key[s.key])) for s in summaries]
         )
 
     def _draw_zones(self) -> None:
@@ -3481,7 +3483,7 @@ class AnalysisWindow(QMainWindow):
             f"{result.cells_visited} / {result.cells}",
             f"{100.0 * result.fraction:.0f}",
             "—" if result.full_coverage_s is None else f"{result.full_coverage_s:.1f}",
-            f"Arena from {source.name}. A cell counts once the body centre enters it.",
+            f"Arena from {source.name}. A cell counts once the body center enters it.",
         )
         self._canvas.set_visited(result.visited)
 
@@ -3703,7 +3705,7 @@ class AnalysisWindow(QMainWindow):
         if self._has_analysis(ANALYSIS_PUP_RETRIEVAL):
             self._score_cohort()  # each row's retrieval columns need its score
         rows = [self._session_row(i, start_s, end_s) for i in range(len(self._cohort))]
-        # An animal that never showed a behaviour in the range showed it for
+        # An animal that never showed a behavior in the range showed it for
         # 0 s: a measurement, not a gap.
         states = sorted({s for row in rows for s in row.get("_states", ())})
         for row in rows:
@@ -3881,7 +3883,7 @@ class AnalysisWindow(QMainWindow):
     def _scored_for_export(self, title: str):
         """Ask for a folder; then it, each scored pup session by index, and what was skipped.
 
-        None when the dialog is cancelled or nothing is scored. A session with
+        None when the dialog is canceled or nothing is scored. A session with
         no pups is not a retrieval session and is left out silently; one that
         has pups but no score is named in the status line with its reason.
         """
@@ -4101,7 +4103,7 @@ class AnalysisWindow(QMainWindow):
         return min(s for s, _ in spans), max(e for _, e in spans)
 
     def _run_bins_dialog(self, minutes: float, *, has_selection: bool):
-        """``(bin_s, whole_session, shape)`` as chosen, or None if cancelled.
+        """``(bin_s, whole_session, shape)`` as chosen, or None if canceled.
 
         ``shape`` is ``"tidy"``, ``"wide"``, or ``"sheets"`` for a workbook
         with a sheet per measure; the tick is remembered.
@@ -4354,7 +4356,7 @@ class AnalysisWindow(QMainWindow):
             movement = "distance unavailable (no calibration for this session)"
         else:
             movement = (
-                f"{stats.distance_cm:.1f} cm travelled, "
+                f"{stats.distance_cm:.1f} cm traveled, "
                 f"mean {stats.mean_speed_cm_s:.2f} cm/s, peak {stats.peak_speed_cm_s:.2f} cm/s"
             )
         if stats.freeze_threshold is None:
@@ -4373,7 +4375,7 @@ class AnalysisWindow(QMainWindow):
         # The bar's own pooled order, not one re-derived from the ethogram
         # alone -- so a row's chip really is that row's stripe. With a
         # tracking lane in the timeline the two orders differ, and the table
-        # and the bar directly above it then disagreed on every colour.
+        # and the bar directly above it then disagreed on every color.
         order = self._bar.behavior_order()
         for r, (_, row) in enumerate(rows.iterrows()):
             values = [

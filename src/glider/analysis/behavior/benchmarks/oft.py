@@ -32,7 +32,7 @@ three behaviors above. The raw dataset is not vendored here — point
 
 Column names and the seconds-vs-frames time unit are the two things most likely
 to vary between Sturman exports and DLC2action's per-video split; both are
-tolerant / parameterised so a different export only needs the right arguments,
+tolerant / parameterized so a different export only needs the right arguments,
 not a code change.
 """
 
@@ -56,7 +56,8 @@ logger = logging.getLogger(__name__)
 # --- Sturman OFT constants ----------------------------------------------------
 
 OFT_FPS = 25.0
-# Static arena fiducials tracked alongside the mouse; not body parts.
+# Static arena fiducials tracked alongside the mouse; not body parts. "centre" is
+# the published dataset's own spelling, so it has to stay as it is.
 OFT_ARENA_MARKERS: frozenset[str] = frozenset({"tl", "tr", "br", "bl", "centre"})
 # The three mutually-exclusive OFT behaviors (canonical casing).
 OFT_BEHAVIORS: tuple[str, ...] = ("Grooming", "Supported", "Unsupported")
@@ -132,7 +133,7 @@ def resolve_body_axis(pose: PoseData, names: tuple[str, str] = OFT_BODY_AXIS) ->
 def oft_feature_spec(pose: PoseData, names: tuple[str, str] = OFT_BODY_AXIS) -> FeatureSpec:
     """Build a :class:`FeatureSpec` with the OFT body axis resolved for ``pose``.
 
-    Pass the result to ``train_model(spec=...)`` so pairwise distances normalise
+    Pass the result to ``train_model(spec=...)`` so pairwise distances normalize
     by the animal's nose→tailbase length rather than a default index guess.
     """
     return FeatureSpec(body_axis=resolve_body_axis(pose, names))
@@ -166,7 +167,7 @@ def _resolve_col(df: pd.DataFrame, aliases: Sequence[str]) -> str | None:
 
 
 def _video_key(name: object) -> str:
-    """Normalise a filename / link value to a bare video stem for matching."""
+    """Normalize a filename / link value to a bare video stem for matching."""
     stem = Path(str(name)).name
     stem = re.sub(r"\.csv$", "", stem, flags=re.IGNORECASE)
     stem = _DLC_SUFFIX.sub("", stem)
@@ -193,9 +194,9 @@ def episodes_for_video(
 ) -> list[tuple[str, float, float]]:
     """Extract ``(behavior_type, from, to)`` rows, optionally filtered to one video.
 
-    ``video_key`` is a normalised stem (see :func:`_video_key`); rows whose
-    video-link column normalises to it are kept. When ``video_key`` is ``None``
-    (or the table has no recognisable link column) every row is returned — the
+    ``video_key`` is a normalized stem (see :func:`_video_key`); rows whose
+    video-link column normalizes to it are kept. When ``video_key`` is ``None``
+    (or the table has no recognizable link column) every row is returned — the
     single-video-file case.
 
     ``experimenter`` restricts to one annotator (case-insensitive). When a video
@@ -271,7 +272,7 @@ def labels_to_store(
     ``time_unit`` is ``"seconds"`` (Sturman raw export; ``from``/``to`` are
     multiplied by ``fps``) or ``"frames"`` (already frame indices). Episode
     ``type`` values are matched to ``behaviors`` case-insensitively and
-    normalised to the canonical casing; unrecognised types are skipped. When
+    normalized to the canonical casing; unrecognized types are skipped. When
     ``n_frames`` is given, zones are clamped to ``[0, n_frames)`` and zones that
     start past the end are dropped. Same-behavior overlaps are coalesced (the
     store forbids them); cross-behavior overlap can't occur for the mutually

@@ -276,7 +276,7 @@ class ClockWait:
     """A wait on the flow clock. Await it for the time it fired.
 
     Awaiting returns the clock time at which the timing thread fired, or None
-    if :meth:`cancel` ended the wait first. Cancelling the awaiting task also
+    if :meth:`cancel` ended the wait first. Canceling the awaiting task also
     withdraws the deadline. Create, await and cancel it on the same event loop.
     """
 

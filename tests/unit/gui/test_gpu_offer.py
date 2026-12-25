@@ -92,7 +92,7 @@ def test_waits_for_the_welcome_instead_of_stacking_on_it(window, tmp_path, answe
 
 
 def test_no_tool_card_links_out_to_ultralytics_platform(window):
-    """Pose models are labelled in the Animal Annotator now, not on a website."""
+    """Pose models are labeled in the Animal Annotator now, not on a website."""
     window._create_tools_page()
     keys = {card.key for card in window._tools_page.cards()}
 

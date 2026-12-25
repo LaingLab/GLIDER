@@ -81,7 +81,7 @@ export const Splash = () => {
           fontWeight: 700,
           fontSize: 180,
           letterSpacing: 28,
-          paddingLeft: 28, // balance trailing letter-spacing so it centres
+          paddingLeft: 28, // balance trailing letter-spacing so it centers
           color: '#f2f2f2',
           clipPath: `inset(0 ${Math.max(0, width - bodyX)}px 0 0)`,
         }}
@@ -96,7 +96,7 @@ export const Splash = () => {
           left: bodyX - GLIDER_W * BODY_X,
           top: textCy - GLIDER_H * BODY_Y + bob,
           transform: `rotate(${tilt}deg)`,
-          // A halo in the card colour keeps the white mouse legible over the white letters.
+          // A halo in the card color keeps the white mouse legible over the white letters.
           filter: `drop-shadow(0 0 2px ${BG}) drop-shadow(0 0 3px ${BG}) drop-shadow(0 0 4px ${BG})`,
           transformOrigin: `${BODY_X * 100}% ${BODY_Y * 100}%`,
         }}

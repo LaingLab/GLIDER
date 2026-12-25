@@ -6,7 +6,7 @@ operator view swaps the whole frame away. That is what lets
 ``_hide_builder_docks`` / ``_show_builder_docks`` / ``_BUILDER_DOCK_ATTRS`` be
 deleted rather than ported. ``test_builder_dock_workaround_is_gone`` and
 ``test_nothing_lingers_over_the_operator_view`` are a pair: the first asserts
-the workaround is absent, the second asserts the behaviour it used to buy is
+the workaround is absent, the second asserts the behavior it used to buy is
 still there. Either one alone would let the bug back in.
 
 Every window here is ``show()``n before anything is asserted about it, and the
@@ -78,7 +78,7 @@ class _FakeBoard:
 # The first launch on a machine is the one path no saved geometry can rescue:
 # ``AppShell.restore_layout`` clamps what it reads back, but there is nothing
 # to read until a close has written one, so a fresh install got the configured
-# 1400x900 applied raw. On a narrower display the OS centres that, the left
+# 1400x900 applied raw. On a narrower display the OS centers that, the left
 # edge lands at a negative x, and the Builder's first panel tab goes off the
 # side of the screen.
 
@@ -106,9 +106,9 @@ def test_builder_page_is_the_shell(qtbot, main_window_factory):
     assert window._stack.currentWidget() is window._builder_view
 
 
-def test_centre_is_the_graph(qtbot, main_window_factory):
+def test_center_is_the_graph(qtbot, main_window_factory):
     window = _builder(main_window_factory)
-    assert window._builder_view.centre is window._graph_view
+    assert window._builder_view.center is window._graph_view
     assert window._graph_view.isVisible()
 
 
@@ -515,7 +515,7 @@ def test_the_raw_board_state_survives_the_mapping(
     """Connecting and Reconnecting are both amber, and they are not the same
     thing: one is a handshake in flight, the other a board that has already
     dropped mid-recording. The tooltip is where that distinction lives -- and
-    ``warn`` is our word for the colour, not the board's word for itself."""
+    ``warn`` is our word for the color, not the board's word for itself."""
     window = _builder(main_window_factory)
     window._core.hardware_manager._boards["uno_1"] = _FakeBoard("Arduino Uno", board_state)
     window._refresh_strip_devices()
@@ -536,7 +536,7 @@ def test_the_raw_board_state_survives_the_mapping(
     ],
 )
 def test_only_a_connected_board_is_ever_green(qtbot, main_window_factory, board_state, expected):
-    """Painting `reconnecting` green is the one behaviour that would make the
+    """Painting `reconnecting` green is the one behavior that would make the
     strip actively harmful, so every state is pinned, not just the happy one."""
     window = _builder(main_window_factory)
     window._core.hardware_manager._boards["a"] = _FakeBoard("Board", board_state)
@@ -548,8 +548,8 @@ def test_only_a_connected_board_is_ever_green(qtbot, main_window_factory, board_
         assert dot.property("state") != "ok"
 
 
-def test_an_unrecognised_board_state_is_neutral_not_green(qtbot, main_window_factory):
-    """Driver vocabularies widen; the strip must not guess in their favour."""
+def test_an_unrecognized_board_state_is_neutral_not_green(qtbot, main_window_factory):
+    """Driver vocabularies widen; the strip must not guess in their favor."""
     window = _builder(main_window_factory)
     window._core.hardware_manager._boards["a"] = _FakeBoard("Board", "calibrating")
     window._refresh_strip_devices()
@@ -705,7 +705,7 @@ def test_a_device_link_change_repaints_the_tree_and_regates_the_controls(
 
     HardwarePanel.refresh_tree runs only from a user action, so the documented
     "the row moves to Disconnected" was not delivered; and the Device Control
-    panel's greyed-button guard was evaluated only at device-selection time, so
+    panel's grayed-button guard was evaluated only at device-selection time, so
     a drop while the panel was open left every button live.
     """
     window = _builder(main_window_factory)

@@ -30,7 +30,7 @@ save-as. Two properties matter and are easy to lose:
 * **Order is most-recent-first with no duplicates**, so re-opening the same
   experiment moves it to the top rather than adding a second row.
 
-**No colour is set from Python here**, following the rest of ``shell/``: every
+**No color is set from Python here**, following the rest of ``shell/``: every
 part carries an ``objectName`` and ``desktop.qss`` owns the appearance.
 """
 

@@ -74,7 +74,7 @@ class TestStatus:
         table.update_status("cam_9", fps=30.0, queue_depth=0, dropped=0, recording=True)
         assert table.rowCount() == 1
 
-    def test_any_flagged_summarises_the_whole_rig(self, table):
+    def test_any_flagged_summarizes_the_whole_rig(self, table):
         table.set_cameras(["cam_0", "cam_1"])
         table.update_status("cam_0", fps=30.0, queue_depth=0, dropped=0, recording=True)
         assert not table.any_flagged()

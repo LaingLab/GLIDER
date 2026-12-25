@@ -25,7 +25,7 @@ def no_inherited_env(monkeypatch):
 
 @pytest.fixture
 def registered_plugin(monkeypatch):
-    """Register this plugin's converter, and unregister afterwards.
+    """Register this plugin's converter, and unregister afterward.
 
     Ask for it when the test is about what core does with the converter rather
     than about the converter itself. ``monkeypatch.setitem`` restores the

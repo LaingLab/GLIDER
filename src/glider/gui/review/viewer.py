@@ -1,7 +1,7 @@
 """The viewer: the session's video with poses, zones and a HUD over it.
 
 The canvas draws poses over the video frame and the heads-up display names
-what is happening on this frame -- the behaviour, and which outputs the rig is
+what is happening on this frame -- the behavior, and which outputs the rig is
 driving -- so scrubbing reads like watching the session back with its
 annotations on.
 """
@@ -57,8 +57,8 @@ logger = logging.getLogger(__name__)
 TRAIL_DEFAULT_S = 5.0
 
 # The mouse skeleton the lab's pose models share: head and flanks to the body
-# centre, ears to the nose. Any spelling of the centre the pipeline accepts.
-_CENTRES = ("center", "center_body", "body_center", "centroid")
+# center, ears to the nose. Any spelling of the center the pipeline accepts.
+_CENTERS = ("center", "center_body", "body_center", "centroid")
 _MOUSE_EDGES = (
     ("nose", "{c}"),
     ("l_ear", "nose"),
@@ -82,9 +82,9 @@ def default_pairs(names: list[str]) -> list[tuple[int, int]]:
     usually a chain along the body.
     """
     index = {name.lower(): i for i, name in enumerate(names)}
-    centre = next((c for c in _CENTRES if c in index), None)
-    if centre is not None:
-        edges = [(a, b.format(c=centre)) for a, b in _MOUSE_EDGES]
+    center = next((c for c in _CENTERS if c in index), None)
+    if center is not None:
+        edges = [(a, b.format(c=center)) for a, b in _MOUSE_EDGES]
         found = [(index[a], index[b]) for a, b in edges if a in index and b in index]
         if len(found) >= 2:
             return found
@@ -141,7 +141,7 @@ class KeypointCanvas(QWidget):
         self._show_zones = True
         self._show_hud = True
         self._hud: tuple[tuple[str, QColor] | None, list[tuple[str, QColor]]] | None = None
-        self._hud_samples: list[str] = []  # what sizes the behaviour chip
+        self._hud_samples: list[str] = []  # what sizes the behavior chip
         # Pup retrieval: the tracks, the score (None until scored) and the
         # nest in force on a frame (frame -> Zone or None).
         self._pups = None
@@ -228,18 +228,18 @@ class KeypointCanvas(QWidget):
         if peak <= 0:
             self.update()
             return
-        # Normalised to its own peak, so a short window is still readable;
+        # Normalized to its own peak, so a short window is still readable;
         # this is a picture of where time went, not an absolute count.
-        normalised = np.clip(grid / peak, 0.0, 1.0)
-        nx, ny = normalised.shape
+        normalized = np.clip(grid / peak, 0.0, 1.0)
+        nx, ny = normalized.shape
         rgba = np.zeros((ny, nx, 4), dtype=np.uint8)
         accent = QColor(colors.ACCENT)
         rgba[..., 0] = accent.red()
         rgba[..., 1] = accent.green()
         rgba[..., 2] = accent.blue()
         # Transposed because histogram2d's first axis is x and an image's is y.
-        alpha = (np.sqrt(normalised.T) * 210).astype(np.uint8)
-        alpha[normalised.T <= 0] = 0  # never-visited cells stay clear
+        alpha = (np.sqrt(normalized.T) * 210).astype(np.uint8)
+        alpha[normalized.T <= 0] = 0  # never-visited cells stay clear
         rgba[..., 3] = alpha
         self._heatmap = QImage(rgba.tobytes(), nx, ny, 4 * nx, QImage.Format.Format_RGBA8888).copy()
         self.update()
@@ -287,7 +287,7 @@ class KeypointCanvas(QWidget):
                 return None
             self._reader = reader
         # A live recording's tracking counts frames from 1 and its video from
-        # 0; without the offset every frame shows its neighbour.
+        # 0; without the offset every frame shows its neighbor.
         video_index = index - self._view.first_video_frame
         if video_index < 0:
             return None
@@ -414,7 +414,7 @@ class KeypointCanvas(QWidget):
                     if not np.isfinite(point).all():
                         continue
                     # Keyed on the keypoint list, so seven body parts get seven
-                    # different colours rather than whatever a hash of each name
+                    # different colors rather than whatever a hash of each name
                     # happened to pick.
                     painter.setBrush(
                         QBrush(behavior_qcolor(names[i] if i < len(names) else str(i), names))
@@ -445,9 +445,9 @@ class KeypointCanvas(QWidget):
             self._paint_hud(painter)
 
     def _paint_zones(self, painter, arena: QRectF) -> None:
-        """Outline each zone in the colour the live overlay draws it in.
+        """Outline each zone in the color the live overlay draws it in.
 
-        Zone geometry is normalised, so it maps onto whatever rectangle the
+        Zone geometry is normalized, so it maps onto whatever rectangle the
         arena occupies on screen without knowing the resolution.
         """
         if self._zones is None:
@@ -459,9 +459,9 @@ class KeypointCanvas(QWidget):
     def _paint_arena(self, painter, arena: QRectF) -> None:
         """The drawn floor, its grid, and the grid cells the range visited.
 
-        The arena is stored normalised, like the zones, so it maps onto the
+        The arena is stored normalized, like the zones, so it maps onto the
         on-screen rectangle directly. The grid lives on the floor, in
-        centimetres, so under a tilted camera its far cells are drawn smaller.
+        centimeters, so under a tilted camera its far cells are drawn smaller.
         """
         from glider.analysis.behavior import exploration
 
@@ -471,7 +471,7 @@ class KeypointCanvas(QWidget):
                 for x, y in points
             ]
 
-        colour = QColor(colors.SUCCESS)
+        color = QColor(colors.SUCCESS)
         try:
             width, height = self._view.resolution
             outline = [(x / width, y / height) for x, y in self._arena.outline(width, height)]
@@ -484,24 +484,24 @@ class KeypointCanvas(QWidget):
                 painter.save()
                 painter.setClipPath(floor)
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(colors.qcolor_with_alpha(colour, 0.18))
+                painter.setBrush(colors.qcolor_with_alpha(color, 0.18))
                 for row, col in zip(*np.nonzero(self._visited), strict=True):
                     cell = exploration.cell_polygon(self._arena, n, int(col), int(row))
                     painter.drawPolygon(QPolygonF(to_widget(cell)))
                 painter.restore()
             if n >= 2:
-                painter.setPen(QPen(colors.qcolor_with_alpha(colour, 0.9), 1.5))
+                painter.setPen(QPen(colors.qcolor_with_alpha(color, 0.9), 1.5))
                 for line in exploration.grid_segments(self._arena, n):
                     painter.drawPolyline(QPolygonF(to_widget(line)))
         except ValueError:  # a degenerate arena: nothing sensible to draw
             return
-        painter.setPen(QPen(colour, 2))
+        painter.setPen(QPen(color, 2))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPolygon(QPolygonF(to_widget(outline)))
 
     @staticmethod
     def _paint_zone_shape(painter, arena: QRectF, zone, pen: QPen) -> None:
-        """One zone's outline, its normalised vertices mapped onto *arena*."""
+        """One zone's outline, its normalized vertices mapped onto *arena*."""
         if not zone.vertices:
             return
         painter.setPen(pen)
@@ -522,7 +522,7 @@ class KeypointCanvas(QWidget):
             painter.drawPolygon(QPolygonF(points))
 
     @staticmethod
-    def _paint_label(painter, at: QPointF, text: str, colour: QColor) -> None:
+    def _paint_label(painter, at: QPointF, text: str, color: QColor) -> None:
         """Text with a dark edge: it is drawn over video, which may be white."""
         path = QPainterPath()
         path.addText(at, painter.font(), text)
@@ -531,7 +531,7 @@ class KeypointCanvas(QWidget):
         painter.setPen(edge)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(path)
-        painter.fillPath(path, colour)
+        painter.fillPath(path, color)
 
     def _paint_objects(self, painter, to_widget) -> None:
         """Each tracked object's box, or its point where no box was kept, named.
@@ -546,23 +546,23 @@ class KeypointCanvas(QWidget):
             point, box = track.at(self._frame)
             if point is None:
                 continue
-            colour = QColor(colors.OBJECTS[i % len(colors.OBJECTS)])
+            color = QColor(colors.OBJECTS[i % len(colors.OBJECTS)])
             painter.setBrush(Qt.BrushStyle.NoBrush)
             if box is not None:
                 rect = QRectF(to_widget(box[:2]), to_widget(box[2:])).normalized()
-                painter.setPen(QPen(colour, 2, Qt.PenStyle.DashLine))
+                painter.setPen(QPen(color, 2, Qt.PenStyle.DashLine))
                 painter.drawRect(rect)
                 at = rect.topLeft() + QPointF(4, -6)
             else:
                 at = to_widget(point) + QPointF(10, -8)
             painter.setPen(QPen(QColor(colors.CANVAS), 1))
-            painter.setBrush(QBrush(colour))
+            painter.setBrush(QBrush(color))
             painter.drawEllipse(to_widget(point), 4, 4)
-            self._paint_label(painter, at, track.name, colour)
+            self._paint_label(painter, at, track.name, color)
 
     def set_object_distance(self, body, target: str = "edge") -> None:
         """Measure from *body* -- ``(n_frames, 2)`` px, or None for nothing --
-        to each object's ``"centre"`` or nearest ``"edge"``."""
+        to each object's ``"center"`` or nearest ``"edge"``."""
         self._object_body = None if body is None else np.asarray(body, dtype=float)
         self._object_target = target
         self.update()
@@ -575,7 +575,7 @@ class KeypointCanvas(QWidget):
         """``(name, from, to, distance)`` per object on *frame*, distance in px.
 
         What the overlay draws, as numbers: the body point, the point it is
-        measured to (the object's centre, or the nearest point of its box --
+        measured to (the object's center, or the nearest point of its box --
         the body point itself while inside), and the length between them.
         """
         from glider.analysis.behavior.object_distance import nearest_on_box
@@ -601,24 +601,24 @@ class KeypointCanvas(QWidget):
     def _paint_object_distance(self, painter, to_widget) -> None:
         """A dotted line from the body point to each object, its length beside it.
 
-        In centimetres where the session has a scale, pixels otherwise. While
+        In centimeters where the session has a scale, pixels otherwise. While
         the point is inside the box the edge distance is 0 and there is no
         line to draw, so the label alone says so, at the body point.
         """
         px_per_mm = self._view.px_per_mm
         for i, (name, start, end, px) in enumerate(self.object_distance_at(self._frame)):
-            colour = QColor(colors.OBJECTS[i % len(colors.OBJECTS)])
+            color = QColor(colors.OBJECTS[i % len(colors.OBJECTS)])
             a, b = to_widget(start), to_widget(end)
-            pen = QPen(colour, 1.5, Qt.PenStyle.DotLine)
+            pen = QPen(color, 1.5, Qt.PenStyle.DotLine)
             painter.setPen(pen)
             if px > 0:
                 painter.drawLine(a, b)
-                painter.setBrush(QBrush(colour))
+                painter.setBrush(QBrush(color))
                 painter.drawEllipse(b, 3, 3)
             text = f"{px / px_per_mm / 10:.1f} cm" if px_per_mm else f"{px:.0f} px"
             if px == 0:
                 text = f"on {name}"
-            self._paint_label(painter, (a + b) / 2 + QPointF(6, -6), text, colour)
+            self._paint_label(painter, (a + b) / 2 + QPointF(6, -6), text, color)
 
     def set_show_objects(self, enabled: bool) -> None:
         self._show_objects = bool(enabled)
@@ -637,8 +637,8 @@ class KeypointCanvas(QWidget):
             self._paint_zone_shape(
                 painter, arena, zone, QPen(QColor(colors.NEST), 2, Qt.PenStyle.DashLine)
             )
-        pup_colour = QColor(colors.PUP)
-        fill = colors.qcolor_with_alpha(pup_colour, 0.55)
+        pup_color = QColor(colors.PUP)
+        fill = colors.qcolor_with_alpha(pup_color, 0.55)
         font = painter.font()
         font.setBold(True)
         painter.setFont(font)
@@ -646,7 +646,7 @@ class KeypointCanvas(QWidget):
             outline = self._pups.outline_for(k, f)
             if outline is None:
                 continue
-            painter.setPen(QPen(pup_colour, 1.5))
+            painter.setPen(QPen(pup_color, 1.5))
             painter.setBrush(fill)
             painter.drawPolygon(QPolygonF([to_widget(p) for p in outline]))
             self._paint_label(
@@ -803,13 +803,13 @@ class KeypointCanvas(QWidget):
         self.update()
 
     def set_hud(self, behavior, chips) -> None:
-        """What this frame is: ``(text, colour)`` for the behaviour, and a chip
-        per active output as ``(text, colour)``."""
+        """What this frame is: ``(text, color)`` for the behavior, and a chip
+        per active output as ``(text, color)``."""
         self._hud = (behavior, list(chips))
         self.update()
 
     def set_hud_names(self, names) -> None:
-        """The behaviours this session can show; they fix the behaviour chip's width.
+        """The behaviors this session can show; they fix the behavior chip's width.
 
         Sized to the widest name with a long "seconds in", so the chip holds
         still while scrubbing instead of twitching with every digit.
@@ -817,8 +817,8 @@ class KeypointCanvas(QWidget):
         self._hud_samples = [f"{name}  000.00 s in" for name in names]
         self.update()
 
-    def behaviour_chip_rect(self, text: str) -> QRectF:
-        """Where the behaviour chip showing ``text`` is drawn."""
+    def behavior_chip_rect(self, text: str) -> QRectF:
+        """Where the behavior chip showing ``text`` is drawn."""
         return self._chip_rect(12.0, 10.0, text, right=False, large=True)
 
     def set_show_hud(self, enabled: bool) -> None:
@@ -837,8 +837,8 @@ class KeypointCanvas(QWidget):
             # The one thing a reviewer reads while scrubbing, so it is set large.
             self._chip(painter, 12.0, 10.0, *behavior, right=False, large=True)
         y = 10.0
-        for text, colour in chips[: self._MAX_CHIPS]:
-            self._chip(painter, self._size()[0] - 12.0, y, text, colour, right=True)
+        for text, color in chips[: self._MAX_CHIPS]:
+            self._chip(painter, self._size()[0] - 12.0, y, text, color, right=True)
             y += 24
         if len(chips) > self._MAX_CHIPS:
             extra = f"+{len(chips) - self._MAX_CHIPS}"
@@ -855,16 +855,16 @@ class KeypointCanvas(QWidget):
         return font
 
     def _chip_rect(self, x, y, text, *, right, large) -> QRectF:
-        height = BEHAVIOUR_CHIP_H if large else CHIP_H
+        height = BEHAVIOR_CHIP_H if large else CHIP_H
         pad, dot = height / 2, height / 5
         metrics = QFontMetricsF(self._chip_font(large))
-        # The behaviour chip is as wide as the session's widest behaviour, so
+        # The behavior chip is as wide as the session's widest behavior, so
         # its edge stays put as the label and the seconds change under it.
         samples = [text, *self._hud_samples] if large else [text]
         width = max(metrics.horizontalAdvance(t) for t in samples) + pad + dot + 8 + pad * 0.8
         return QRectF(x - width if right else x, y, width, height)
 
-    def _chip(self, painter, x, y, text, colour, *, right, large=False) -> None:
+    def _chip(self, painter, x, y, text, color, *, right, large=False) -> None:
         rect = self._chip_rect(x, y, text, right=right, large=large)
         pad, dot = rect.height() / 2, rect.height() / 5
         text_left = pad + dot + 8
@@ -873,7 +873,7 @@ class KeypointCanvas(QWidget):
         painter.setBrush(colors.qcolor_with_alpha(QColor(colors.CANVAS), 0.78))
         painter.drawRoundedRect(rect, pad, pad)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(colour)
+        painter.setBrush(color)
         painter.drawEllipse(QPointF(rect.left() + pad, rect.top() + pad), dot, dot)
         painter.setPen(QColor(colors.TEXT_PRIMARY))
         painter.drawText(
@@ -883,9 +883,9 @@ class KeypointCanvas(QWidget):
         )
 
 
-#: Heights of the HUD chips: the behaviour chip top-left, the output chips top-right.
+#: Heights of the HUD chips: the behavior chip top-left, the output chips top-right.
 CHIP_H = 22.0
-BEHAVIOUR_CHIP_H = 36.0
+BEHAVIOR_CHIP_H = 36.0
 
 #: Transport glyphs are Lucide (``gui/styles/icons/lucide/``, ISC).
 _ICON_SIZE = QSize(18, 18)
@@ -975,7 +975,7 @@ class Transport(QFrame):
         self.arena_on = overlay(
             "Arena", "Outline the drawn arena floor and its exploration grid", True
         )
-        self.hud_on = overlay("HUD", "Name the behaviour and active outputs on each frame", True)
+        self.hud_on = overlay("HUD", "Name the behavior and active outputs on each frame", True)
         self.distances_on = overlay(
             "Distances", "Label keypoint pairs with their distance in video pixels", False
         )
@@ -996,11 +996,11 @@ class Transport(QFrame):
         self.point_menu = self.overlays_menu.addMenu("Measured from")
         self.point_menu.menuAction().setToolTip("The keypoints the heatmap and zones use")
         self.point_menu.setToolTipsVisible(True)
-        # Filled by the window: the session's keypoints, and centre or edge.
+        # Filled by the window: the session's keypoints, and center or edge.
         self.object_menu = self.overlays_menu.addMenu("Object distance from")
         self.object_menu.menuAction().setToolTip(
             "The body point object distances are measured from, and to the "
-            "object's centre or its box's nearest edge"
+            "object's center or its box's nearest edge"
         )
         row.addWidget(self.overlays_btn)
         self.rate = QLabel("1×")

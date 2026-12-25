@@ -98,7 +98,7 @@ def test_classifier_writes_smoothed_ethogram(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# Offline centred vote
+# Offline centered vote
 #
 # The live smoother is causal because a live overlay has no choice. Scoring a
 # recording does: the frames after each one are already on disk. Refusing to
@@ -108,7 +108,7 @@ def test_classifier_writes_smoothed_ethogram(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_centred_window_one_is_passthrough():
+def test_centered_window_one_is_passthrough():
     from glider.analysis.behavior.classify.smoothing import centered_majority_vote
 
     labels = ["dig", "groom", "rear"]
@@ -131,10 +131,10 @@ def test_it_looks_forward_as_well_as_back():
 
     # One stray 'dig' at the very start, then a long run of 'groom'.
     labels = ["dig"] + ["groom"] * 8
-    centred = centered_majority_vote(labels, 5)
+    centered = centered_majority_vote(labels, 5)
     causal = [MajorityVoteSmoother(window=5).push(x) for x in labels]
 
-    assert centred[0] == "groom", "the frames ahead should have outvoted the stray"
+    assert centered[0] == "groom", "the frames ahead should have outvoted the stray"
     assert causal[0] == "dig", "the causal smoother cannot see them (guards the premise)"
 
 
@@ -166,7 +166,7 @@ def test_blanks_do_not_vote():
 
 
 def test_it_votes_on_raw_labels_not_its_own_output():
-    """Reading back smoothed neighbours lets one decision run away down the
+    """Reading back smoothed neighbors lets one decision run away down the
     recording; each frame must see what the model actually said."""
     from glider.analysis.behavior.classify.smoothing import centered_majority_vote
 

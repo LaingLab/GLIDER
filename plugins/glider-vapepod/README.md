@@ -201,7 +201,7 @@ of its outputs (`atom=100 pump=100`) alongside each sample.
 | `read_hcho` | | HCHO sensor now, in mV (USB only) |
 | `read_beam` | | Beam sensor now, in mV (USB only) |
 | `read` | | The status text |
-| `write` | text | Raw command, for anything not modelled |
+| `write` | text | Raw command, for anything not modeled |
 
 The **VapePod** node, in the Hardware section, does the same with a Mode of
 Puff, Pump on, Pump off or All off. A puff is fire-and-continue: the node's

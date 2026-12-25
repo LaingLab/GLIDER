@@ -150,7 +150,7 @@ TAB_BY_PAGE = {page: tab for tab, page in PAGE_BY_TAB.items()}
 # rather than clean. And a menu bar is free inventory for a first-time user --
 # which counts for more here than in an app with a trained userbase, because
 # GLIDER has no existing users and so for the foreseeable future *every* user is
-# a first-time one. Same reason the palette greys a disabled command instead of
+# a first-time one. Same reason the palette grays a disabled command instead of
 # hiding it, and a collapsed panel leaves its icon rail behind.
 MENU_BAR_TITLES = ("File", "Edit", "Experiment", "View", "Help")
 
@@ -188,7 +188,7 @@ RELOCATED_MENU_TITLES = ("Hardware", "Run", "Tools")
 # These three live in menus that are off the bar and have no panel button, no
 # toolbar button and no other caller -- the command palette is the only way to
 # reach them with a mouse. Emergency Stop at least appears in the Help dialog's
-# shortcut table and answers to Ctrl+Shift+Escape, which is a thin defence for
+# shortcut table and answers to Ctrl+Shift+Escape, which is a thin defense for
 # the most safety-critical action in the application.
 #
 # Closing this means giving them real homes: Disconnect All and New Custom
@@ -210,14 +210,14 @@ def _plain_title(title: str) -> str:
 #
 # **Only CONNECTED is ever green.** RECONNECTING is a board that has already
 # dropped once and is trying to come back -- painting that the same green as a
-# working board is the single behaviour that would make the strip actively
+# working board is the single behavior that would make the strip actively
 # harmful, because the whole point of it is that a board failing 40 minutes into
 # an unattended run is visible to whoever walks past the rig. CONNECTING gets
 # the same amber: an in-flight handshake is not yet a working board either.
 # DISCONNECTED is red rather than neutral, matching the status bar's existing
 # reading of "no board" as a problem to act on. Anything the strip does not
-# recognise -- a driver vocabulary that widened without this file changing --
-# falls through to the strip's neutral grey with its raw value in the tooltip.
+# recognize -- a driver vocabulary that widened without this file changing --
+# falls through to the strip's neutral gray with its raw value in the tooltip.
 DEVICE_STATE_BY_BOARD_STATE = {
     BoardConnectionState.CONNECTED: "ok",
     BoardConnectionState.CONNECTING: "warn",
@@ -231,9 +231,9 @@ def _board_state_text(state: object) -> str:
     """A board's *own* word for its state -- ``"reconnecting"``, not ``"warn"``.
 
     ``DEVICE_STATE_BY_BOARD_STATE`` collapses five board states onto four
-    colours, and two of the five share amber. Mapping is what the dot needs and
+    colors, and two of the five share amber. Mapping is what the dot needs and
     is destructive for everything else: "handshake in flight" and "dropped
-    mid-recording" are the same colour and are not the same news. This is the
+    mid-recording" are the same color and are not the same news. This is the
     text that survives the mapping and reaches the tooltip.
     """
     name = getattr(state, "name", None)
@@ -245,7 +245,7 @@ def _board_state_text(state: object) -> str:
 def _board_detail(board: object, state: object) -> str:
     """What a device dot says on hover, after the board id the strip prefixes.
 
-    The dot is labelled by board id, so the type -- which is what ``board.name``
+    The dot is labeled by board id, so the type -- which is what ``board.name``
     actually is -- goes here, where it tells the operator what to go and look
     for rather than which one it is.
     """
@@ -263,7 +263,7 @@ def _device_chips(devices: dict) -> list[tuple[str, str, str]]:
     Never raises. A plugin device with an awkward ``link_state`` is skipped
     rather than allowed to blank the strip for everything beside it.
 
-    Labelled by the device's *name*, not its id -- the reverse of the board
+    Labeled by the device's *name*, not its id -- the reverse of the board
     chips built in :meth:`MainWindow._refresh_strip_devices`, and deliberately
     so. A board's name is its *type* ("Arduino Uno"), so the id is strictly
     more useful there. A device's name is operator-chosen and usually
@@ -319,7 +319,7 @@ def _rig_summary(subset: list[tuple[str, object]], total: int, word: str) -> str
 # How a session state is shown on the run-state pill: ``(pill, detail)``.
 #
 # The pill has four words and the session has seven states, so three of them
-# ride on a detail rather than getting a colour of their own. PAUSED, STOPPING
+# ride on a detail rather than getting a color of their own. PAUSED, STOPPING
 # and INITIALIZING are all "a run is live and mid-something", which is closer to
 # Running than to Idle -- the failure this pill exists to prevent is reading
 # "Idle" while hardware is driven. RUNNING becomes "recording" whenever the data
@@ -420,7 +420,7 @@ class MainWindow(QMainWindow):
     state_changed = Signal(str)  # Session state name
     error_occurred = Signal(str, str)  # source, message
 
-    # Internal cross-thread marshalling signals
+    # Internal cross-thread marshaling signals
     _core_state_changed = Signal(object)
     _core_error_occurred = Signal(str, object)
     _hardware_connection_changed = Signal(str, object)
@@ -560,7 +560,7 @@ class MainWindow(QMainWindow):
         # before then.
         self._command_palette: CommandPalette | None = None
 
-        # Toolbar status (initialised here so _on_core_state_change can test)
+        # Toolbar status (initialized here so _on_core_state_change can test)
         self._toolbar_status: QLabel | None = None
 
         # The session whose dirty state the strip is currently following. Set
@@ -605,7 +605,7 @@ class MainWindow(QMainWindow):
         self._analysis_panel = None  # AnalysisPanel, imported + created lazily
 
         # The Plugins window, and the in-flight open that will produce it.
-        # Both are needed to answer "is one already coming?": the catalogue
+        # Both are needed to answer "is one already coming?": the catalog
         # fetch takes seconds, and the menu item is clickable throughout.
         self._plugins_dialog = None  # PluginManagerDialog, created lazily
         self._plugins_task = None  # asyncio.Task for the open in progress
@@ -703,7 +703,7 @@ class MainWindow(QMainWindow):
         else:
             # Both configured sizes are clamped to the screen, and the window is
             # placed as well as sized. The configured 1400x900 on a narrower
-            # display is a window the OS centres off the left edge, taking the
+            # display is a window the OS centers off the left edge, taking the
             # Builder's first panel tab with it; the configured 1024x768
             # minimum on a smaller display is a window that cannot be dragged
             # back. Nothing else clamps this: AppShell.restore_layout only ever
@@ -809,10 +809,10 @@ class MainWindow(QMainWindow):
         put two bars of chrome above every screen and, worse, left the
         experiment name and run state invisible on two tabs out of three.
 
-        **The tabs are centred by overlay, not by a stretch.** Both widgets go
+        **The tabs are centered by overlay, not by a stretch.** Both widgets go
         in the same grid cell: the strip fills it, and the tab bar is placed
         over the strip's own central gap with ``AlignHCenter``. A stretch
-        between the strip's left and right groups would centre the tabs in
+        between the strip's left and right groups would center the tabs in
         whatever space those groups left over, so the group would slide
         sideways every time the experiment name changed length -- which reads
         as a rendering bug, because nothing on screen explains the movement.
@@ -1023,7 +1023,7 @@ class MainWindow(QMainWindow):
         return editor
 
     def _build_plugins_section(self) -> QWidget:
-        """The plugin browser, embedded, once its catalogue has been fetched.
+        """The plugin browser, embedded, once its catalog has been fetched.
 
         The section is handed a callable rather than the manager itself: plugin
         discovery may not have run when this is built, and the difference
@@ -1085,9 +1085,9 @@ class MainWindow(QMainWindow):
         behavior and vision stacks, which must stay out of startup.
 
         The difference from the menu is what happens when a probe fails. A menu
-        item could only grey itself and hide the reason in a tooltip; a card has
+        item could only gray itself and hide the reason in a tooltip; a card has
         room to print the install line, which is what turns "Behavior Analysis
-        is greyed out" from a support question into something the user can act
+        is grayed out" from a support question into something the user can act
         on.
         """
         from glider.gui.behavior.availability import (
@@ -1136,7 +1136,7 @@ class MainWindow(QMainWindow):
                 key="behavior",
                 title="Behavior Analysis",
                 description=(
-                    "Cluster and label behaviour from pose tracks, and train a "
+                    "Cluster and label behavior from pose tracks, and train a "
                     "classifier on what you label."
                 ),
                 glyph="behavior",
@@ -1197,7 +1197,7 @@ class MainWindow(QMainWindow):
             ToolCard(
                 key="plugins",
                 title="Plugins",
-                description="Browse the plugin catalogue and install hardware and analysis add-ons.",
+                description="Browse the plugin catalog and install hardware and analysis add-ons.",
                 glyph="plugins",
             ),
         ]
@@ -1413,20 +1413,20 @@ class MainWindow(QMainWindow):
         or by *Open*, the next thing to do is confirm what this experiment is
         and who is in it. Dropping someone onto a node graph straight from
         *New Experiment* skips the step that makes the recording identifiable
-        afterwards -- which is the step that gets forgotten.
+        afterward -- which is the step that gets forgotten.
         """
         if self._stack is not None and self._stack.currentIndex() == PAGE_LANDING:
             self._show_experiment_tab()
 
     def _on_landing_new(self) -> None:
-        # Stays put when New was refused or its save prompt cancelled, as Open does.
+        # Stays put when New was refused or its save prompt canceled, as Open does.
         if self._on_new():
             self._leave_landing()
 
     def _on_landing_open(self) -> None:
         """*Open Experiment...* from the landing page.
 
-        Stays on the landing page if the file dialog was cancelled or the load
+        Stays on the landing page if the file dialog was canceled or the load
         failed, so a mis-click does not dump the user onto an empty Builder
         they did not ask for.
         """
@@ -1537,7 +1537,7 @@ class MainWindow(QMainWindow):
         self._palette_action = action
 
     def _create_builder_view(self) -> None:
-        """Build the Builder frame: the shell, with the graph as its centre.
+        """Build the Builder frame: the shell, with the graph as its center.
 
         The shell is a page of ``_stack``, not a wrapper around the window.
         Everything the Builder shows lives inside it, so switching the stack to
@@ -1566,9 +1566,9 @@ class MainWindow(QMainWindow):
         self._node_editor.undo_redo_changed.connect(self._update_undo_redo_actions)
 
         # In runner mode the graph goes to the Pi dashboard, so the frame gets a
-        # placeholder centre.
-        centre = None if self._view_manager.is_runner_mode else self._graph_view
-        self._builder_view = AppShell(centre=centre, strip=self._status_strip)
+        # placeholder center.
+        center = None if self._view_manager.is_runner_mode else self._graph_view
+        self._builder_view = AppShell(center=center, strip=self._status_strip)
         self._builder_view.strip.palette_requested.connect(self._on_palette_requested)
 
     def _on_palette_requested(self) -> None:
@@ -1581,8 +1581,8 @@ class MainWindow(QMainWindow):
         """
         if self._command_palette is None:
             self._command_palette = CommandPalette(self)
-            # The source is re-read on every open, so "Undo" is greyed exactly
-            # when the Edit menu would grey it. A list captured once here would
+            # The source is re-read on every open, so "Undo" is grayed exactly
+            # when the Edit menu would gray it. A list captured once here would
             # be a second description of the actions, and would drift.
             self._command_palette.set_command_source(self.commands)
         self._command_palette.open()
@@ -1711,7 +1711,7 @@ class MainWindow(QMainWindow):
         )
 
         # The dashboard's hidden HardwarePanel (see docstring). Parented to the
-        # view so it is owned and its dialog centres on the window.
+        # view so it is owned and its dialog centers on the window.
         self._dash_hardware_panel = HardwarePanel(
             hardware_manager=self._core.hardware_manager,
             session_fn=lambda: self._core.session,
@@ -2282,7 +2282,7 @@ class MainWindow(QMainWindow):
             raw = getattr(board, "state", None)
             state = DEVICE_STATE_BY_BOARD_STATE.get(raw)
             # An unmapped state keeps its raw text: the strip renders anything
-            # it does not recognise neutral, with the real value in the tooltip.
+            # it does not recognize neutral, with the real value in the tooltip.
             devices.append((board_id, state or _board_state_text(raw), _board_detail(board, raw)))
         # Peripherals after boards: the adapter, then what is attached to it.
         devices.extend(_device_chips(self._core.hardware_manager.devices))
@@ -2295,10 +2295,10 @@ class MainWindow(QMainWindow):
             return
         pill, detail = RUN_PILL_BY_SESSION_STATE.get(state_name, (None, ""))
         if pill is None:
-            # Run state comes from our own code, so an unrecognised one is a
+            # Run state comes from our own code, so an unrecognized one is a
             # bug here rather than a wider vocabulary. Show it as an error
             # carrying the raw name: never as a state that reads as healthy.
-            logger.warning("Unrecognised session state %r on the status strip", state_name)
+            logger.warning("Unrecognized session state %r on the status strip", state_name)
             strip.set_run_state("error", state_name)
             return
         if pill == "running" and not detail and self._core.data_recorder.is_recording:
@@ -2556,8 +2556,8 @@ class MainWindow(QMainWindow):
         # Tools menu
         tools_menu = self._menu("&Tools")
 
-        # First: making a pose model comes before running one. Labelling needs
-        # only OpenCV, so it is never greyed out; training (#224 phase 2) will
+        # First: making a pose model comes before running one. Labeling needs
+        # only OpenCV, so it is never grayed out; training (#224 phase 2) will
         # carry the vision-extra probe.
         animal_annotator_action = QAction("&Animal Annotator…", self)
         animal_annotator_action.setStatusTip(
@@ -2637,7 +2637,7 @@ class MainWindow(QMainWindow):
         tools_menu.addAction(gpu_install_action)
 
         plugins_action = QAction("&Plugins…", self)
-        plugins_action.setStatusTip("Browse the plugin catalogue and install from it")
+        plugins_action.setStatusTip("Browse the plugin catalog and install from it")
         plugins_action.triggered.connect(self._on_open_plugins)
         tools_menu.addAction(plugins_action)
 
@@ -2739,7 +2739,7 @@ class MainWindow(QMainWindow):
         """Open Batch Pose with a freshly trained model already chosen.
 
         Batch Pose needs the vision extra, as training did; the menu item is
-        greyed out without it, and this path respects the same probe.
+        grayed out without it, and this path respects the same probe.
         """
         from glider.gui.pose_batch.availability import pose_batch_available
 
@@ -3033,7 +3033,7 @@ class MainWindow(QMainWindow):
         # Wired to the session rather than to ``undo_redo_changed``, which fires
         # only for the four undoable graph edits: dragging a node marks the
         # session dirty and pushes nothing, so a marker hung off the undo stack
-        # would stay silent through it. Marshalled through a signal for the same
+        # would stay silent through it. Marshaled through a signal for the same
         # reason as the two above -- ``_mark_dirty`` is called from callbacks
         # this window does not own.
         self._session_dirtied.connect(self._refresh_strip_experiment)
@@ -3140,7 +3140,7 @@ class MainWindow(QMainWindow):
                 graph.set_lock_enabled(True)
 
         self._refresh_strip_run_state(state_name)
-        # Connect / Disconnect on a board mid-run re-initialise or drop the
+        # Connect / Disconnect on a board mid-run re-initialize or drop the
         # outputs under the flow; the hardware tree withholds them meanwhile.
         for panel in (self._hardware_panel, self._dash_hardware_panel):
             if panel is not None:
@@ -3327,9 +3327,9 @@ class MainWindow(QMainWindow):
         """The two surfaces that describe one device's link, repainted in place.
 
         Neither followed a link change on its own. ``HardwarePanel.refresh_tree``
-        runs only from a user action, so the documented behaviour that a dropped
+        runs only from a user action, so the documented behavior that a dropped
         peripheral's row "moves to Disconnected" was not delivered; and the
-        Device Control panel's greyed-button guard was evaluated only at
+        Device Control panel's grayed-button guard was evaluated only at
         device-selection time, so a drop while the panel was open left every
         button live and the label reading Ready.
 
@@ -3396,7 +3396,7 @@ class MainWindow(QMainWindow):
             elif state in (BoardConnectionState.CONNECTING, BoardConnectionState.RECONNECTING):
                 waiting.append((board_id, state))
             else:
-                # DISCONNECTED, ERROR -- and anything unrecognised, which is not
+                # DISCONNECTED, ERROR -- and anything unrecognized, which is not
                 # given the benefit of the doubt here any more than on the strip.
                 down.append((board_id, state))
 
@@ -3409,9 +3409,9 @@ class MainWindow(QMainWindow):
         else:
             self._set_connection_readout(colors.SUCCESS, _rig_summary(up, len(boards), "connected"))
 
-    def _set_connection_readout(self, colour: str, text: str) -> None:
+    def _set_connection_readout(self, color: str, text: str) -> None:
         """Paint the status bar's dot and write its line."""
-        self._conn_dot.setStyleSheet(f"color: {colour}; font-size: 16px;")
+        self._conn_dot.setStyleSheet(f"color: {color}; font-size: 16px;")
         self._conn_label.setText(text)
 
     def update_status_stats(self, node_count: int, connection_count: int) -> None:
@@ -3763,7 +3763,7 @@ class MainWindow(QMainWindow):
     # --- Pi kiosk: last experiment, cut-off runs, USB sticks (LL-67/68) ---
 
     def start_kiosk(self, kiosk, usb_roots: list[Path], *, watch: bool = True) -> None:
-        """Turn on the Pi appliance behaviour. Called once, by the runner launch.
+        """Turn on the Pi appliance behavior. Called once, by the runner launch.
 
         Says if the previous run was cut off, loads the last experiment (unless
         ``--file`` already opened one) and starts watching for USB sticks. It
@@ -4191,7 +4191,7 @@ class MainWindow(QMainWindow):
         )
 
     def _on_save(self) -> bool:
-        """Save; True only if the file was written (not failed or cancelled)."""
+        """Save; True only if the file was written (not failed or canceled)."""
         if self._core.session and self._core.session.file_path:
             try:
                 self._core.save_session()
@@ -4296,7 +4296,7 @@ class MainWindow(QMainWindow):
         if answer is None:
             return
         name, fields = answer
-        if not self._on_new():  # refused, or cancelled at the save prompt
+        if not self._on_new():  # refused, or canceled at the save prompt
             return
         md = self._core.session.metadata
         md.name = name
@@ -4374,7 +4374,7 @@ class MainWindow(QMainWindow):
                 self.showFullScreen()
 
             if result == QMessageBox.StandardButton.Save:
-                # A failed or cancelled save must not discard the work.
+                # A failed or canceled save must not discard the work.
                 return self._on_save()
             elif result == QMessageBox.StandardButton.Cancel:
                 return False
@@ -4691,7 +4691,7 @@ class MainWindow(QMainWindow):
             self._plugins_dialog.activateWindow()
             return
         if self._plugins_task is not None and not self._plugins_task.done():
-            # The catalogue fetch takes seconds and the menu stays clickable
+            # The catalog fetch takes seconds and the menu stays clickable
             # throughout, so without this three clicks are three windows and
             # three fetches.
             return
@@ -5279,7 +5279,7 @@ class MainWindow(QMainWindow):
             # injected onto the live node after setup so it drives this run.
             param = find_run_param(start_node_id, self._core.session.flow)
             if param is not None and not self._prompt_run_param(engine, param):
-                return  # operator cancelled the prompt
+                return  # operator canceled the prompt
 
             self._runner_device_controls.set_function_running(start_node_id, True)
             try:
@@ -5292,7 +5292,7 @@ class MainWindow(QMainWindow):
                     on_timeout=lambda: post_to_loop(
                         gui_loop,
                         lambda: self._runner_device_controls.show_status(
-                            "Function is unresponsive — cancelled", level="warn"
+                            "Function is unresponsive — canceled", level="warn"
                         ),
                     ),
                 )
@@ -5310,7 +5310,7 @@ class MainWindow(QMainWindow):
     def _prompt_run_param(self, engine, param) -> bool:
         """Prompt for a run parameter and inject it onto the live node.
 
-        Returns True to proceed with the run, False if the operator cancelled.
+        Returns True to proceed with the run, False if the operator canceled.
         """
         from PySide6.QtWidgets import QInputDialog
 
@@ -5596,7 +5596,7 @@ class MainWindow(QMainWindow):
             "runs on the CPU only, so tracking and pose models will be slow.\n\n"
             f"GLIDER can install the PyTorch build for your driver (CUDA "
             f"{driver[0]}.{driver[1]}). It is a download of about 3 GB and needs "
-            "a restart afterwards." + (f"\n\n{later}" if later else ""),
+            "a restart afterward." + (f"\n\n{later}" if later else ""),
         )
         if answer == QMessageBox.StandardButton.Yes:
             self._install_cuda_torch(driver)
@@ -5816,7 +5816,7 @@ class MainWindow(QMainWindow):
                     QApplication.processEvents()
                     time.sleep(0.01)
                 if not future.done():
-                    logger.warning("Shutdown timed out after 10s; cancelling.")
+                    logger.warning("Shutdown timed out after 10s; canceling.")
                     future.cancel()
         except Exception as e:
             logger.error(f"Error during shutdown: {e}")

@@ -138,7 +138,7 @@ def scale_warning(model, pose, *, edge: float = _EDGE_QUANTILE) -> str | None:
         f"{direction} than {max(position, 1.0 - position) * 100:.0f}% of the body-length "
         f"thresholds this model learned "
         f"({np.percentile(splits, 5):.0f}–{np.percentile(splits, 95):.0f} px).\n\n"
-        "body_length is the one feature that is not scale-normalised, so at this "
+        "body_length is the one feature that is not scale-normalized, so at this "
         "apparent size it stops describing posture and starts describing camera "
         "distance — the model reads it as a constant. Labels will look plausible "
         "and be wrong.\n\n"

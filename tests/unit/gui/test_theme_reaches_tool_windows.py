@@ -57,7 +57,7 @@ def test_an_application_stylesheet_reaches_an_unparented_window(qtbot):
         app.setStyleSheet(previous)
 
 
-def test_the_new_dialogs_use_the_palette_not_hardcoded_light_colours(qtbot):
+def test_the_new_dialogs_use_the_palette_not_hardcoded_light_colors(qtbot):
     """A light background would be unreadable against the Deep Navy theme."""
     import inspect
 

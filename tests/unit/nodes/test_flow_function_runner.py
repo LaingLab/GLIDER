@@ -87,17 +87,17 @@ async def test_timeout_notifies_and_cancels_so_caller_recovers():
     result = await runner.execute(timeout=0.02, on_timeout=lambda: notified.append(True))
 
     assert notified == [True]  # reported unresponsive
-    assert result is False  # did not complete — it was cancelled
+    assert result is False  # did not complete — it was canceled
     assert runner.running is False  # lock released; a later run can proceed
 
 
 async def test_recovers_and_can_run_again_after_a_timeout():
-    # After a hung run is cancelled, the same shared runner must accept a fresh
+    # After a hung run is canceled, the same shared runner must accept a fresh
     # invocation (the wedge bug left it permanently busy).
     gate = asyncio.Event()
     runner = FlowFunctionRunner("start", _wire(gate=gate))
 
-    assert await runner.execute(timeout=0.02) is False  # first run hangs → cancelled
+    assert await runner.execute(timeout=0.02) is False  # first run hangs → canceled
     gate.set()  # a later run's chain completes normally
     assert await runner.execute(timeout=0.02) is True
     assert runner.running is False
@@ -123,13 +123,13 @@ async def test_clear_cancels_in_flight_tasks():
     fe._running_tasks.add(task)
     fe.clear()
     await asyncio.sleep(0)
-    assert task.cancelled() or task.cancelling()
+    assert task.cancelled() or task.canceling()
     assert fe._function_runners == {}
 
 
 async def test_run_body_task_is_tracked_and_external_cancel_returns_false():
     # The runner registers its body task with the engine so a graph reset
-    # (FlowEngine.clear() on New/Open) can cancel it; cancelling it out from
+    # (FlowEngine.clear() on New/Open) can cancel it; canceling it out from
     # under execute() yields a clean False rather than an escaping CancelledError.
     eng = _wire(gate=asyncio.Event())  # gate never opens → the body hangs
     runner = FlowFunctionRunner("start", eng)
@@ -150,4 +150,4 @@ async def test_track_task_lets_flow_engine_cancel_a_registered_task():
     assert task in fe._running_tasks
     fe.clear()
     await asyncio.sleep(0)
-    assert task.cancelled() or task.cancelling()
+    assert task.cancelled() or task.canceling()

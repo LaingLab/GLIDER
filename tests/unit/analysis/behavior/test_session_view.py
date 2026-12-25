@@ -66,7 +66,7 @@ class TestLoading:
         assert view.pose_path == tmp_path / "v" / "vDLC_exp-7.csv"
 
     def test_a_session_without_poses_still_loads(self, tmp_path):
-        """Behaviour statistics must not depend on the poses surviving."""
+        """Behavior statistics must not depend on the poses surviving."""
         view = SessionView.load(_write_session(tmp_path / "v", with_poses=False))
         assert view.n_rows == 300
         assert view.xy is None
@@ -128,9 +128,9 @@ class TestScrubbing:
 
     def test_the_centroid_averages_the_keypoints(self, tmp_path):
         view = SessionView.load(_write_session(tmp_path / "v"))
-        centre = view.centroid()
-        assert centre.shape == (300, 2)
-        assert centre[10][0] == pytest.approx(10.0)
+        center = view.centroid()
+        assert center.shape == (300, 2)
+        assert center[10][0] == pytest.approx(10.0)
 
     def test_the_trail_covers_the_requested_seconds(self, tmp_path):
         view = SessionView.load(_write_session(tmp_path / "v"))
@@ -159,7 +159,7 @@ class TestSegmentStats:
         assert set(stats.bouts["state"]) == {"locomote"}
         assert stats.duration_s == pytest.approx(100 / 30.0)
 
-    def test_a_window_spanning_two_behaviours_reports_both(self, tmp_path):
+    def test_a_window_spanning_two_behaviors_reports_both(self, tmp_path):
         view = self._view(tmp_path)
         stats = view.segment_stats(50, 249)
         assert set(stats.bouts["state"]) == {"groom", "locomote"}
@@ -170,7 +170,7 @@ class TestSegmentStats:
         stats = view.segment_stats(0, 100)
         assert stats.distance_cm == pytest.approx(2.5, rel=1e-6)
 
-    def test_speed_is_reported_in_centimetres_per_second(self, tmp_path):
+    def test_speed_is_reported_in_centimeters_per_second(self, tmp_path):
         # 1 px/frame at 4 px/mm and 30 fps = 0.75 cm/s.
         view = self._view(tmp_path, px_per_mm=4.0)
         stats = view.segment_stats(0, 100)
@@ -407,7 +407,7 @@ class TestFindingTheVideo:
 
 
 class TestFreezingIsAnOrdinaryLabel:
-    """One column, one behaviour per frame. Freezing and darting arrive in
+    """One column, one behavior per frame. Freezing and darting arrive in
     `behavior` already, so nothing here treats them specially."""
 
     def _session(self, tmp_path, *, with_speed=True, n=120):
@@ -426,7 +426,7 @@ class TestFreezingIsAnOrdinaryLabel:
         pd.DataFrame(columns).to_csv(out / "ethogram_raw.csv", index=False)
         return out / "ethogram_raw.csv"
 
-    def test_freezing_is_a_behaviour_like_any_other(self, tmp_path):
+    def test_freezing_is_a_behavior_like_any_other(self, tmp_path):
         view = SessionView.load(self._session(tmp_path))
         assert view.labels[45] == "freezing"
         assert view.labels[72] == "darting"
@@ -461,7 +461,7 @@ class TestFreezingIsAnOrdinaryLabel:
 
 
 class TestSteppingBetweenBouts:
-    """Frame-by-frame is not how anyone finds a behaviour.
+    """Frame-by-frame is not how anyone finds a behavior.
 
     A five-minute session holds nine thousand scored rows; the frames worth
     stopping on are the handful where a bout begins, and both the keyboard and
@@ -486,15 +486,15 @@ class TestSteppingBetweenBouts:
         view = self._view(tmp_path, ["a", "a", "b"], first=3600)
         assert view.bout_starts().tolist() == [3600, 3602]
 
-    def test_one_behaviour_gives_only_its_own_starts(self, tmp_path):
+    def test_one_behavior_gives_only_its_own_starts(self, tmp_path):
         view = self._view(tmp_path, ["a", "b", "b", "a", "a", "b"])
         assert view.bout_starts("b").tolist() == [1, 5]
 
-    def test_a_behaviour_that_opens_the_session_counts(self, tmp_path):
+    def test_a_behavior_that_opens_the_session_counts(self, tmp_path):
         view = self._view(tmp_path, ["b", "b", "a", "b"])
         assert view.bout_starts("b").tolist() == [0, 3]
 
-    def test_a_behaviour_never_scored_has_no_starts(self, tmp_path):
+    def test_a_behavior_never_scored_has_no_starts(self, tmp_path):
         view = self._view(tmp_path, ["a", "a"])
         assert view.bout_starts("z").size == 0
 
@@ -642,8 +642,8 @@ class TestFromRecording:
         to_dlc_csv(PoseData(xy, np.ones((n, len(NAMES))), NAMES, 30.0), path)
         return path
 
-    def test_poses_tracked_from_the_video_afterwards_are_the_pose(self, tmp_path):
-        # A rig that logged only heartbeats: no live detections, no centre.
+    def test_poses_tracked_from_the_video_afterward_are_the_pose(self, tmp_path):
+        # A rig that logged only heartbeats: no live detections, no center.
         folder = _recording(tmp_path / "r", [(f, -1, "", "", "", "") for f in (1, 900)])
         pose_csv = self._offline_poses(folder)
         view = _open(folder)
@@ -907,7 +907,7 @@ class TestBoutOnsets:
         for state, n in whole.items():
             assert sum(p.get(state, 0) for p in parts) == n
 
-    def test_unscored_frames_are_not_a_behaviour(self):
+    def test_unscored_frames_are_not_a_behavior(self):
         assert "unscored" not in self._view().bout_onsets(0, 11)
 
 
@@ -930,7 +930,7 @@ class TestObjectTracks:
                 np.ones((n, 1)),
                 ["centroid"],
                 30.0,
-                metadata={"tracked_point": {"task": "detect", "from": "box centre"}},
+                metadata={"tracked_point": {"task": "detect", "from": "box center"}},
             ),
             path,
         )

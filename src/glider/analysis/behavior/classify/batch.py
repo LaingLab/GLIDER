@@ -9,7 +9,7 @@ paying the per-frame price there is pure loss:
 * ``model.predict_one`` spends most of its time building a one-row
   ``DataFrame`` so sklearn sees column names. Batched, the same LightGBM
   predicts ~300x faster per row.
-* ``compute_features`` is a whole-session vectorised function. The streaming
+* ``compute_features`` is a whole-session vectorized function. The streaming
   extractor calls it once per frame on a five-frame window to recover the
   centered gradients, re-paying the setup 45,000 times per video.
 * LightGBM carries the thread count it was trained with (commonly one per
@@ -87,7 +87,7 @@ def warn_on_fps_mismatch(pose_fps, model_fps, *, source: str = "classify") -> bo
     """Warn when poses and a model disagree on frame rate. True if warned.
 
     Every rolling window is a frame count, so a 30 fps model applied to 60 fps
-    poses silently summarises half the time span it was trained on.
+    poses silently summarizes half the time span it was trained on.
     """
     from glider.analysis.behavior.pipeline import FPS_REL_TOLERANCE
 
@@ -126,10 +126,10 @@ def _speed_axis(
     depends on the frames before it — so that stays a loop over the very same
     ``CausalSpeed`` the live path uses, keeping one definition of the signal.
 
-    The labelling does not stay online. ``FreezeDartDetector`` cannot name a
+    The labeling does not stay online. ``FreezeDartDetector`` cannot name a
     bout until it has watched the whole minimum duration elapse, which is
     unavoidable live and wrong here: every frame is known before anything is
-    written, so a run that qualifies is labelled from its first frame rather
+    written, so a run that qualifies is labeled from its first frame rather
     than from its thirtieth.
     """
     from glider.analysis.behavior.classify.speed_state import CausalSpeed, speed_axis_offline
@@ -159,7 +159,7 @@ def speed_only_pose_data(
     dart_merge_gap: int = 0,
     frame_range: tuple[int, int] | None = None,
 ) -> EthogramRows:
-    """Freezing and darting alone, with no behaviour model involved.
+    """Freezing and darting alone, with no behavior model involved.
 
     Plenty of work only wants immobility — fear conditioning scores freezing
     and nothing else — and requiring a trained classifier for that means
@@ -173,7 +173,7 @@ def speed_only_pose_data(
 
     Either threshold may be omitted, which scores the other alone: a freezing
     study has no darting cut-off to defend, and inventing one would put a
-    behaviour in the ethogram that nobody calibrated. An omitted side becomes
+    behavior in the ethogram that nobody calibrated. An omitted side becomes
     an infinity, so its comparison is simply never true.
     """
     if freeze_threshold is None and dart_threshold is None:
@@ -253,10 +253,10 @@ def classify_pose_data(
     a caller can hand the same settings to either path and get the same rows.
 
     ``offline_smooth_window`` is the one exception, and it breaks that parity
-    on purpose: it replaces the causal vote with a centred one, which reads
+    on purpose: it replaces the causal vote with a centered one, which reads
     frames the live path has not reached yet. That is legitimate here -- the
     recording is already on disk -- and it is worth a lot. On eight held-out
-    sessions macro F1 went 0.780 raw, 0.797 causal, 0.823 centred, and
+    sessions macro F1 went 0.780 raw, 0.797 causal, 0.823 centered, and
     predicted bout counts fell from roughly double the true count to close to
     it. Left at 0 the function behaves exactly as before.
 
@@ -402,7 +402,7 @@ def classify_pose_data(
         raw[usable] = _predict(model, frame, confidence_threshold, class_thresholds)
 
     if offline_smooth_window > 1:
-        # Deliberately NOT the streaming result: a centred vote reads frames
+        # Deliberately NOT the streaming result: a centered vote reads frames
         # the live path has not seen yet. Opt-in only, so the parity this
         # function otherwise guarantees is broken by a caller asking for it
         # rather than by a default changing underneath them.
@@ -512,7 +512,7 @@ def resolve_labels(postural: list[str], speed: list[str]) -> list[str]:
     stronger claim: it is a direct measurement of the body moving, while the
     postural label is a classifier's guess about what the body is doing.
 
-    The ethogram carries one behaviour per frame and that is all: a second
+    The ethogram carries one behavior per frame and that is all: a second
     column saying what the classifier would have said without the override is
     a second answer to a question that has one, and every consumer would then
     have to decide which column it meant.
@@ -534,7 +534,7 @@ def write_ethogram_csv(path, rows: EthogramRows, *, speed_axis: bool, cm_s_per_p
     with path.open("w", newline="") as f:
         w = csv.writer(f)
         if speed_axis:
-            # One behaviour per frame — freezing and darting are values of it,
+            # One behavior per frame — freezing and darting are values of it,
             # not a parallel column. The speeds stay because they are the
             # measurement the thresholds were applied to, and every later
             # question about distance or velocity reads them.
@@ -624,7 +624,7 @@ def batch_apply(config, ethogram_csv, model, frame_range=None, pose=None) -> boo
     produces the same artifacts more slowly.
 
     One thing the streaming path genuinely cannot reproduce is
-    ``offline_smooth_window``: a centred vote needs frames the stream has not
+    ``offline_smooth_window``: a centered vote needs frames the stream has not
     reached. Falling back therefore costs accuracy rather than just time, so
     it is logged rather than left for someone to discover in the numbers.
     """
@@ -635,7 +635,7 @@ def batch_apply(config, ethogram_csv, model, frame_range=None, pose=None) -> boo
     def _decline(why: str) -> bool:
         if getattr(config, "offline_smooth_window", 0) > 1:
             logger.warning(
-                "centred offline smoothing (window %d) was requested but this run "
+                "centered offline smoothing (window %d) was requested but this run "
                 "needs the streaming path (%s), which can only smooth causally — "
                 "the ethogram will be less accurate than a batch run",
                 config.offline_smooth_window,
@@ -739,7 +739,7 @@ def _source_video(config) -> Path | None:
 
 
 def _predict(model, frame: pd.DataFrame, confidence_threshold, class_thresholds):
-    """One batched predict, honouring the same thresholds ``predict_one`` does."""
+    """One batched predict, honoring the same thresholds ``predict_one`` does."""
     if confidence_threshold > 0 or class_thresholds:
         from glider.analysis.behavior.model import _threshold_decision
 

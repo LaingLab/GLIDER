@@ -63,7 +63,7 @@ class TestLegacyModuleAliases:
         with legacy_module_aliases():
             assert sys.modules["yolo2pose.train.embedding"] is current
 
-    def test_recognises_the_pre_rename_error(self):
+    def test_recognizes_the_pre_rename_error(self):
         assert is_legacy_bundle_error(ModuleNotFoundError(name="yolo2pose")) is True
         assert is_legacy_bundle_error(ModuleNotFoundError(name="numpy")) is False
         assert is_legacy_bundle_error(ValueError("nope")) is False
@@ -108,7 +108,7 @@ class TestFolderMateScale:
         master = folder / "pose_calibration.json"
         cal_set.save(master)
 
-        assert load_px_per_mm(master, bare) == pytest.approx(arena.px_per_mm_centre, rel=1e-6)
+        assert load_px_per_mm(master, bare) == pytest.approx(arena.px_per_mm_center, rel=1e-6)
 
     def test_an_exact_entry_still_wins(self, tmp_path):
         folder = tmp_path / "rig"
@@ -124,7 +124,7 @@ class TestFolderMateScale:
         assert load_px_per_mm(master, b) == pytest.approx(8.0, abs=0.05)
 
     def test_refuses_when_the_resolution_differs(self, tmp_path):
-        """The wrong-millimetres bug: a different resolution means a different scale."""
+        """The wrong-millimeters bug: a different resolution means a different scale."""
         folder = tmp_path / "rig"
         folder.mkdir()
         calibrated = _clip(folder / "small.avi", 64, 48)

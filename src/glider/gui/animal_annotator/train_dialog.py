@@ -188,12 +188,12 @@ class TrainDialog(QDialog):
                 f"Training needs Ultralytics, which isn't installed. {TRAINING_DEPS_NOTICE}"
             )
             self._start_btn.setEnabled(False)
-        elif counts["labelled"] == 0:
+        elif counts["labeled"] == 0:
             self._status.setText("Annotate some images first: there is nothing to train on yet.")
             self._start_btn.setEnabled(False)
         else:
             self._status.setText(
-                f"{counts['labelled']} annotated image(s) will be used. "
+                f"{counts['labeled']} annotated image(s) will be used. "
                 "A few hundred across several videos is a good start."
             )
 
@@ -266,7 +266,7 @@ class TrainDialog(QDialog):
         self._best = None
         self._track_btn.setEnabled(False)
         self._set_running(True)
-        self._status.setText("Training. You can keep labelling in the annotator meanwhile.")
+        self._status.setText("Training. You can keep labeling in the annotator meanwhile.")
         process.start(sys.executable, ["-c", _SCRIPT, json.dumps(args)])
 
     def _stop(self) -> None:

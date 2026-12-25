@@ -92,6 +92,6 @@ def test_check_save_keeps_work_when_save_fails(monkeypatch):
     w = MainWindow.__new__(MainWindow)
     w._core = types.SimpleNamespace(session=types.SimpleNamespace(is_dirty=True))
     w._view_manager = types.SimpleNamespace(is_runner_mode=False)
-    w._on_save = lambda: False  # failed or cancelled Save-As
+    w._on_save = lambda: False  # failed or canceled Save-As
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Save)
     assert w._check_save() is False

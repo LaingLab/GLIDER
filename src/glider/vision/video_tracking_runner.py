@@ -171,7 +171,7 @@ class VideoTrackingRunner:
         try:
             for n, frame in source.frames():
                 if cancel_cb is not None and cancel_cb():
-                    logger.info("VideoTrackingRunner: cancelled at frame %d", n)
+                    logger.info("VideoTrackingRunner: canceled at frame %d", n)
                     break
                 ts = base + n / fps
                 _detections, tracked, motion = self._cv.process_frame(frame, ts)

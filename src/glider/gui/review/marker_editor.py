@@ -1,6 +1,6 @@
 """The marker editor: a small popover anchored under a marker.
 
-Name, colour and note, as Resolve's marker dialog has them, plus the two
+Name, color and note, as Resolve's marker dialog has them, plus the two
 things a review marker needs that an edit marker does not: whether it is
 shared with the whole cohort, and turning a point into the In/Out range.
 """

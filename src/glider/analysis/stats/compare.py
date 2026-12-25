@@ -121,7 +121,7 @@ def _shapiro(values: np.ndarray, scale: float | None = None) -> float:
 
 
 def _levene(cells: list[np.ndarray]) -> float:
-    """Levene's test (median-centred, i.e. Brown-Forsythe) p, NaN if it cannot run."""
+    """Levene's test (median-centered, i.e. Brown-Forsythe) p, NaN if it cannot run."""
     if len(cells) < 2 or any(len(c) < 2 for c in cells):
         return float("nan")
     if all(_no_spread(c) for c in cells):

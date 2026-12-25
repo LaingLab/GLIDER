@@ -98,7 +98,7 @@ def test_a_required_argument_action_needs_them():
 
 
 def test_a_defaulted_argument_does_not_count_as_required():
-    """fade(level=5) is pressable as-is; it must not be greyed out."""
+    """fade(level=5) is pressable as-is; it must not be grayed out."""
     assert _device().action_needs_args("fade") is False
 
 
@@ -118,7 +118,7 @@ def test_an_unintrospectable_action_needs_nothing():
     inspect.signature(int) raises ValueError, confirmed directly below --
     standing in for a C-extension action a real device might wrap. Reporting
     False here, rather than raising or guessing True, means the action stays
-    offered instead of greyed out; if it actually needs arguments, calling it
+    offered instead of grayed out; if it actually needs arguments, calling it
     with none reports a real error, which beats hiding a working action
     behind an incorrect assumption.
     """

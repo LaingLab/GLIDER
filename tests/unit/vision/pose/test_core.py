@@ -102,7 +102,7 @@ ARENA_NAMES = ["a", "b", "c", "d"]
 _L, _R, _T, _B = 120 / 640, 520 / 640, 40 / 480, 440 / 480
 SQUARE = [(_L, _T), (_R, _T), (_R, _B), (_L, _B)]
 
-INSIDE_PX = (320.0, 240.0)  # arena centre
+INSIDE_PX = (320.0, 240.0)  # arena center
 BENCH_FLOOR_PX = (-900.0, -900.0)
 FURTHER_OUT_PX = (-4000.0, -4000.0)
 #: What Ultralytics writes for a keypoint it did not localize: a finite pixel
@@ -221,7 +221,7 @@ def test_without_an_arena_the_pick_is_plain_argmax(stub_ultralytics, sized_video
     A fixed expectation, not a comparison against another run of the same
     function: ``arena=None`` *is* the default, so the two calls take one path
     and agree however the pick is made. What "unchanged" means here is the
-    bench-floor blob at 0.90 beating the real mouse at 0.85 — the behaviour
+    bench-floor blob at 0.90 beating the real mouse at 0.85 — the behavior
     every result on disk was produced under.
     """
     result = _fake_result(

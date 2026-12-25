@@ -9,7 +9,7 @@ file beside the device library (``~/.glider/library/vocabulary.json``) holding
 the five lists a subject form offers as choices.
 
 De-duplication is case- and whitespace-insensitive, and the **first** spelling
-a lab uses is the one kept, so the lab's own capitalisation survives.
+a lab uses is the one kept, so the lab's own capitalization survives.
 
 Loading is forgiving by design, mirroring :mod:`glider.core.device_library`: a
 malformed file is logged and skipped, never raised. A broken vocabulary must
@@ -51,7 +51,7 @@ DEFAULT_ROUTES = ["IP", "IV", "PO", "SC", "IM", "Topical", "Inhalation", "Other"
 
 
 #: Characters that render as nothing: the soft hyphen U+00AD, the zero-width
-#: and bidi-control block U+200B..U+200F, the word joiner and its neighbours
+#: and bidi-control block U+200B..U+200F, the word joiner and its neighbors
 #: U+2060..U+206F, and the byte-order mark U+FEFF. None of them is whitespace,
 #: so ``str.strip()`` leaves them alone, and NFKC keeps every one. Without
 #: removing them a pasted ``Control`` carrying a stray U+200B sits beside a
@@ -80,7 +80,7 @@ def _clean(value: str) -> str:
 def _key(value: str) -> str:
     """The comparison key for a vocabulary value: cleaned, normalized, folded.
 
-    NFKC normalization matters as much as case folding here. macOS favours
+    NFKC normalization matters as much as case folding here. macOS favors
     decomposed forms and Windows composed ones, so the same strain typed on
     two machines in one lab arrives as two different strings that render
     identically -- ``Bre`` + combining acute versus a precomposed ``é``.
@@ -138,7 +138,7 @@ class Vocabulary:
         return False
 
     def to_dict(self) -> dict:
-        """A JSON-serialisable snapshot, including the schema version."""
+        """A JSON-serializable snapshot, including the schema version."""
         data: dict = {"schema_version": SCHEMA_VERSION}
         for name in LISTS:
             data[name] = list(self.get(name))
@@ -203,7 +203,7 @@ def load(library_dir: Path) -> Vocabulary:
 
         # De-duplicated against a set built once, rather than by calling `add`
         # per entry. `add` rescans everything read so far, which is quadratic,
-        # and `_key` normalises Unicode, case-folds and strips invisible
+        # and `_key` normalizes Unicode, case-folds and strips invisible
         # characters, so the constant is heavy too: 5 000 terms took about
         # three seconds, on the GUI thread, in the constructor of every
         # subject form. The rules stay `add`'s -- clean, key, first spelling

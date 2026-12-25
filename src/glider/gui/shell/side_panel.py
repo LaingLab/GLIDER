@@ -23,9 +23,9 @@ Three decisions here carry meaning rather than convenience:
   state. The right panel will eventually host a live camera feed, and a
   reparented-then-orphaned widget is the classic Qt crash in this codebase.
 
-**No colour is set from Python here.** Every part carries an ``objectName`` --
+**No color is set from Python here.** Every part carries an ``objectName`` --
 and, where it varies, a dynamic ``state`` property -- and ``desktop.qss`` owns
-the rest. A widget-level ``setStyleSheet`` out-prioritises the application
+the rest. A widget-level ``setStyleSheet`` out-prioritizes the application
 stylesheet, so one stray call would make that widget the single thing in the
 shell the theme cannot reach. Qt resolves property selectors at polish time
 rather than when the property is set, so
@@ -114,7 +114,7 @@ class SidePanel(QFrame):
         self._body = self._build_body()
 
         # The rail belongs on the window's outer edge on both sides, so the
-        # content area always sits against the centre surface.
+        # content area always sits against the center surface.
         if self._side == "right":
             outer.addWidget(self._body)
             outer.addWidget(self._rail)

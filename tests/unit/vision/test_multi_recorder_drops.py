@@ -1,4 +1,4 @@
-"""Dropped frames have to be visible while recording, not only afterwards.
+"""Dropped frames have to be visible while recording, not only afterward.
 
 MultiVideoRecorder already counts drops per camera and logs a total when the
 run stops. At sixteen cameras that is too late: a single starved writer is the

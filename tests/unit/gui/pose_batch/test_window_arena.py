@@ -1,4 +1,4 @@
-"""PoseBatchWindow: arenas becoming the centre zones a run scores against."""
+"""PoseBatchWindow: arenas becoming the center zones a run scores against."""
 
 from __future__ import annotations
 
@@ -145,7 +145,7 @@ class TestZoneConfigs:
         assert len(configs[video].zones) == 1
 
     def test_the_zone_is_a_polygon(self, window, tmp_path):
-        # Under perspective a centred square is a quadrilateral; storing it as
+        # Under perspective a centered square is a quadrilateral; storing it as
         # a rectangle would put back the error the arena removes.
         video = _video(tmp_path)
         window._videos = [video]
@@ -438,7 +438,7 @@ class TestCopyingAnArena:
 
         The line-calibration copy it replaced had asked before
         replacing drawn work since it shipped; the arena path had no guard at
-        all, so it replaced per-video human judgement -- the thing this branch
+        all, so it replaced per-video human judgment -- the thing this branch
         makes mandatory -- with unconfirmed copies of the first video's.
         """
         from PySide6.QtWidgets import QMessageBox
@@ -569,7 +569,7 @@ class TestTheRunCarriesTheArenas:
 
         # No UI for tuning it yet, so the defaults are the contract; what
         # matters is that gating is on at all, since zones are scored from the
-        # gated pose and candidate re-ranking cannot be redone afterwards.
+        # gated pose and candidate re-ranking cannot be redone afterward.
         assert captured["gate"] == ArenaGateSettings()
 
     def test_only_the_listed_videos_are_carried(self, window, tmp_path, monkeypatch):

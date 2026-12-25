@@ -13,7 +13,7 @@ from glider_maimu import DEVICE_TYPES, NODE_TYPES
 
 @pytest.fixture(autouse=True)
 def registered_plugin(request, monkeypatch):
-    """Register the plugin's device and node, and unregister afterwards.
+    """Register the plugin's device and node, and unregister afterward.
 
     Autouse and unconditional: every test here reaches the plugin through a
     core registry (the device factory, the flow engine, the Add Device dialog),

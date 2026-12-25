@@ -12,7 +12,7 @@ import pytest
 
 from glider.analysis.behavior.evaluation import (
     evaluate_model,
-    summarise_predictions,
+    summarize_predictions,
 )
 
 pytest.importorskip("sklearn")
@@ -33,13 +33,13 @@ def _flat(true, pred, sess=None):
     return true, pred, sess, np.arange(len(true), dtype=int)
 
 
-class TestSummarise:
+class TestSummarize:
     def test_per_class_numbers_are_exact(self):
         # walk: 3 true, 2 predicted correctly -> recall 2/3, precision 2/2
         # rear: 2 true, 1 predicted correctly -> recall 1/2, precision 1/2
         true = ["walk", "walk", "walk", "rear", "rear"]
         pred = ["walk", "walk", "rear", "rear", "walk"]
-        result = summarise_predictions(*_flat(true, pred), support_floor=1)
+        result = summarize_predictions(*_flat(true, pred), support_floor=1)
 
         walk = result["per_class"]["walk"]
         assert walk["recall"] == pytest.approx(2 / 3)
@@ -54,13 +54,13 @@ class TestSummarise:
     def test_accuracy_counts_every_scored_frame(self):
         true = ["a", "a", "b", "b"]
         pred = ["a", "b", "b", "b"]
-        result = summarise_predictions(*_flat(true, pred), support_floor=1)
+        result = summarize_predictions(*_flat(true, pred), support_floor=1)
         assert result["accuracy"] == pytest.approx(0.75)
 
     def test_macro_f1_is_the_unweighted_mean_of_scored_classes(self):
         true = ["a", "a", "b", "b"]
         pred = ["a", "a", "b", "b"]
-        result = summarise_predictions(*_flat(true, pred), support_floor=1)
+        result = summarize_predictions(*_flat(true, pred), support_floor=1)
         assert result["macro_f1"] == pytest.approx(1.0)
         assert result["macro_classes"] == ["a", "b"]
 
@@ -72,7 +72,7 @@ class TestSummarise:
         """
         true = ["a"] * 100 + ["b"] * 100 + ["rare", "rare"]
         pred = ["a"] * 100 + ["b"] * 100 + ["a", "a"]
-        result = summarise_predictions(*_flat(true, pred), support_floor=100)
+        result = summarize_predictions(*_flat(true, pred), support_floor=100)
 
         assert "rare" in result["per_class"], "a thin class is still reported"
         assert result["per_class"]["rare"]["thin"] is True
@@ -83,19 +83,19 @@ class TestSummarise:
         assert result["macro_f1"] > 0.97
 
     def test_a_class_the_model_never_sees_still_appears(self):
-        """A behaviour with no predictions is a finding, not an omission."""
+        """A behavior with no predictions is a finding, not an omission."""
         true = ["a"] * 100 + ["ghost"] * 100
         pred = ["a"] * 200
-        result = summarise_predictions(*_flat(true, pred), support_floor=1)
+        result = summarize_predictions(*_flat(true, pred), support_floor=1)
 
         assert result["per_class"]["ghost"]["recall"] == pytest.approx(0.0)
         assert result["per_class"]["ghost"]["support"] == 100
 
     def test_a_class_only_predicted_is_charged_against_precision(self):
-        """False alarms for an unannotated behaviour are not free."""
+        """False alarms for an unannotated behavior are not free."""
         true = ["a"] * 10
         pred = ["a"] * 8 + ["phantom", "phantom"]
-        result = summarise_predictions(*_flat(true, pred), support_floor=1)
+        result = summarize_predictions(*_flat(true, pred), support_floor=1)
 
         assert result["per_class"]["phantom"]["support"] == 0
         assert result["per_class"]["phantom"]["precision"] == pytest.approx(0.0)
@@ -103,7 +103,7 @@ class TestSummarise:
     def test_the_confusion_matrix_is_square_over_every_label(self):
         true = ["a", "a", "b"]
         pred = ["a", "b", "b"]
-        cm = summarise_predictions(*_flat(true, pred), support_floor=1)["confusion"]
+        cm = summarize_predictions(*_flat(true, pred), support_floor=1)["confusion"]
         assert cm["labels"] == ["a", "b"]
         assert cm["matrix"] == [[1, 1], [0, 1]]
 
@@ -112,11 +112,11 @@ class TestSummarise:
         true = ["a"] * 4 + ["a"] * 4
         pred = ["a"] * 8
         sess = np.array([0] * 4 + [1] * 4)
-        result = summarise_predictions(*_flat(true, pred, sess), support_floor=1)
+        result = summarize_predictions(*_flat(true, pred, sess), support_floor=1)
         assert result["bouts"]["a"]["n_bouts"] == 2
 
     def test_no_scored_frames_is_reported_not_raised(self):
-        result = summarise_predictions(*_flat([], []), support_floor=1)
+        result = summarize_predictions(*_flat([], []), support_floor=1)
         assert result["per_class"] == {}
         assert result["macro_f1"] is None
 
@@ -135,7 +135,7 @@ def _write_session(tmp_path, stem, *, seed, labels=("walk", "rear")):
     rng = np.random.default_rng(seed)
     n = 400
     xy = rng.normal(300, 20, size=(n, len(NAMES), 2))
-    # Give the two behaviours genuinely different geometry so a model can
+    # Give the two behaviors genuinely different geometry so a model can
     # separate them; otherwise the end-to-end test measures noise.
     xy[n // 2 :, 0, :] += 120
     pose = PoseData(
@@ -173,7 +173,7 @@ class TestEvaluateModel:
         result = evaluate_model(path, sessions, support_floor=1)
 
         assert set(result["per_class"]) >= {"walk", "rear"}
-        assert result["accuracy"] > 0.8, "a model should recognise its own training data"
+        assert result["accuracy"] > 0.8, "a model should recognize its own training data"
         assert result["n_scored"] > 0
 
     def test_frames_the_window_has_not_filled_are_counted_not_scored(self, trained_model):
@@ -230,7 +230,7 @@ class TestEvaluateModel:
                 BehaviorZone("rear", 200, 399, individual=0),
                 BehaviorZone("rear", 20, 199, individual=1),
                 BehaviorZone("walk", 200, 399, individual=1),
-                # Frames animal 0 never labelled. Unfiltered, the partner's
+                # Frames animal 0 never labeled. Unfiltered, the partner's
                 # label becomes the subject's ground truth here with nothing
                 # to flag it -- the silent half of the bug, as opposed to the
                 # contradicting spans above which merely go AMBIGUOUS.
@@ -244,7 +244,7 @@ class TestEvaluateModel:
 
         subject = evaluate_model(path, [pair], individuals=[0], support_floor=1)
         partner = evaluate_model(path, [pair], individuals=[1], support_floor=1)
-        assert subject["accuracy"] > 0.8, "animal 0's labels are what the bundle learnt"
+        assert subject["accuracy"] > 0.8, "animal 0's labels are what the bundle learned"
         assert partner["accuracy"] < 0.2, "animal 1's contradict them"
 
         # And a single-animal session still needs no `individuals` at all.

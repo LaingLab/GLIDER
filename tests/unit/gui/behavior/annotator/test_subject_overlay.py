@@ -68,7 +68,7 @@ class _StubReader:
         return np.zeros((8, 8, 3), dtype=np.uint8)
 
 
-def test_draw_skeleton_takes_a_colour_and_defaults_to_todays():
+def test_draw_skeleton_takes_a_color_and_defaults_to_todays():
     frame = np.zeros((40, 40, 3), dtype=np.uint8)
     kp = np.array([[10.0, 10.0], [20.0, 20.0]])
 
@@ -102,7 +102,7 @@ def test_the_overlay_hook_receives_the_index_of_the_frame_being_shown(tmp_path, 
 
 
 def test_the_subject_is_drawn_differently_from_the_others(tmp_path, qtbot):
-    """Identical rendering would leave the labeller unable to tell the
+    """Identical rendering would leave the labeler unable to tell the
     visually identical animals apart -- which is the whole point."""
     # Drive the CONSTRUCTOR parameter, never a hand-assigned _tracks: a test
     # that seeds the cache directly passes even when nothing populates it.
@@ -122,7 +122,7 @@ def test_the_subject_is_drawn_differently_from_the_others(tmp_path, qtbot):
 
 
 def test_the_overlay_never_costs_the_session(tmp_path, qtbot):
-    """A malformed track loses the drawing, never the labelling."""
+    """A malformed track loses the drawing, never the labeling."""
     video = tmp_path / "a.mp4"
     short = _write_pose_csv(tmp_path, "short.csv", x0=5.0, n=5)
     w, video = _window(tmp_path, qtbot, pose_tracks={video: [short]})
@@ -160,9 +160,9 @@ def test_re_trimming_a_zone_keeps_its_original_individual(tmp_path, qtbot):
     assert [(z.start_frame, z.end_frame, z.individual) for z in store] == [(45, 55, 1)]
 
 
-def test_labelling_one_animal_never_touches_the_other_animals_zone(tmp_path, qtbot):
+def test_labeling_one_animal_never_touches_the_other_animals_zone(tmp_path, qtbot):
     """The sampler proposes animal 1 clips over frames animal 0 is already
-    labelled on -- by design (window.py excludes only the subject's zones).
+    labeled on -- by design (window.py excludes only the subject's zones).
     Binding a clip to whichever zone overlaps most, regardless of individual,
     makes the very first keypress ``store.remove`` the other animal's work.
     """
@@ -189,7 +189,7 @@ def test_a_broken_track_says_why_the_overlay_vanished(tmp_path, qtbot):
     """The failure branch, previously deferred.
 
     The animals in this assay are visually identical, so the overlay is the
-    only thing telling the labeller which one the clip is about. Dropping it
+    only thing telling the labeler which one the clip is about. Dropping it
     in silence leaves two indistinguishable mice, no markers and no reason
     why -- and every zone the pass then writes carries a guess.
     """

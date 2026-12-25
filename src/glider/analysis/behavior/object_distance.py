@@ -1,18 +1,18 @@
 """How far the animal is from an object a detection model tracked. Qt-free.
 
 An object (:class:`~glider.analysis.behavior.session_view.ObjectTrack`) is a
-point per frame -- the detection's box centre -- and, where the batch kept it,
+point per frame -- the detection's box center -- and, where the batch kept it,
 the box. Distance is measured from one body point of the animal (a keypoint,
 several averaged, or the centroid: :func:`~glider.analysis.behavior.spatial.position_track`)
 to either:
 
-``centre``
+``center``
     the object's tracked point;
 ``edge``
     the nearest point of its box, 0 while the body point is inside the box.
     "Inside" is what ``on_frac`` counts: the animal standing on a shock grid.
 
-Pixels, or centimetres where the session has a scale. Frames where either the
+Pixels, or centimeters where the session has a scale. Frames where either the
 animal's point or the object is missing are NaN, never 0: an untracked frame is
 not a frame spent touching the object.
 """
@@ -37,7 +37,7 @@ __all__ = [
 ]
 
 #: What the distance is measured to: the object's point, or its box's nearest edge.
-TARGETS = ("centre", "edge")
+TARGETS = ("center", "edge")
 
 _MM_PER_CM = 10.0
 
@@ -52,7 +52,7 @@ def nearest_on_box(points: np.ndarray, boxes: np.ndarray) -> np.ndarray:
     """The point of each ``x1, y1, x2, y2`` box nearest each point, ``(n, 2)``.
 
     A point inside its box is its own nearest point. Corners may come in any
-    order: the box is normalised first.
+    order: the box is normalized first.
     """
     points, boxes = np.asarray(points, float), np.asarray(boxes, float)
     lo = np.minimum(boxes[:, :2], boxes[:, 2:])
@@ -86,12 +86,12 @@ def _aligned(view, track, point) -> tuple[np.ndarray, np.ndarray, np.ndarray | N
 def object_distances(view, track, point) -> dict[str, np.ndarray]:
     """Per-frame distances from *point* of the animal to *track*, in the session's unit.
 
-    ``centre`` always; ``edge`` and ``inside`` (bool) only where the track has
+    ``center`` always; ``edge`` and ``inside`` (bool) only where the track has
     boxes. Every array is as long as the shorter of the two tracks.
     """
-    body, centre, boxes = _aligned(view, track, point)
+    body, center, boxes = _aligned(view, track, point)
     factor, _unit = _scale(view)
-    out = {"centre": distance_to_point(body, centre) * factor}
+    out = {"center": distance_to_point(body, center) * factor}
     if boxes is not None:
         edge = distance_to_box(body, boxes)
         out["edge"] = edge * factor
@@ -103,7 +103,7 @@ def object_distance_frame(view, point) -> pd.DataFrame:
     """Every frame's distance to every object, for a per-frame CSV.
 
     Columns: ``frame``, ``time_s`` (the session's own clock), then per object
-    ``<name>_centre_<unit>``, and where it has boxes ``<name>_edge_<unit>`` and
+    ``<name>_center_<unit>``, and where it has boxes ``<name>_edge_<unit>`` and
     ``<name>_inside``. Frames are the session's, like the ethogram's.
     """
     from glider.analysis.behavior.spatial import describe_point
@@ -113,9 +113,9 @@ def object_distance_frame(view, point) -> pd.DataFrame:
     n = 0
     for track in view.objects:
         d = object_distances(view, track, point)
-        n = max(n, len(d["centre"]))
+        n = max(n, len(d["center"]))
         name = _column_name(track.name)
-        columns[f"{name}_centre_{unit}"] = d["centre"]
+        columns[f"{name}_center_{unit}"] = d["center"]
         if "edge" in d:
             columns[f"{name}_edge_{unit}"] = d["edge"]
             columns[f"{name}_inside"] = d["inside"]
@@ -153,7 +153,7 @@ class ObjectDistanceMetrics:
 
     Keys are ``obj_<name>_<measure>_<unit>``: the unit is in the key because
     one cohort can mix scaled and unscaled sessions, and a column must not
-    hold centimetres for one animal and pixels for the next.
+    hold centimeters for one animal and pixels for the next.
     """
 
     name = "objects"
@@ -184,10 +184,10 @@ class ObjectDistanceMetrics:
             name = _column_name(track.name)
             self._add(
                 out,
-                f"obj_{name}_centre_mean_{unit}",
-                d["centre"][window],
+                f"obj_{name}_center_mean_{unit}",
+                d["center"][window],
                 _mean,
-                f"{source} to {track.name} centre ({unit})",
+                f"{source} to {track.name} center ({unit})",
             )
             if "edge" in d:
                 self._add(

@@ -27,7 +27,7 @@ def test_offers_each_pin_finger_sized_with_the_current_one_checked(qtbot):
         assert button.minimumWidth() >= 64 and button.minimumHeight() >= 52
 
 
-def test_a_taken_pin_is_greyed_with_its_holder(qtbot):
+def test_a_taken_pin_is_grayed_with_its_holder(qtbot):
     dialog = _picker(qtbot)
     taken = dialog.pin_buttons()[3]
     assert not taken.isEnabled()

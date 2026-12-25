@@ -44,7 +44,7 @@ For extras or a manual install, see [Quick start](#quick-start).
 GLIDER is a desktop application for building, running, and recording laboratory
 experiments. You wire a **visual node graph** that drives hardware (Arduino,
 Raspberry Pi, Bluetooth), track animals live on camera, record synchronized
-video and data, and review every session afterwards. Experiment files are
+video and data, and review every session afterward. Experiment files are
 portable across Windows, macOS, Linux and the Raspberry Pi.
 
 ## Design
@@ -58,7 +58,7 @@ pins or a Bluetooth stimulator.
 
 GLIDER includes an [MCP](https://modelcontextprotocol.io) server, `glider-mcp`
 (the `mcp` extra). An agent (Claude Desktop, Claude Code, Cursor, or any MCP
-client) reads GLIDER's catalogue of nodes and devices, writes the experiment, and checks it with
+client) reads GLIDER's catalog of nodes and devices, writes the experiment, and checks it with
 GLIDER's own loader before saving. If the file is open in GLIDER, it reloads on
 its own. The server never connects hardware or starts a run; you do that.
 [Set it up →](https://lainglab.github.io/GLIDER/reference/mcp/)
@@ -89,14 +89,14 @@ already know what the animal did.
 ## Review
 
 **Session Review** is an editor laid out like DaVinci Resolve's: the sessions
-down the left, grouped by treatment; the video in the middle, with the behaviour
-under the playhead; and behaviour and hardware as tracks on one timeline. Drag a
+down the left, grouped by treatment; the video in the middle, with the behavior
+under the playhead; and behavior and hardware as tracks on one timeline. Drag a
 range and the inspector fills with its numbers. Drop markers, share them across
 a cohort, and compare every session in an epoch table with a mean and SEM per
 group.
 
 <div align="center">
-  <img src="docs-site/assets/readme/session-review.gif" alt="Session Review: the video plays into a grooming bout; X selects the bout and the inspector fills with distance, speed and time per behaviour; Shift-M saves it as a range marker; the epoch table compares all sixteen sessions across two cohort epochs with a mean and SEM">
+  <img src="docs-site/assets/readme/session-review.gif" alt="Session Review: the video plays into a grooming bout; X selects the bout and the inspector fills with distance, speed and time per behavior; Shift-M saves it as a range marker; the epoch table compares all sixteen sessions across two cohort epochs with a mean and SEM">
 </div>
 
 ## Also in GLIDER
@@ -115,8 +115,8 @@ group.
   slow device is absorbed instead of piling up over a session.
 - **Bluetooth peripherals reconnect themselves**, with backoff, and show their
   own link state on every tab.
-- **A plugin catalogue**: find, install, enable and reload plugins from inside
-  GLIDER. [Plugins →](https://lainglab.github.io/GLIDER/building/plugins/#installing-plugins-from-the-catalogue)
+- **A plugin catalog**: find, install, enable and reload plugins from inside
+  GLIDER. [Plugins →](https://lainglab.github.io/GLIDER/building/plugins/#installing-plugins-from-the-catalog)
 
 ## Prerequisites
 

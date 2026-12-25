@@ -1,16 +1,16 @@
-"""A Animal Annotator project: frames, their labels, and what they are labelled with.
+"""A Animal Annotator project: frames, their labels, and what they are labeled with.
 
 On disk it is a plain YOLO dataset plus one JSON file::
 
     <folder>/
-      studio.json          keypoints, colours, layout, videos, frame provenance
+      studio.json          keypoints, colors, layout, videos, frame provenance
       images/<name>.jpg    every extracted frame
       labels/<name>.txt    YOLO pose or segmentation labels, written as you label
       data.yaml, train.txt, val.txt   written by :func:`~.dataset.export_dataset`
 
 Images and labels stay in one folder each rather than being moved between
 ``train/`` and ``val/``: the split is a pair of lists written at export, so it
-can change (more videos, a new seed) without touching a file you labelled.
+can change (more videos, a new seed) without touching a file you labeled.
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ VIDEO_SUFFIXES = (".mp4", ".avi", ".mov", ".mkv", ".m4v", ".wmv", ".mpg", ".mpeg
 #: Files Add Images copies in as they are.
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp")
 
-#: Left/right spellings recognised when pairing keypoints for flip augmentation.
+#: Left/right spellings recognized when pairing keypoints for flip augmentation.
 _SIDES = (("left", "right"), ("l", "r"))
 
 
@@ -89,8 +89,8 @@ def flip_pairs_from_names(names: list[str]) -> list[tuple[int, int]]:
     """Keypoints that swap when an image is mirrored left-to-right.
 
     Ultralytics mirrors images during training; without these pairs a mirrored
-    left ear would still be labelled "left_ear" and the model would learn that
-    sides are arbitrary. Recognises ``left_x``/``right_x``, ``x_left``/``x_right``
+    left ear would still be labeled "left_ear" and the model would learn that
+    sides are arbitrary. Recognizes ``left_x``/``right_x``, ``x_left``/``x_right``
     and the ``l_``/``r_`` short forms, in any case.
     """
     index = {n.lower(): i for i, n in enumerate(names)}
@@ -154,7 +154,7 @@ class FrameRecord:
 
 @dataclass
 class StudioProject:
-    """A labelling project. Create with :meth:`create`, reopen with :meth:`load`."""
+    """A labeling project. Create with :meth:`create`, reopen with :meth:`load`."""
 
     folder: Path
     name: str
@@ -163,7 +163,7 @@ class StudioProject:
     class_names: list[str] = field(default_factory=lambda: ["animal"])
     flip_pairs: list[tuple[int, int]] = field(default_factory=list)
     #: RGB per keypoint, from the skeleton template. Empty: the canvas's default.
-    keypoint_colours: list[tuple[int, int, int]] = field(default_factory=list)
+    keypoint_colors: list[tuple[int, int, int]] = field(default_factory=list)
     #: The template the project was made from, for display only.
     template_name: str = ""
     #: Reference (x, y) per keypoint, 0-1, from the template: the shape a
@@ -188,7 +188,7 @@ class StudioProject:
         name: str,
         keypoint_names: list[str],
         *,
-        colours: list[tuple[int, int, int]] | None = None,
+        colors: list[tuple[int, int, int]] | None = None,
         template_name: str = "",
         layout: list[tuple[float, float]] | None = None,
         task: str = TASK_POSE,
@@ -216,7 +216,7 @@ class StudioProject:
             class_names=classes,
             keypoint_names=list(keypoint_names),
             flip_pairs=flip_pairs_from_names(keypoint_names),
-            keypoint_colours=[tuple(c) for c in colours or []],
+            keypoint_colors=[tuple(c) for c in colors or []],
             template_name=template_name,
             keypoint_layout=[(float(x), float(y)) for x, y in layout or []],
         )
@@ -250,7 +250,7 @@ class StudioProject:
                 keypoint_names=[str(n) for n in data.get("keypoint_names", [])],
                 class_names=[str(n) for n in data.get("class_names", ["animal"])],
                 flip_pairs=[(int(a), int(b)) for a, b in data.get("flip_pairs", [])],
-                keypoint_colours=[
+                keypoint_colors=[
                     tuple(int(c) for c in rgb[:3]) for rgb in data.get("keypoint_colors", [])
                 ],
                 template_name=str(data.get("template", "")),
@@ -272,7 +272,7 @@ class StudioProject:
             "keypoint_names": self.keypoint_names,
             "class_names": self.class_names,
             "flip_pairs": [list(p) for p in self.flip_pairs],
-            "keypoint_colors": [list(c) for c in self.keypoint_colours],
+            "keypoint_colors": [list(c) for c in self.keypoint_colors],
             "template": self.template_name,
             "keypoint_layout": [[round(x, 4), round(y, 4)] for x, y in self.keypoint_layout],
             "videos": self.videos,
@@ -290,14 +290,14 @@ class StudioProject:
     def apply_template(
         self,
         names: list[str],
-        colours: list[tuple[int, int, int]],
+        colors: list[tuple[int, int, int]],
         template_name: str = "",
         layout: list[tuple[float, float]] | None = None,
     ) -> None:
-        """Relabel, recolour and reshape the keypoints, then save.
+        """Relabel, recolor and reshape the keypoints, then save.
 
-        Names, colours and layout can change at any time. The *number* of
-        keypoints cannot once a frame is labelled: label files store keypoints
+        Names, colors and layout can change at any time. The *number* of
+        keypoints cannot once a frame is labeled: label files store keypoints
         by position, so adding or removing one would shift every label after it.
 
         Raises:
@@ -306,13 +306,13 @@ class StudioProject:
         """
         if len(set(names)) != len(names) or any(not n.strip() for n in names):
             raise StudioProjectError("keypoint names must be unique and not blank")
-        if len(names) != len(self.keypoint_names) and any(self.is_labelled(f) for f in self.frames):
+        if len(names) != len(self.keypoint_names) and any(self.is_labeled(f) for f in self.frames):
             raise StudioProjectError(
-                f"this project has labelled frames with {len(self.keypoint_names)} keypoints; "
+                f"this project has labeled frames with {len(self.keypoint_names)} keypoints; "
                 "the number of keypoints can't change now (start a new project instead)"
             )
         self.keypoint_names = list(names)
-        self.keypoint_colours = [tuple(c) for c in colours]
+        self.keypoint_colors = [tuple(c) for c in colors]
         self.flip_pairs = flip_pairs_from_names(names)
         if template_name:
             self.template_name = template_name
@@ -328,7 +328,7 @@ class StudioProject:
         """Rename or add classes, then save.
 
         Like keypoints, classes are stored by position in the label files, so
-        once a frame is labelled a class can be renamed or added at the end
+        once a frame is labeled a class can be renamed or added at the end
         but not removed.
 
         Raises:
@@ -336,9 +336,9 @@ class StudioProject:
                 be removed with labels on disk.
         """
         names = _check_class_names(names)
-        if len(names) < len(self.class_names) and any(self.is_labelled(f) for f in self.frames):
+        if len(names) < len(self.class_names) and any(self.is_labeled(f) for f in self.frames):
             raise StudioProjectError(
-                "classes can't be removed once frames are labelled; rename them instead"
+                "classes can't be removed once frames are labeled; rename them instead"
             )
         self.class_names = names
         self.save()
@@ -393,7 +393,7 @@ class StudioProject:
         """Forget a video and its frames, save, then delete their images and labels.
 
         Labels are work, so the caller should confirm before calling this on a
-        video with labelled frames. See :meth:`_forget_then_delete` for the order.
+        video with labeled frames. See :meth:`_forget_then_delete` for the order.
 
         Raises:
             OSError: The project file could not be saved; nothing was changed.
@@ -408,7 +408,7 @@ class StudioProject:
 
         A folder of imported images left with no images is forgotten too; a
         video stays registered, so Add Images can still top it up. The caller
-        should confirm first when labelled frames are among them.
+        should confirm first when labeled frames are among them.
 
         Raises:
             OSError: The project file could not be saved; nothing was changed.
@@ -475,7 +475,7 @@ class StudioProject:
     # labels
     # ------------------------------------------------------------------
 
-    def is_labelled(self, frame: FrameRecord) -> bool:
+    def is_labeled(self, frame: FrameRecord) -> bool:
         return self.label_path(frame).exists()
 
     def read_instances(self, frame: FrameRecord) -> list[PoseInstance] | list[SegInstance]:
@@ -492,16 +492,16 @@ class StudioProject:
         return write_labels(self.label_path(frame), instances, self.box_padding)
 
     def counts(self) -> dict[str, int]:
-        """How many frames are labelled, skipped, and still to do."""
-        labelled = skipped = 0
+        """How many frames are labeled, skipped, and still to do."""
+        labeled = skipped = 0
         for frame in self.frames:
             if frame.skipped:
                 skipped += 1
-            elif self.is_labelled(frame):
-                labelled += 1
+            elif self.is_labeled(frame):
+                labeled += 1
         return {
             "total": len(self.frames),
-            "labelled": labelled,
+            "labeled": labeled,
             "skipped": skipped,
-            "todo": len(self.frames) - labelled - skipped,
+            "todo": len(self.frames) - labeled - skipped,
         }

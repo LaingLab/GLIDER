@@ -116,18 +116,18 @@ def _calibration(document: dict):
 
 
 def _arena_scale(arena_json: Path) -> float | None:
-    """Centre pixels-per-cm from a saved arena, or None if unreadable."""
+    """Center pixels-per-cm from a saved arena, or None if unreadable."""
     document = _arena_document(arena_json)
     if document is None:
         return None
-    recorded = document.get("px_per_cm_centre")
+    recorded = document.get("px_per_cm_center", document.get("px_per_cm_centre"))
     if isinstance(recorded, (int, float)) and recorded > 0:
         return float(recorded)
     calibration = _calibration(document)
     if calibration is None:
         return None
     try:
-        return calibration.px_per_cm_centre
+        return calibration.px_per_cm_center
     except Exception:  # noqa: BLE001 - a diagnostic must not fail on bad input
         return None
 

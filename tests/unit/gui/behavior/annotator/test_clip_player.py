@@ -1,4 +1,4 @@
-"""The clip player must only ever show frames of the clip being labelled (LL-99)."""
+"""The clip player must only ever show frames of the clip being labeled (LL-99)."""
 
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 
 Freezing and darting are exact functions of the keypoint speed trace, so they
 don't need the learned classifier -- they're detected here by a causal state
-machine with the SAME duration rules the offline labeller uses
+machine with the SAME duration rules the offline labeler uses
 (:mod:`detect_behaviors` / :mod:`freeze`):
 
   * freezing -- speed below ``freeze_threshold`` for >= ``freeze_min_frames``

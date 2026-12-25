@@ -40,7 +40,7 @@ INDEX = ResolvedIndex(
 )
 
 
-def test_every_catalogue_entry_gets_a_row(qtbot):
+def test_every_catalog_entry_gets_a_row(qtbot):
     dialog = PluginManagerDialog(index=INDEX, installed={})
     qtbot.addWidget(dialog)
 
@@ -118,8 +118,8 @@ def test_a_disabled_plugin_reads_as_disabled(qtbot):
     assert by_name["glider-harp"].state == "disabled"
 
 
-def test_an_installed_row_shows_the_installed_version_not_the_catalogue_one(qtbot):
-    """The catalogue advertises 0.1.0; the row must not claim that is what is on
+def test_an_installed_row_shows_the_installed_version_not_the_catalog_one(qtbot):
+    """The catalog advertises 0.1.0; the row must not claim that is what is on
     disk when 0.0.3 is."""
     dialog = PluginManagerDialog(index=INDEX, installed={"glider-harp": "0.0.3"})
     qtbot.addWidget(dialog)
@@ -324,8 +324,8 @@ async def test_a_plugin_that_loads_cleanly_still_reads_as_enabled(qtbot, monkeyp
 
 
 async def test_the_row_shows_the_version_that_landed_not_the_advertised_one(qtbot, monkeypatch):
-    """The catalogue says 0.1.0; pip resolved 0.2.5. The row kept claiming the
-    catalogue's number, which is the one thing on the row nobody can check."""
+    """The catalog says 0.1.0; pip resolved 0.2.5. The row kept claiming the
+    catalog's number, which is the one thing on the row nobody can check."""
     manager = _FakeManager([PluginInfo(name="harp", loaded=True)])
     _fake_pip(monkeypatch, InstallResult(ok=True, message="Installed glider-harp.", output="done"))
     _fake_site_packages(monkeypatch, versions={"glider-harp": "0.2.5"}, entry_points=["harp"])
@@ -450,7 +450,7 @@ async def test_open_for_renders_an_unreadable_entry_instead_of_taking_the_window
     assert card.buttons()[0].isEnabled() is False
 
 
-async def test_open_for_tells_the_user_when_the_catalogue_cannot_be_read(qtbot, monkeypatch):
+async def test_open_for_tells_the_user_when_the_catalog_cannot_be_read(qtbot, monkeypatch):
     """A malformed *bundled* index is sanctioned to raise, and nothing caught it.
     `ensure_future` then turned it into a GC-time warning and a window that never
     appeared."""
@@ -508,9 +508,9 @@ def test_the_tools_menu_offers_plugins(qtbot):
         win.deleteLater()
 
 
-def test_a_cold_start_says_so_instead_of_showing_an_empty_catalogue(qtbot, monkeypatch):
+def test_a_cold_start_says_so_instead_of_showing_an_empty_catalog(qtbot, monkeypatch):
     """``plugin_manager`` is None until discovery has run. Opening a window that
-    lists nothing would read as a broken index rather than an uninitialised one."""
+    lists nothing would read as a broken index rather than an uninitialized one."""
     from glider.gui import main_window as main_window_module
 
     shown: list[tuple[str, str]] = []

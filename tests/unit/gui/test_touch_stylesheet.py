@@ -37,7 +37,7 @@ def test_the_graph_lock_is_a_44px_target_and_shows_all_its_text(qtbot, main_wind
     assert lock.width() >= lock.sizeHint().width()
 
 
-def test_the_notice_text_takes_the_colour_of_a_new_level(qtbot):
+def test_the_notice_text_takes_the_color_of_a_new_level(qtbot):
     from glider.gui.runner.notice_bar import NoticeBar
 
     bar = NoticeBar()

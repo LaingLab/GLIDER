@@ -87,7 +87,7 @@ def test_e12_holdout_accuracy_is_scored_on_clean_windows_only(tmp_path):
         n_estimators=5,
         classifier_type="rf",
     )
-    # 450 labelled frames; the first 10 have no complete features, and the
+    # 450 labeled frames; the first 10 have no complete features, and the
     # two internal boundaries each lose the 9 frames whose window straddles
     # them (the holdout used to keep those 18, unlike CV and evaluation).
     assert result.summary["test_size"] == 450 - 10 - 2 * 9
@@ -122,7 +122,7 @@ def test_e2_thinned_background_is_still_scoreable(tmp_path):
     )
     background = (data.y == "background").to_numpy()
     assert background.sum() == 200  # thinned to 1x the 2 x 100 walk rows
-    # Before: ~0 survivors had window-1 consecutive thinned neighbours.
+    # Before: ~0 survivors had window-1 consecutive thinned neighbors.
     assert data.clean[background].mean() > 0.9
 
 
@@ -155,7 +155,7 @@ def test_e9_clean_window_counts_over_every_frame_not_kept_rows(tmp_path):
     assert data.clean.all()
 
 
-def test_e9_cv_macro_honours_the_floor_and_bouts_see_short_bouts(tmp_path):
+def test_e9_cv_macro_honors_the_floor_and_bouts_see_short_bouts(tmp_path):
     from glider.analysis.behavior.features import FeatureSpec
     from glider.analysis.behavior.pipeline import cross_validate_sessions
 
@@ -244,7 +244,7 @@ def test_e11_a_circle_zone_is_a_pixel_circle_on_widescreen():
     # Radius 0.1 of the width = 192 px on 1920x1080.
     zones.add_zone(Zone("c", "ring", ZoneShape.CIRCLE, [(0.5, 0.5), (0.6, 0.5)]))
     track = np.array([[960.0, 540.0 + 150.0], [960.0, 540.0 + 200.0]])
-    # 150 px below centre is inside a 192 px circle; 200 px is outside.
+    # 150 px below center is inside a 192 px circle; 200 px is outside.
     assert _zone_ids(track, zones, (1920, 1080)) == ["ring", ""]
 
 
@@ -289,7 +289,7 @@ def test_e5_an_unrecorded_pose_rate_does_not_override_the_run_fps(tmp_path):
     assert view.fps == pytest.approx(60.0)  # not the 30 fps default
 
 
-def test_e7_streamed_freeze_bouts_are_relabelled_whole(tmp_path):
+def test_e7_streamed_freeze_bouts_are_relabeled_whole(tmp_path):
     from types import SimpleNamespace
 
     from glider.analysis.behavior.classify import _relabel_speed_axis_offline
@@ -334,7 +334,7 @@ def test_e8_sequence_assembly_refuses_a_multi_animal_csv(tmp_path):
 
 def test_cnn_early_stopping_never_splits_a_window_from_its_mirror(tmp_path):
     """The validation loss early stopping watches must not include mirrored
-    copies (or near-identical neighbours) of windows the net trains on."""
+    copies (or near-identical neighbors) of windows the net trains on."""
     from glider.analysis.behavior.features import FeatureSpec
     from glider.analysis.behavior.sequence import _early_stopping_split, assemble_sequences
 

@@ -226,7 +226,7 @@ class DryRun(QObject):
         self._lit.clear()
         self.finished.emit()
 
-    def _colour(self, origin: str | None):
+    def _color(self, origin: str | None):
         if origin is None:
             return None
         item = self._view.nodes.get(origin)
@@ -238,11 +238,11 @@ class DryRun(QObject):
                 continue
             if event.active:
                 self._lit.add(event.node_id)
-                colour = self._colour(event.origin)
-                if colour is None:
+                color = self._color(event.origin)
+                if color is None:
                     self._view.set_node_active(event.node_id, True)
                 else:
-                    self._view.set_node_active(event.node_id, True, colour)
+                    self._view.set_node_active(event.node_id, True, color)
             else:
                 self._lit.discard(event.node_id)
                 self._view.set_node_active(event.node_id, False)

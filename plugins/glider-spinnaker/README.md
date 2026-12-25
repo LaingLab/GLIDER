@@ -50,7 +50,7 @@ offers no cameras and logs why; GLIDER otherwise works as before.
 * **Gain** is left on the camera's auto-gain. Brightness, contrast, saturation and
   focus are webcam controls these cameras do not have.
 * **Pixel format.** Mono8 on mono cameras; BGR8 or the camera's Bayer format
-  (converted to colour) on colour cameras.
+  (converted to color) on color cameras.
 * Frames are taken newest-first: if GLIDER falls behind, old frames are dropped rather
   than queued, as for webcams.
 

@@ -28,11 +28,11 @@ def _view(nose_x, *, px_per_mm=None, boxes=True) -> SessionView:
     xy[:, 0, 0] = nose_x
     xy[:, 0, 1] = 125.0
     xy[:, 1:, :] = (400.0, 400.0)
-    centre = np.tile([150.0, 125.0], (n, 1))
+    center = np.tile([150.0, 125.0], (n, 1))
     grid = ObjectTrack(
         name="grid",
         path=Path("vDLC_grid.csv"),
-        xy=centre,
+        xy=center,
         boxes=np.tile(BOX, (n, 1)) if boxes else None,
     )
     return SessionView(
@@ -74,14 +74,14 @@ def test_object_distances_in_cm_with_a_scale():
     d = object_distances(view, view.objects[0], "nose")
     # 50 px from the edge at 2 px/mm is 25 mm.
     assert d["edge"].tolist() == pytest.approx([2.5, 0.0])
-    assert d["centre"].tolist() == pytest.approx([5.0, 0.0])
+    assert d["center"].tolist() == pytest.approx([5.0, 0.0])
     assert d["inside"].tolist() == [False, True]
 
 
-def test_without_boxes_there_is_only_the_centre():
+def test_without_boxes_there_is_only_the_center():
     view = _view([50.0, 150.0], boxes=False)
     d = object_distances(view, view.objects[0], "nose")
-    assert set(d) == {"centre"}
+    assert set(d) == {"center"}
 
 
 def test_range_metrics_name_the_point_and_the_unit():
@@ -90,7 +90,7 @@ def test_range_metrics_name_the_point_and_the_unit():
     values = provider.values(view, 1, 3)  # frames 1..3 inclusive
     assert values["obj_grid_edge_mean_px"] == pytest.approx(50.0 / 3)
     assert values["obj_grid_edge_min_px"] == 0.0
-    assert values["obj_grid_centre_mean_px"] == pytest.approx((0 + 0 + 100) / 3)
+    assert values["obj_grid_center_mean_px"] == pytest.approx((0 + 0 + 100) / 3)
     assert values["obj_grid_on_frac"] == pytest.approx(2 / 3)
     labels = {m.key: m.label for m in provider.metrics()}
     assert labels["obj_grid_edge_mean_px"] == "nose to grid edge (px)"
@@ -118,7 +118,7 @@ def test_the_per_frame_table():
     assert list(frame.columns) == [
         "frame",
         "time_s",
-        "grid_centre_cm",
+        "grid_center_cm",
         "grid_edge_cm",
         "grid_inside",
     ]

@@ -5,7 +5,7 @@ else "pigpio"``, so every board that was neither Arduino nor Pi came back as a
 Raspberry Pi GPIO board. A Bluetooth adapter carrying a Maimu stimulator, or a
 serial board carrying a GenericSerial device, was silently reparented onto a
 driver that cannot talk to it -- and the devices on it then failed to
-initialise, so a closed-loop experiment stopped working after a reload with
+initialize, so a closed-loop experiment stopped working after a reload with
 nothing saying why.
 
 It also dropped ``board_type``, ``auto_reconnect`` and board settings, all of

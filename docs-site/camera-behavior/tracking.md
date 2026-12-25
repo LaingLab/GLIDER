@@ -223,7 +223,7 @@ session01DLC_exp-6_annotations.csv      # written by the annotator; shared acros
 If you go on to label this session in [Behavior Analysis](behavior.md), the
 annotations file it writes lands here too, beside the video rather than
 inside `_animals/` — one file shared by every animal, not one per slot. See
-[Labelling a multi-animal session](behavior.md#labelling-a-multi-animal-session)
+[Labeling a multi-animal session](behavior.md#labeling-a-multi-animal-session)
 for what that sharing means when you annotate and train on it.
 
 `n_animals=1` is unaffected in the strongest sense: one three-row CSV at
@@ -248,7 +248,7 @@ returns `None` for a multi-animal session (see below) — so *automatic*
 discovery finds nothing, even though the file it would have opened is
 perfectly readable. **Re-gate tracked CSVs** goes through exactly that path
 and so skips multi-animal sessions outright: it has no per-animal mode, the
-button greys out for a multi-animal video, and nothing is re-gated. The other
+button grays out for a multi-animal video, and nothing is re-gated. The other
 tools degrade more quietly — an empty state, a missing-file error, or a video
 invisible to pooling — described session by session below.
 
@@ -312,7 +312,7 @@ Reading a four-row file back requires saying which animal you want.
 from a four-row multi-animal one automatically, but for a multi-animal file
 it **raises** unless you pass `individual=` — by name (`"animal1"`) or by
 slot (`1`). Handing back the first animal by default would be
-indistinguishable from a single-animal read, and silently analysing one
+indistinguishable from a single-animal read, and silently analyzing one
 arbitrary mouse out of a social recording is the exact failure this feature
 exists to end. A pre-existing three-row pose CSV — including each per-animal
 file above — reads exactly as it always has; the format is unchanged, and

@@ -181,7 +181,7 @@ class RetrievalPanel(QWidget):
     def show_result(self, result: SessionRetrieval | None, reason: str = "") -> None:
         self._result = result
         self.table.setRowCount(0)
-        # Why the buttons are grey stays on screen under any reason not to score.
+        # Why the buttons are gray stays on screen under any reason not to score.
         self.status.setText("\n".join(t for t in (self._read_only, reason) if t))
         if result is None:
             self.summary.setText("")

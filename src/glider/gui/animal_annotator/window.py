@@ -4,7 +4,7 @@ Phase 1 of #224. A project labels either keypoints (pose) or outlines
 (instance segmentation), chosen when it is made. The window has two pages:
 
 1. **The grid** -- every image in the project, filterable by status, split and
-   video. Add Images pulls frames worth labelling out of videos; a selection
+   video. Add Images pulls frames worth labeling out of videos; a selection
    can be moved to another split or skipped.
 2. **The editor** -- opens on a tile click: place keypoints, or draw outlines,
    on every animal in the frame. Outlines can be drawn by hand or proposed by
@@ -65,10 +65,10 @@ from glider.core.error_text import WRITE_NEXT_STEP, describe_failure
 from glider.core.presets import slugify
 from glider.gui.animal_annotator.add_images import AddImagesDialog
 from glider.gui.animal_annotator.canvas import SEQUENTIAL, SKELETON, LabelCanvas, read_image
-from glider.gui.animal_annotator.gallery import _SPLIT_COLOUR, GalleryView
+from glider.gui.animal_annotator.gallery import _SPLIT_COLOR, GalleryView
 from glider.gui.animal_annotator.grid_page import GridPage, short_path
 from glider.gui.animal_annotator.history import LABELS, SKIP, Edit, History
-from glider.gui.animal_annotator.seg_canvas import AUTO, POLYGON, SegmentCanvas, class_colour
+from glider.gui.animal_annotator.seg_canvas import AUTO, POLYGON, SegmentCanvas, class_color
 from glider.gui.animal_annotator.skeleton_editor import (
     SkeletonCanvas,
     SkeletonEditorDialog,
@@ -94,7 +94,7 @@ from glider.vision.training.project import (
 )
 from glider.vision.training.sam import DEFAULT_SAM_MODEL, SAM_MODELS
 from glider.vision.training.splits import SPLITS, ensure_splits, leak_notice
-from glider.vision.training.templates import SkeletonTemplate, TemplateKeypoint, palette_colour
+from glider.vision.training.templates import SkeletonTemplate, TemplateKeypoint, palette_color
 
 logger = logging.getLogger(__name__)
 
@@ -132,9 +132,9 @@ class _Pill(QLabel):
 
 
 def _glyph_icon(glyph: str, size: int = 22) -> QIcon:
-    """``glyph`` drawn as an icon: grey normally, accent when the tool is on."""
+    """``glyph`` drawn as an icon: gray normally, accent when the tool is on."""
     icon = QIcon()
-    for colour, state in (
+    for color, state in (
         (colors.TEXT_SECONDARY, QIcon.State.Off),
         (colors.ACCENT, QIcon.State.On),
     ):
@@ -147,7 +147,7 @@ def _glyph_icon(glyph: str, size: int = 22) -> QIcon:
             font = painter.font()
             font.setPixelSize(size - 2)
             painter.setFont(font)
-            painter.setPen(QColor(colour))
+            painter.setPen(QColor(color))
             painter.drawText(QRect(0, 0, size, size), Qt.AlignmentFlag.AlignCenter, glyph)
             painter.end()
             icon.addPixmap(pixmap, QIcon.Mode.Normal, state)
@@ -167,13 +167,13 @@ def _rail_button(glyph: str, name: str, tip: str) -> QToolButton:
     return button
 
 
-def _swatch(colour: QColor) -> QIcon:
+def _swatch(color: QColor) -> QIcon:
     pixmap = QPixmap(12, 12)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(colour)
+    painter.setBrush(color)
     painter.drawEllipse(1, 1, 10, 10)
     painter.end()
     return QIcon(pixmap)
@@ -275,7 +275,7 @@ class NewProjectDialog(QDialog):
         right.addWidget(
             muted(
                 QLabel(
-                    "Keypoint order is fixed once you start labelling: the model "
+                    "Keypoint order is fixed once you start labeling: the model "
                     "learns keypoints by position."
                 ),
                 small=True,
@@ -688,12 +688,12 @@ class AnimalAnnotatorWindow(QMainWindow):
     def _remove_video(self, key: str) -> None:
         if self._project is None or self._thread is not None or key not in self._project.videos:
             return
-        labelled = sum(
-            1 for f in self._project.frames if f.video == key and self._project.is_labelled(f)
+        labeled = sum(
+            1 for f in self._project.frames if f.video == key and self._project.is_labeled(f)
         )
         text = f"Remove {Path(self._project.videos[key]).name} and its extracted frames?"
-        if labelled:
-            text += f"\n\n{labelled} labelled frame(s) will be deleted with it."
+        if labeled:
+            text += f"\n\n{labeled} labeled frame(s) will be deleted with it."
         if QMessageBox.question(self, "Remove video", text) != QMessageBox.StandardButton.Yes:
             return
         self._save_current_frame()
@@ -736,11 +736,11 @@ class AnimalAnnotatorWindow(QMainWindow):
         frames = [self._project.frames[r] for r in rows if 0 <= r < len(self._project.frames)]
         if not frames:
             return
-        labelled = sum(1 for f in frames if self._project.is_labelled(f))
+        labeled = sum(1 for f in frames if self._project.is_labeled(f))
         what = f"{len(frames)} images" if len(frames) > 1 else "this image"
         text = f"Delete {what} from the project?"
-        if labelled:
-            text += f"\n\n{labelled} of them {'are' if labelled > 1 else 'is'} annotated; "
+        if labeled:
+            text += f"\n\n{labeled} of them {'are' if labeled > 1 else 'is'} annotated; "
             text += "the annotations go too."
         text += "\n\nThis can't be undone. Source videos and image files are not touched."
         if confirm:
@@ -833,7 +833,7 @@ class AnimalAnnotatorWindow(QMainWindow):
             QMessageBox.warning(self, "Extract frames", text)
 
     def _on_extract_cancelled(self, added: int) -> None:
-        self._end_extract(f"Cancelled. {added} frame(s) were added before stopping.")
+        self._end_extract(f"Canceled. {added} frame(s) were added before stopping.")
 
     def _cancel_extract(self) -> None:
         if self._worker is not None:
@@ -942,7 +942,7 @@ class AnimalAnnotatorWindow(QMainWindow):
         rail_layout.addWidget(self._redo_btn, 0, Qt.AlignmentFlag.AlignHCenter)
         outer.addWidget(rail)
 
-        # -- centre: top bar, canvas with the hint over it, filmstrip
+        # -- center: top bar, canvas with the hint over it, filmstrip
         middle = QVBoxLayout()
         middle.setSpacing(8)
         top_row = QHBoxLayout()
@@ -1274,7 +1274,7 @@ class AnimalAnnotatorWindow(QMainWindow):
             return
         self._canvas = LabelCanvas(
             self._project.keypoint_names,
-            self._project.keypoint_colours or None,
+            self._project.keypoint_colors or None,
         )
         self._canvas.set_layout([(k.x, k.y) for k in self._project_template().keypoints])
         self._canvas.set_mode(self._mode)
@@ -1283,7 +1283,7 @@ class AnimalAnnotatorWindow(QMainWindow):
         self._canvas_holder.addWidget(self._canvas, 0, 0)
         self._hint.raise_()
         for i, name in enumerate(self._project.keypoint_names):
-            self._keypoint_list.addItem(QListWidgetItem(_swatch(self._canvas.colour(i)), name))
+            self._keypoint_list.addItem(QListWidgetItem(_swatch(self._canvas.color(i)), name))
 
     def _update_frame_item(self, index: int) -> None:
         self._gallery.gallery_model.invalidate(index)
@@ -1307,9 +1307,7 @@ class AnimalAnnotatorWindow(QMainWindow):
         self._frame_title.setText(" · ".join(parts))
         split = frame.split or ""
         self._split_badge.setText(split.upper())
-        self._split_badge.setStyleSheet(
-            f"color: {_SPLIT_COLOUR.get(split, colors.TEXT_SECONDARY)};"
-        )
+        self._split_badge.setStyleSheet(f"color: {_SPLIT_COLOR.get(split, colors.TEXT_SECONDARY)};")
 
     def _on_split_changed(self, _index: int) -> None:
         """The side panel's Split: saved at once and not undoable, like a bulk move."""
@@ -1458,7 +1456,7 @@ class AnimalAnnotatorWindow(QMainWindow):
         self._class_list.blockSignals(True)
         self._class_list.clear()
         for i, name in enumerate(self._project.class_names):
-            self._class_list.addItem(QListWidgetItem(_swatch(class_colour(i)), name))
+            self._class_list.addItem(QListWidgetItem(_swatch(class_color(i)), name))
         self._class_list.setCurrentRow(current)
         self._class_list.blockSignals(False)
 
@@ -1620,7 +1618,7 @@ class AnimalAnnotatorWindow(QMainWindow):
             name = names[c] if c < len(names) else f"class {c}"
             self._shape_list.addItem(
                 QListWidgetItem(
-                    _swatch(class_colour(c)),
+                    _swatch(class_color(c)),
                     f"{i + 1}. {name}  ·  {canvas.shape_vertex_count(i)} pts",
                 )
             )
@@ -1764,7 +1762,7 @@ class AnimalAnnotatorWindow(QMainWindow):
                     dialog.folder,
                     dialog.name,
                     template.names,
-                    colours=template.colours,
+                    colors=template.colors,
                     template_name=template.name,
                     layout=[(k.x, k.y) for k in template.keypoints],
                 )
@@ -1983,12 +1981,10 @@ class AnimalAnnotatorWindow(QMainWindow):
                 x, y = source.keypoints[i].x, source.keypoints[i].y
             else:
                 x, y = (i % cols + 0.5) / cols, (i // cols + 0.5) / cols
-            colour = (
-                project.keypoint_colours[i]
-                if i < len(project.keypoint_colours)
-                else palette_colour(i)
+            color = (
+                project.keypoint_colors[i] if i < len(project.keypoint_colors) else palette_color(i)
             )
-            keypoints.append(TemplateKeypoint(name, x, y, colour))
+            keypoints.append(TemplateKeypoint(name, x, y, color))
         return SkeletonTemplate(
             project.template_name or project.name,
             keypoints,
@@ -2000,13 +1996,13 @@ class AnimalAnnotatorWindow(QMainWindow):
             return
         self._save_current_frame()
         project = self._project
-        locked = any(project.is_labelled(f) for f in project.frames)
+        locked = any(project.is_labeled(f) for f in project.frames)
 
         def apply(template: SkeletonTemplate) -> str | None:
             try:
                 project.apply_template(
                     template.names,
-                    template.colours,
+                    template.colors,
                     template.name,
                     layout=[(k.x, k.y) for k in template.keypoints],
                 )
@@ -2082,7 +2078,7 @@ class AnimalAnnotatorWindow(QMainWindow):
         # show(), not exec(): exec() is application-modal, and training runs
         # for hours. That blocked every GLIDER window -- the main window's
         # Stop and e-stop during a live experiment included -- and made the
-        # dialog's "keep labelling" status untrue. The dialog still refuses
+        # dialog's "keep labeling" status untrue. The dialog still refuses
         # to close mid-run, so the training process cannot be orphaned.
         dialog = TrainDialog(self._project, parent=self)
         dialog.track_videos_requested.connect(self.track_videos_requested)

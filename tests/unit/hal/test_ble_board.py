@@ -69,7 +69,7 @@ async def test_scan_reports_each_peripheral(fake_bleak):
     assert by_address["CC:DD"].name == ""
 
 
-async def test_an_unnamed_peripheral_is_labelled_by_address(fake_bleak):
+async def test_an_unnamed_peripheral_is_labeled_by_address(fake_bleak):
     """A Zephyr device whose scan response was dropped is a bare MAC in a list
     of bare MACs; the label is what a human has to pick from."""
     board = BLEBoard()

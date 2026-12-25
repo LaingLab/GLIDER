@@ -3,7 +3,7 @@
 The exposure half is not decoration. Eight cameras on one rig had eight
 different exposures and nothing said so: one ran auto-exposure out to its
 one-second cap and stalled, another clipped 64% of its frame to white. Both
-were found afterwards, from the files, when nothing could be done. The readout
+were found afterward, from the files, when nothing could be done. The readout
 here exists to put that number in front of someone while a dial can still be
 turned.
 """

@@ -5,7 +5,7 @@ matter are not "does it move files" - they are the refusals: a plan with a
 collision moves nothing, a destination is never overwritten, an interrupted run
 resumes, and the whole thing reverses.
 
-The sidecar case has its own test. A pose CSV and its .meta.json travelling to
+The sidecar case has its own test. A pose CSV and its .meta.json traveling to
 different folders is what silently erased freezing from eleven recordings, and
 adoption is a moment when it could happen again.
 """
@@ -66,7 +66,7 @@ class TestPlanning:
         plan = plan_adopt(flat)
         assert _moved_to(plan, "Test 1.mp4") == flat / "sessions" / "Test 1" / "Test 1.mp4"
 
-    def test_spelling_drift_is_canonicalised(self, flat):
+    def test_spelling_drift_is_canonicalized(self, flat):
         plan = plan_adopt(flat)
         assert _moved_to(plan, "test1_zone.json").name == "Test 1_zone.json"
         assert _moved_to(plan, "Test_1_arena.json").name == "Test 1_arena.json"

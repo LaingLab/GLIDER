@@ -316,17 +316,17 @@ class LEDIndicatorNode(InterfaceNode):
         },
         {
             "key": "on_color",
-            "label": "On colour",
+            "label": "On color",
             "type": "str",
             "default": "#00ff00",
-            "help": "Colour when on, as #rrggbb.",
+            "help": "Color when on, as #rrggbb.",
         },
         {
             "key": "off_color",
-            "label": "Off colour",
+            "label": "Off color",
             "type": "str",
             "default": "#333333",
-            "help": "Colour when off, as #rrggbb.",
+            "help": "Color when off, as #rrggbb.",
         },
     ]
 

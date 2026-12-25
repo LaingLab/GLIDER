@@ -3,7 +3,7 @@
 Per-video percentiles are circular for a treatment study: each animal gets
 thresholds from its own speed distribution, so an animal that moves less
 receives a *lower* darting threshold and the effect being measured is
-normalised away. Comparability requires one set of cut-offs, derived from the
+normalized away. Comparability requires one set of cut-offs, derived from the
 pooled cohort and applied unchanged to every session.
 
 Speeds are pooled as raw samples rather than by averaging per-video
@@ -135,7 +135,7 @@ def _pool_gate_provenance(paths) -> dict:
             f"First of each: {gated[0].name}, {ungated[0].name}"
         )
 
-    # Keyed on the normalised settings, so a block that spells out the defaults
+    # Keyed on the normalized settings, so a block that spells out the defaults
     # and one that omits them are the same gate rather than two.
     by_settings: dict[str, list[Path]] = {}
     for path, block in blocks:
@@ -247,7 +247,7 @@ def session_speeds(
     excluded so they cannot drag a percentile.
 
     ``start_s`` / ``end_s`` pool only a stretch of the session. Thresholds are
-    meant to describe the behaviour being scored, so a run that scores minutes
+    meant to describe the behavior being scored, so a run that scores minutes
     two to seven should be thresholded against minutes two to seven — pooling
     the whole recording mixes in a settling-in period the ethogram never
     covers.

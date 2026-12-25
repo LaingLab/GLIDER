@@ -51,7 +51,7 @@ class PoolEntry:
 
 
 def ethogram_strip(labels: list[str], order: list[str], width: int = 160) -> QImage:
-    """The ethogram at ``width`` pixels, one majority behaviour per pixel."""
+    """The ethogram at ``width`` pixels, one majority behavior per pixel."""
     image = QImage(width, 1, QImage.Format.Format_RGB32)
     image.fill(QColor(colors.BORDER))
     if not labels:

@@ -224,7 +224,7 @@ class TestDropoutAtTheStart:
         assert not np.isnan(speeds[-1])
 
 
-class TestOfflineLabellingKeepsRunsWhole:
+class TestOfflineLabelingKeepsRunsWhole:
     """The online detector reports a run of n frames as n - min + 1.
 
     Unavoidable live — you cannot know a freeze began until it has lasted a
@@ -383,7 +383,7 @@ class TestADropoutDoesNotManufactureSpeed:
         """NaN in the gap is what makes the detector break its run.
 
         At coord_smooth=1, because the default 5-frame coordinate median hides
-        an isolated dropout: its window still holds finite neighbours, so the
+        an isolated dropout: its window still holds finite neighbors, so the
         NaN only surfaces once the whole window is empty.
         """
         speeds = causal_speed_series(self._walk(n=12, gap=slice(2, 7)), coord_smooth=1)

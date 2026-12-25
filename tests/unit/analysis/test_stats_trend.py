@@ -78,8 +78,8 @@ class TestContrastWeights:
     def test_unequal_spacing_is_respected(self):
         times = np.array([0.5, 1.5, 2.5, 3.25])  # a short last bin
         linear = polynomial_contrasts(times)[:, 0]
-        centred = times - times.mean()
-        assert linear == pytest.approx(centred / np.linalg.norm(centred))
+        centered = times - times.mean()
+        assert linear == pytest.approx(centered / np.linalg.norm(centered))
 
     def test_two_bins_have_only_a_linear_contrast(self):
         assert polynomial_contrasts([0.5, 1.5]).shape == (2, 1)

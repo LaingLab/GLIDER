@@ -26,7 +26,7 @@ def _name(recorder, camera_id: str) -> str:
     return recorder._generate_filename("trh_d2", camera_id)
 
 
-class TestLabelledFilenames:
+class TestLabeledFilenames:
     def test_a_named_camera_appears_by_name(self, recorder):
         recorder.set_camera_labels({"cam_3": "arena_C"})
         assert "arena_C" in _name(recorder, "cam_3")
@@ -36,7 +36,7 @@ class TestLabelledFilenames:
         recorder.set_camera_labels({"cam_3": "arena_C"})
         assert _name(recorder, "cam_5").endswith("_cam5.mp4")
 
-    def test_no_labels_at_all_is_the_old_behaviour(self, recorder):
+    def test_no_labels_at_all_is_the_old_behavior(self, recorder):
         assert _name(recorder, "cam_2").endswith("_cam2.mp4")
 
     def test_the_primary_is_still_named_plainly(self, recorder):

@@ -37,7 +37,7 @@ class TestZoneDocument:
         assert len(config.zones) == 1
 
     def test_it_is_a_polygon_not_a_rectangle(self, tool, cal):
-        # A perspective-correct centred square is a quadrilateral. Storing it
+        # A perspective-correct centered square is a quadrilateral. Storing it
         # as a rectangle would reinstate exactly the error being removed.
         zone = tool.zone_document(cal, 10.0)["zones"][0]
         assert zone["shape"] == ZoneShape.POLYGON.value
@@ -47,11 +47,11 @@ class TestZoneDocument:
         doc = tool.zone_document(cal, 10.0)
         assert (doc["config_width"], doc["config_height"]) == (640, 480)
 
-    def test_the_zone_contains_the_arena_centre(self, tool, cal):
+    def test_the_zone_contains_the_arena_center(self, tool, cal):
         doc = tool.zone_document(cal, 10.0)
         config = ZoneConfiguration.from_dict(doc)
-        centre = cal.to_image([(15.0, 15.0)])[0]
-        assert config.zones[0].contains_point(*centre) is True
+        center = cal.to_image([(15.0, 15.0)])[0]
+        assert config.zones[0].contains_point(*center) is True
 
     def test_the_zone_excludes_the_arena_corners(self, tool, cal):
         config = ZoneConfiguration.from_dict(tool.zone_document(cal, 10.0))

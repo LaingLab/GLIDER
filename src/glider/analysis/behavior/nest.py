@@ -6,7 +6,7 @@ editor, so "in or out" was already answerable. "How far" was not.
 
 The answer here is a *signed* distance to the nest's edge: positive outside,
 negative inside (how deep), zero on the boundary. One column then carries both
-the distance and the membership, and it does not depend on where the centre of
+the distance and the membership, and it does not depend on where the center of
 an irregular nest happens to fall.
 
 The nest does not move within a trial, so the whole frame's distances are
@@ -14,7 +14,7 @@ computed once, as a field, and every animal in every frame is then a lookup.
 A pup mask is a ``min`` over its pixels: the nearest part of the pup, so a pup
 touching the nest reads 0 however far its centroid is.
 
-Everything is in pixels. Converting to centimetres is the caller's, because
+Everything is in pixels. Converting to centimeters is the caller's, because
 the scale lives on the session, not the zone.
 """
 
@@ -33,7 +33,7 @@ class NestField:
     """Signed pixel distance to the nest edge for every pixel of a frame."""
 
     signed: np.ndarray  # (H, W) float32; > 0 outside, < 0 inside
-    centre: tuple[float, float]  # nest centroid, pixels
+    center: tuple[float, float]  # nest centroid, pixels
     # (M, 2) int boundary pixels, for drawing a line from an animal to the nest
     edge: np.ndarray = field(repr=False, default_factory=lambda: np.zeros((0, 2), int))
 
@@ -58,10 +58,10 @@ class NestField:
         d = np.hypot(self.edge[:, 0] - xy[0], self.edge[:, 1] - xy[1])
         return self.edge[int(np.argmin(d))].astype(float)
 
-    def from_centre(self, xy: np.ndarray) -> np.ndarray:
+    def from_center(self, xy: np.ndarray) -> np.ndarray:
         """Unsigned pixel distance from the nest centroid, NaN where *xy* is."""
         xy = np.asarray(xy, dtype=float)
-        return np.hypot(xy[..., 0] - self.centre[0], xy[..., 1] - self.centre[1])
+        return np.hypot(xy[..., 0] - self.center[0], xy[..., 1] - self.center[1])
 
     def of_polygon(self, polygon: np.ndarray) -> float:
         """Signed distance of the nearest pixel inside a mask *polygon*.
@@ -86,8 +86,8 @@ def nest_field(zone, width: int, height: int) -> NestField:
     """The signed distance field of *zone* on a ``width`` × ``height`` frame.
 
     Accurate to about a pixel: ``cv2.distanceTransform`` measures between
-    pixel centres, so a point just inside the edge reads -1 rather than -0.3.
-    At 20 px/cm that is half a millimetre, well under a pup's mask noise.
+    pixel centers, so a point just inside the edge reads -1 rather than -0.3.
+    At 20 px/cm that is half a millimeter, well under a pup's mask noise.
     """
     from glider.vision.zones import ZoneShape
 
@@ -111,6 +111,6 @@ def nest_field(zone, width: int, height: int) -> NestField:
     edge = np.concatenate([c[:, 0, :] for c in found]) if found else np.zeros((0, 2), int)
     return NestField(
         signed=(outside - inside).astype(np.float32),
-        centre=(m["m10"] / m["m00"], m["m01"] / m["m00"]),
+        center=(m["m10"] / m["m00"], m["m01"] / m["m00"]),
         edge=edge,
     )

@@ -215,7 +215,7 @@ async def test_partial_claim_failure_releases_claimed_pins(fake_pins, monkeypatc
     assert not device.is_initialized
 
 
-async def test_stop_before_the_move_thread_starts_is_honoured(fake_pins, monkeypatch):
+async def test_stop_before_the_move_thread_starts_is_honored(fake_pins, monkeypatch):
     # B12: a stop() landing after move_steps takes the lock but before the
     # worker runs must not be erased by the worker clearing the event.
     device = await _initialized()

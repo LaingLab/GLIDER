@@ -15,7 +15,7 @@ class SerialException(OSError):  # noqa: N818 - mirrors pyserial's name
     """Stand-in for serial.SerialException, matched by name and message."""
 
 
-def test_port_busy_is_recognised():
+def test_port_busy_is_recognized():
     exc = SerialException(
         "could not open port 'COM3': PermissionError(13, 'Access is denied.', None, 5)"
     )
@@ -24,7 +24,7 @@ def test_port_busy_is_recognised():
     assert "serial monitor" in todo
 
 
-def test_missing_port_is_recognised():
+def test_missing_port_is_recognized():
     exc = SerialException(
         "could not open port 'COM9': FileNotFoundError(2, 'The system cannot find the file "
         "specified.', None, 2)"

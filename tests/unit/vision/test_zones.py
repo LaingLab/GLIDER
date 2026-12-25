@@ -576,7 +576,7 @@ class TestZoneRoundtrip:
 
 
 def test_circle_is_scored_in_pixel_space_like_it_is_drawn():
-    # 640x480, centre (320, 240), radius point 100 px to the right. Drawn as a
+    # 640x480, center (320, 240), radius point 100 px to the right. Drawn as a
     # 100 px circle, so a point 90 px straight down is inside; testing in
     # normalized space turned it into an ellipse ~75 px tall and missed it.
     zone = Zone(

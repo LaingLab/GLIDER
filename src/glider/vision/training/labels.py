@@ -1,13 +1,13 @@
 """YOLO labels: one text file per image, one line per animal.
 
 A pose line is ``class cx cy w h  x1 y1 v1  x2 y2 v2 ...``, every coordinate
-normalised 0-1 against the image. Visibility follows the COCO convention
-Ultralytics trains on: 0 = not labelled, 1 = labelled but hidden, 2 = visible.
+normalized 0-1 against the image. Visibility follows the COCO convention
+Ultralytics trains on: 0 = not labeled, 1 = labeled but hidden, 2 = visible.
 
 A segmentation line is ``class x1 y1 x2 y2 ... xn yn``: the animal's outline
-as a closed polygon of at least three vertices, also normalised 0-1.
+as a closed polygon of at least three vertices, also normalized 0-1.
 
-The file's presence is what marks a frame as labelled. An image with no label
+The file's presence is what marks a frame as labeled. An image with no label
 file has not been looked at yet; that distinction is :class:`StudioProject`'s
 to keep, since an empty file means something else to Ultralytics (a frame with
 no animals in it).
@@ -39,7 +39,7 @@ __all__ = [
 
 MISSING, HIDDEN, VISIBLE = 0, 1, 2
 
-#: Smallest box side, as a fraction of the image. A lone labelled point would
+#: Smallest box side, as a fraction of the image. A lone labeled point would
 #: otherwise give a zero-size box, which Ultralytics drops as degenerate.
 _MIN_BOX = 0.02
 
@@ -53,8 +53,8 @@ class PoseInstance:
     """One animal in one image.
 
     Args:
-        keypoints: ``(x, y, v)`` per keypoint, in schema order, normalised 0-1.
-            Unlabelled keypoints are ``(0, 0, MISSING)``.
+        keypoints: ``(x, y, v)`` per keypoint, in schema order, normalized 0-1.
+            Unlabeled keypoints are ``(0, 0, MISSING)``.
         class_id: Index into the project's class names.
     """
 
@@ -66,7 +66,7 @@ class PoseInstance:
         return cls([(0.0, 0.0, MISSING)] * n_keypoints, class_id)
 
     @property
-    def labelled(self) -> list[tuple[float, float, int]]:
+    def labeled(self) -> list[tuple[float, float, int]]:
         """The keypoints that have been placed (visible or hidden)."""
         return [k for k in self.keypoints if k[2] != MISSING]
 
@@ -77,7 +77,7 @@ class PoseInstance:
         its longer side on every edge to take in the rest of the animal, then
         clipped to the image.
         """
-        placed = self.labelled
+        placed = self.labeled
         if not placed:
             return None
         xs = [k[0] for k in placed]
@@ -128,7 +128,7 @@ def write_labels(path: Path | str, instances: list[PoseInstance], padding: float
 
     Animals with no keypoints placed are left out, and if that leaves none the
     label file is removed: an image whose last point was deleted goes back to
-    "not labelled" rather than becoming a deliberate "no animals here".
+    "not labeled" rather than becoming a deliberate "no animals here".
     """
     path = Path(path)
     lines = [line for i in instances if (line := format_pose_line(i, padding)) is not None]
@@ -159,7 +159,7 @@ class SegInstance:
     """One animal's outline in one image.
 
     Args:
-        polygon: ``(x, y)`` vertices in order round the outline, normalised 0-1.
+        polygon: ``(x, y)`` vertices in order round the outline, normalized 0-1.
             The polygon is closed: the last vertex joins the first.
         class_id: Index into the project's class names.
     """

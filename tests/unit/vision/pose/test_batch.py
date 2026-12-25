@@ -168,12 +168,12 @@ def test_failed_video_leaves_no_csv(videos):
 
 
 def test_cancel_stops_batch_and_writes_nothing_further(videos):
-    def cancelling(**kwargs):
+    def canceling(**kwargs):
         if Path(kwargs["video_path"]).name == "v1.mp4":
             raise PoseCancelledError("stopped")
         return _pose()
 
-    result = batch.run_batch(videos, MODEL, NAMES, infer=cancelling)
+    result = batch.run_batch(videos, MODEL, NAMES, infer=canceling)
     assert result.cancelled is True
     assert len(result.completed) == 1
     assert not batch.dlc_output_path(videos[1], MODEL).exists()
@@ -770,7 +770,7 @@ def _relocated_pose() -> PoseData:
 
 
 def _clean_pose() -> PoseData:
-    """Centred in the arena: nothing for the gate to blank."""
+    """Centered in the arena: nothing for the gate to blank."""
     return _gate_pose([[320.0, 240.0]] * 4)
 
 
@@ -790,7 +790,7 @@ def video(tmp_path):
 
 
 def test_gating_runs_before_zone_scoring(tmp_path, video, monkeypatch):
-    """Centre-time computed from bench-floor detections is meaningless."""
+    """Center-time computed from bench-floor detections is meaningless."""
     seen = {}
 
     def fake_score(video, pose, zones, keypoint):
@@ -945,7 +945,7 @@ def test_each_video_reports_only_its_own_zone_warning(tmp_path, monkeypatch):
     """zone_warning used to be bound once, before the loop.
 
     Nothing observable came of it — it was reassigned before every emit — but
-    it is one edited branch away from labelling a clean video with the
+    it is one edited branch away from labeling a clean video with the
     previous one's problem, which is exactly the shape of bug gate_warning
     would have had. Both are per-video now, and this holds them there.
     """
@@ -1094,7 +1094,7 @@ def test_a_video_whose_pose_is_already_done_still_gets_its_pup_pass(videos):
 
 
 @pytest.mark.parametrize("pose_done", [False, True])
-def test_cancelling_during_the_pup_pass_cancels_the_batch(videos, pose_done):
+def test_canceling_during_the_pup_pass_cancels_the_batch(videos, pose_done):
     """Whether the pup pass follows a fresh pose run or a skipped one."""
     if pose_done:
         batch.run_batch(videos[:2], MODEL, NAMES, infer=_fake_infer)

@@ -19,7 +19,7 @@ frame-by-frame record of what the animal was doing.
 ## Opening the tool
 
 Open the **Tools** tab and choose **Behavior Analysis**. If the `behavior` extra isn't installed,
-the item is greyed out and its tooltip tells you what's missing and how to fix it:
+the item is grayed out and its tooltip tells you what's missing and how to fix it:
 
 > Install the behavior extra: pip install glider[behavior] (missing: …)
 
@@ -54,10 +54,10 @@ On the **Annotate** tab:
 2. Optionally click **Choose pose CSV folder…** if the pose CSVs live elsewhere
    (by default GLIDER looks in the videos folder).
 3. Click **Label Clips**. Once the folder has saved labels the button reads
-   **Resume Labelling** instead; the other action and **Review saved
+   **Resume Labeling** instead; the other action and **Review saved
    annotations** are in the button's ▾ menu. The footer names anything that
-   blocks labelling, such as videos with no pose CSVs yet. Rarely-used
-   settings (skip regions already labelled, the speed trace) are under
+   blocks labeling, such as videos with no pose CSVs yet. Rarely-used
+   settings (skip regions already labeled, the speed trace) are under
    **Options**.
 
 GLIDER samples a spread of short clips across your videos — chosen to be varied
@@ -85,7 +85,7 @@ Your labels are saved next to each pose CSV as an annotations file (for example
     each behavior before you start, and use `unclear` rather than guessing on
     ambiguous clips — those are dropped from training instead of adding noise.
 
-### Labelling a multi-animal session
+### Labeling a multi-animal session
 
 If a video was tracked with more than one animal (see
 [Multiple animals](tracking.md#multiple-animals) in Tracking), the annotator
@@ -95,10 +95,10 @@ each such video, which animal (numbered from 0) you want to label this time:
 > Label one animal per pass: every zone you create is stamped with this
 > slot. All animals are drawn; the subject is highlighted.
 
-Cancelling that prompt cancels the whole launch rather than guessing. Every
+Canceling that prompt cancels the whole launch rather than guessing. Every
 zone you create afterward is stamped with the animal you picked, and the
 clip view draws **every** tracked animal in the frame — your subject in
-bright green with a larger keypoint marker, the rest dimmed grey — because
+bright green with a larger keypoint marker, the rest dimmed gray — because
 two animals in a social assay usually look identical on camera, and the
 highlight is the only thing telling you which one you're scoring.
 
@@ -110,9 +110,9 @@ for that video, not only the animal you most recently chose): re-trimming
 any of those keeps each zone's own original animal.
 
 Your annotations CSV gains an `individual` column recording which animal
-each zone belongs to. Two animals can be labelled with the *same* behavior
+each zone belongs to. Two animals can be labeled with the *same* behavior
 at overlapping frames — two mice grooming at once is the assay, not a
-conflict — so the check that stops you double-labelling a clip now also
+conflict — so the check that stops you double-labeling a clip now also
 checks *which* animal, and only rejects a repeat for the same one. An
 annotations file saved before multi-animal support existed, or a
 spreadsheet-edited one with a blank cell in that column, still loads —
@@ -122,7 +122,7 @@ those zones read as animal 0.
 
 On the **Train** tab you fit a classifier from your labeled sessions:
 
-1. Under **Labelled sessions**, click **Add Sessions…** and pick the pose
+1. Under **Labeled sessions**, click **Add Sessions…** and pick the pose
    CSVs; each one's annotations CSV is found beside it.
 2. Optionally click **Hold some out ▸** and add **Holdout sessions** —
    recordings kept aside to test how well the model generalizes to data it
@@ -221,7 +221,7 @@ automatically.
 
 Each per-animal CSV becomes its own training session, filtered to that
 animal's own zones out of the shared annotations file — animal 0's session
-trains only on the behaviors labelled for animal 0, animal 1's only on
+trains only on the behaviors labeled for animal 0, animal 1's only on
 animal 1's, even though both live in the same CSV. A **Holdout sessions**
 entry built from a per-animal CSV is filtered the same way.
 
@@ -283,7 +283,7 @@ Everything else lives under **Options** in the footer: **YOLO weights**
 and the **Pose CSV folder**, **Keypoint names** (filled in from the bundle;
 **Edit…** arranges them on a figure), **Classify every** (see
 [Classifier cadence](#classifier-cadence)), the **Time window**, the three
-smoothing settings (**Majority vote**, **Centred vote**, **Minimum bout**),
+smoothing settings (**Majority vote**, **Centered vote**, **Minimum bout**),
 **Freeze / dart from speed**, and **Also render an annotated video**. The
 line under the output folder names the options in force (for example
 "Every 3 frames · smoothing on · freeze/dart off"), and the footer message
@@ -305,7 +305,7 @@ cadence. Videos are processed one at a time, each writing into its own subfolder
 **Classify every** sets how many frames pass between behavior predictions. The
 default of 3 asks the model for a label about 10 times per second on 30 fps
 video — fine resolution for scoring bouts, at a third of the inference work of
-labelling every frame.
+labeling every frame.
 
 Set it to **1** when you want a label on every single frame: frame-accurate
 onset and offset times, an `ethogram_raw.csv` you can join row-for-row against

@@ -1,7 +1,7 @@
 """Each multi-camera video gets its frames' capture times beside it.
 
 The cameras of a multi-camera run share no hardware clock, so per-frame
-capture times are the only way to line their videos up afterwards. They used
+capture times are the only way to line their videos up afterward. They used
 to live only in memory and were lost when the run ended.
 """
 

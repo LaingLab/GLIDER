@@ -1,4 +1,4 @@
-"""Animal Annotator: tool order, the image gallery, and Skeleton labelling mode."""
+"""Animal Annotator: tool order, the image gallery, and Skeleton labeling mode."""
 
 from __future__ import annotations
 
@@ -85,23 +85,23 @@ def test_no_project_shows_a_blank_gallery(window):
     assert "No project" in window._grid.gallery.empty_text
 
 
-def test_gallery_thumbnail_draws_labelled_keypoints(tmp_path):
+def test_gallery_thumbnail_draws_labeled_keypoints(tmp_path):
     from glider.gui.animal_annotator.gallery import render_thumbnail
     from glider.vision.training.frames import extract_frames
 
     project = StudioProject.create(
-        tmp_path / "proj", "T", MOUSE, colours=[(255, 0, 255)] * len(MOUSE)
+        tmp_path / "proj", "T", MOUSE, colors=[(255, 0, 255)] * len(MOUSE)
     )
     (frame,) = extract_frames(project, _clip(tmp_path / "a.avi"), 1, "uniform")
     bare = render_thumbnail(project, frame, width=128).toImage()
     project.write_instances(frame, [PoseInstance([(0.5, 0.5, VISIBLE)] * len(MOUSE))])
     drawn = render_thumbnail(project, frame, width=128).toImage()
-    centre = (64, drawn.height() // 2)
-    assert drawn.pixelColor(*centre).name() != bare.pixelColor(*centre).name()
-    assert drawn.pixelColor(*centre).red() > 200 and drawn.pixelColor(*centre).blue() > 200
+    center = (64, drawn.height() // 2)
+    assert drawn.pixelColor(*center).name() != bare.pixelColor(*center).name()
+    assert drawn.pixelColor(*center).red() > 200 and drawn.pixelColor(*center).blue() > 200
 
 
-def test_double_clicking_a_tile_opens_it_for_labelling(qtbot, window, tmp_path):
+def test_double_clicking_a_tile_opens_it_for_labeling(qtbot, window, tmp_path):
     project = StudioProject.create(tmp_path / "proj", "Test", MOUSE)
     window.open_project(project.folder)
     _extract(qtbot, window, [_clip(tmp_path / "a.avi")], per_video=4)
@@ -120,7 +120,7 @@ def test_a_label_edit_refreshes_its_tile(qtbot, window, tmp_path):
     window.show_editor(0)
     with qtbot.waitSignal(model.dataChanged):
         window._canvas.place(5, 5)
-    assert model.data(model.index(0), model.StatusRole) == "labelled"
+    assert model.data(model.index(0), model.StatusRole) == "labeled"
 
 
 # ----------------------------------------------------------------------
@@ -132,7 +132,7 @@ IMG_W, IMG_H = 800, 400
 
 @pytest.fixture
 def canvas(qtbot):
-    c = LabelCanvas(MOUSE, MOUSE_TEMPLATE.colours)
+    c = LabelCanvas(MOUSE, MOUSE_TEMPLATE.colors)
     c.set_layout([(k.x, k.y) for k in MOUSE_TEMPLATE.keypoints])
     c.set_mode(SKELETON)
     qtbot.addWidget(c)
@@ -209,25 +209,25 @@ def test_dragging_inside_the_box_pans_the_skeleton(qtbot, canvas):
 def test_the_top_handle_tilts_the_skeleton(qtbot, canvas):
     _click(qtbot, canvas, 400, 200)
     before = _points(canvas)
-    centre = canvas._centre(0)
+    center = canvas._center(0)
     handle = canvas.handles()["rotate"]
-    radius = math.hypot(handle.x() - centre.x(), handle.y() - centre.y())
-    # A quarter turn clockwise: from straight above the centre to its right.
-    _drag(qtbot, canvas, handle, QPointF(centre.x() + radius, centre.y()))
+    radius = math.hypot(handle.x() - center.x(), handle.y() - center.y())
+    # A quarter turn clockwise: from straight above the center to its right.
+    _drag(qtbot, canvas, handle, QPointF(center.x() + radius, center.y()))
     after = _points(canvas)
-    assert before[MOUSE.index("nose")][1] < centre.y()
-    assert after[MOUSE.index("nose")][0] > centre.x() + 5  # the nose now points right
+    assert before[MOUSE.index("nose")][1] < center.y()
+    assert after[MOUSE.index("nose")][0] > center.x() + 5  # the nose now points right
     assert _span(after)[0] == pytest.approx(_span(before)[1], abs=6)
 
 
 def test_a_corner_handle_scales_the_skeleton(qtbot, canvas):
     _click(qtbot, canvas, 400, 200)
     before = max(_span(_points(canvas)))
-    centre = canvas._centre(0)
+    center = canvas._center(0)
     corner = canvas.handles()["br"]
     out = QPointF(
-        centre.x() + (corner.x() - centre.x()) * 1.4,
-        centre.y() + (corner.y() - centre.y()) * 1.4,
+        center.x() + (corner.x() - center.x()) * 1.4,
+        center.y() + (corner.y() - center.y()) * 1.4,
     )
     _drag(qtbot, canvas, corner, out)
     assert max(_span(_points(canvas))) == pytest.approx(before * 1.4, rel=0.05)

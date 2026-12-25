@@ -159,7 +159,7 @@ def test_an_embedding_can_be_fitted_for_the_review_tab(sessions):
 
 
 def test_an_embedding_failure_does_not_lose_the_model(sessions, monkeypatch):
-    """It is a visualisation add-on; a fit that took ten minutes must survive."""
+    """It is a visualization add-on; a fit that took ten minutes must survive."""
     from glider.analysis.behavior import embedding as embedding_mod
 
     def boom(*a, **k):

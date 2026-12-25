@@ -1,4 +1,4 @@
-"""How a device's link state is worded and coloured.
+"""How a device's link state is worded and colored.
 
 One module because three surfaces render the same five states -- the hardware
 tree, the Device Control panel, and the status strip -- and each of them
@@ -21,7 +21,7 @@ _TEXT = {
     ConnectionState.ERROR: "Error",
 }
 
-#: What each state is on the status strip's four-colour scale.
+#: What each state is on the status strip's four-color scale.
 _STRIP = {
     ConnectionState.CONNECTED: "ok",
     ConnectionState.CONNECTING: "warn",
@@ -44,13 +44,13 @@ def link_status_text(state: object) -> str:
 def link_strip_state(state: object) -> str:
     """``state`` as one of the status strip's DEVICE_STATES.
 
-    An unrecognised state renders neutral rather than green: a state nobody
+    An unrecognized state renders neutral rather than green: a state nobody
     mapped is not evidence that anything is healthy.
     """
     return _STRIP.get(state, "unknown")
 
 
-#: The strip's four-colour scale, in CSS.
+#: The strip's four-color scale, in CSS.
 _STRIP_COLOR = {
     "ok": colors.SUCCESS,
     "warn": colors.WARNING,
@@ -60,7 +60,7 @@ _STRIP_COLOR = {
 
 
 def link_status_color(state: object) -> str:
-    """The colour ``link_status_text(state)`` should be painted in.
+    """The color ``link_status_text(state)`` should be painted in.
 
     Routed through :func:`link_strip_state` rather than given its own table, so
     a card and the status strip two inches away cannot come to disagree about
@@ -76,7 +76,7 @@ def link_is_usable(state: object) -> bool:
 
     Only CONNECTED. RECONNECTING is honest about trying, but a button pressed
     during one fails, and offering a press that is certain to fail is worse
-    than grey.
+    than gray.
     """
     return state is ConnectionState.CONNECTED
 
@@ -87,7 +87,7 @@ def _resolution_bits(device: object, attr: str, default: int) -> int:
 
 
 def device_state_display(device: object) -> tuple[str, str, str]:
-    """``(text, background colour, font size)`` for a device's live-state pill.
+    """``(text, background color, font size)`` for a device's live-state pill.
 
     One function because the Run tab and the (since removed) dashboard
     Device States panel each carried their own copy, and both only read

@@ -92,7 +92,7 @@ def test_score_pose_labels_no_frame_inside_a_tracking_dropout():
     assert all(lbl == "" for lbl in labels[60:80])  # inside the dropout
     # Windows reaching back into the dropout are unknown too...
     assert all(lbl == "" for lbl in labels[80:89])
-    # ...and labelling resumes once the window is clear of it.
+    # ...and labeling resumes once the window is clear of it.
     assert all(lbl in {"a", "b", "c"} for lbl in labels[89:])
     assert all(lbl in {"a", "b", "c"} for lbl in labels[9:60])
 

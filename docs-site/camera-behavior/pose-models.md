@@ -125,7 +125,7 @@ names, the output stride, the location-refinement scale, and the exact
 preprocessing the network expects.
 
 The helper **refuses to write a sidecar it cannot fully populate**. A guessed
-stride or normalisation shifts every decoded keypoint by a constant — which
+stride or normalization shifts every decoded keypoint by a constant — which
 yields a plausible-looking skeleton rather than an error, and quietly corrupts
 everything computed from it. A hard stop at export time is the cheapest place to
 catch that.
@@ -169,7 +169,7 @@ prove it matches what DeepLabCut or SLEAP would have produced for the same
 video — only a comparison against real output does that.
 
 If you rely on absolute keypoint coordinates, run the parity check once per
-model with a clip you have already analysed in the source tool:
+model with a clip you have already analyzed in the source tool:
 
 ```bash
 GLIDER_POSE_FIXTURES=/path/to/fixtures pytest -m pose_parity
@@ -181,7 +181,7 @@ consistent scale factor points at the input scaling.
 
 ## Troubleshooting
 
-**"no GLIDER pose sidecar or recognisable config found"** — the folder has an
+**"no GLIDER pose sidecar or recognizable config found"** — the folder has an
 `.onnx` but no `glider_pose.json`. Re-run the export helper against it.
 
 **"GLIDER cannot tell which to run"** — more than one `.onnx` in the folder. Keep

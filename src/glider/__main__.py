@@ -26,7 +26,7 @@ if sys.argv[1:2] == ["_splash"]:
 
 # --- Windows torch / Qt DLL load-order workaround -----------------------------
 # On Windows, importing Qt before torch poisons torch's native library load:
-# the first ``import torch`` afterwards fails with
+# the first ``import torch`` afterward fails with
 # "[WinError 1114] A dynamic link library (DLL) initialization routine failed.
 #  Error loading ...\\torch\\lib\\c10.dll". GLIDER only imports torch lazily
 # (via ultralytics, deep in the vision pipeline), which always runs *after* the
@@ -90,7 +90,7 @@ except ImportError as e:  # pragma: no cover - depends on the machine's DLLs
         f"3.11 and 3.13 are allowed by pyproject.toml but exercised nowhere, "
         f"and 3.13 has been seen to resolve to Qt wheels that do not load. This "
         f"project pins 3.12 in .python-version -- delete .venv and re-run "
-        f"'uv venv' so that pin is honoured.\n\n"
+        f"'uv venv' so that pin is honored.\n\n"
         f"  2. The Windows torch preload above. torch ships its own copies of "
         f"libraries Qt links against, so loading it first can break Qt on some "
         f"machines. Set GLIDER_SKIP_TORCH_PRELOAD=1 and try again; if GLIDER "

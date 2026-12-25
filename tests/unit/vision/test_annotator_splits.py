@@ -106,7 +106,7 @@ def test_migration_keeps_todays_export_split(project):
     assert ensure_splits(project) is False
 
 
-def test_migration_unlabelled_frames_follow_their_video(project):
+def test_migration_unlabeled_frames_follow_their_video(project):
     frames = _migrate_project(project)
     extra = _frames("a", 3, start=10) + _frames("b", 3, start=10)
     project.frames += extra
@@ -190,7 +190,7 @@ def test_one_video_empty_val_message_does_not_mention_a_val_video(project, tmp_p
 
 
 # ----------------------------------------------------------------------
-# a small project with every labelled frame in one split (LL-63)
+# a small project with every labeled frame in one split (LL-63)
 # ----------------------------------------------------------------------
 
 
@@ -211,7 +211,7 @@ def test_video_split_reports_a_whole_video(project):
     assert video_split(project, "nothing") == ""
 
 
-def test_labelling_only_the_held_out_video_names_the_videos(project):
+def test_labeling_only_the_held_out_video_names_the_videos(project):
     from glider.vision.training.dataset import DatasetError, export_dataset
 
     _, b = _two_videos(project)
@@ -220,7 +220,7 @@ def test_labelling_only_the_held_out_video_names_the_videos(project):
         export_dataset(project)
     message = str(e.value)
     assert message.startswith(
-        "All 10 labelled frames are in validation (from arena2.avi, a validation video)."
+        "All 10 labeled frames are in validation (from arena2.avi, a validation video)."
     )
     assert "Label some frames from arena.avi, which is in training" in message
     assert "Move to Train" in message
@@ -233,8 +233,8 @@ def test_empty_split_message_with_no_video_to_label(project):
         _add(project, v, 3)
     for f in project.frames:
         f.split = "val"
-    labelled = project.frames[:4]
-    message = empty_split_message(project, labelled, "train")
+    labeled = project.frames[:4]
+    message = empty_split_message(project, labeled, "train")
     assert "(from a.avi, a validation video; b.avi, a validation video)" in message
     assert "No other video has frames in training" in message
     assert message.endswith("use Move to Train.")
@@ -249,5 +249,5 @@ def test_empty_split_message_singular_and_mixed(project):
         f.split = "train"
     project.frames[0].split = "test"
     message = empty_split_message(project, [project.frames[0]], "val")
-    assert message.startswith("The one labelled frame is in test (from a.avi, with frames in")
+    assert message.startswith("The one labeled frame is in test (from a.avi, with frames in")
     assert "No other video has frames in validation" in message

@@ -126,11 +126,11 @@ class HybridModel:
 
         ``px_per_mm`` comes from the Batch Pose Tracking master calibration
         file; see :func:`glider.analysis.behavior.units.load_px_per_mm`. Without
-        it the millimetre figure is ``None`` and the rest still reports.
+        it the millimeter figure is ``None`` and the rest still reports.
 
         ``body_length_px`` overrides the reference captured at training time —
         pass the session's own median when applying the model to an animal
-        whose size differs from the training median. The millimetre value is
+        whose size differs from the training median. The millimeter value is
         approximate either way; see :mod:`glider.analysis.behavior.units`.
         """
         from glider.analysis.behavior.units import SpeedScale, describe_speed_threshold

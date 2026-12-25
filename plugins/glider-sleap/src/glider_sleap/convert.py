@@ -133,9 +133,9 @@ def is_conversion_current(model_dir: Path, onnx_path: Path) -> bool:
 
 
 def _keras2_custom_objects() -> dict:
-    """Deserialisers for Keras 2 configs that Keras 3 no longer accepts.
+    """Deserializers for Keras 2 configs that Keras 3 no longer accepts.
 
-    SLEAP checkpoints were written by Keras 2, which serialised ``groups`` into
+    SLEAP checkpoints were written by Keras 2, which serialized ``groups`` into
     every convolution's config. Keras 3 keeps that argument on ``Conv2D`` and
     removed it from ``Conv2DTranspose``, so a SLEAP UNet trained with
     ``upsampling: transposed_conv`` -- an ordinary option, not an exotic one --

@@ -125,7 +125,7 @@ def split_blobs(contours: list[np.ndarray], unit: float) -> list[PupBlob]:
         pts = np.column_stack([xs, ys]).astype(np.float32)
         criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 20, 0.5)
         cv2.setRNGSeed(0)  # the same video must split the same way every run
-        _, labels, centres = cv2.kmeans(pts, k, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
+        _, labels, centers = cv2.kmeans(pts, k, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
         labels = labels.ravel()
         for part in range(k):
             sub = np.zeros_like(canvas)
@@ -134,7 +134,7 @@ def split_blobs(contours: list[np.ndarray], unit: float) -> list[PupBlob]:
             if not found:
                 continue
             outline = max(found, key=_area) + [x0, y0]
-            cx, cy = centres[part]
+            cx, cy = centers[part]
             out.append(
                 PupBlob(float(cx + x0), float(cy + y0), float((labels == part).sum()), outline, k)
             )
@@ -337,7 +337,7 @@ def segment_video(
     """Each frame's pup outlines in video pixels, and the frame size (w, h).
 
     The semantic model's mask can come back at its own input size; it is
-    resized to the video's (nearest neighbour, so it stays binary) before any
+    resized to the video's (nearest neighbor, so it stays binary) before any
     outline is taken, so every outline is in the video's pixels.
     """
     from glider.vision.pose.core import PoseCancelledError
@@ -346,7 +346,7 @@ def segment_video(
     size = (0, 0)
     for result in model.predict(source=str(video), stream=True, device=device, verbose=False):
         if cancel_cb is not None and cancel_cb():
-            raise PoseCancelledError(f"cancelled during {Path(video).name}")
+            raise PoseCancelledError(f"canceled during {Path(video).name}")
         h, w = result.orig_shape[:2]
         size = (int(w), int(h))
         mask = _numpy(result.semantic_mask.data).squeeze().astype(np.uint8)

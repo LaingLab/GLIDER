@@ -1,7 +1,7 @@
 """Multiple-comparison corrections of a family of p values.
 
 NaN p values (a comparison that could not be run) pass through as NaN and do
-not count towards the family size.
+not count toward the family size.
 """
 
 from __future__ import annotations

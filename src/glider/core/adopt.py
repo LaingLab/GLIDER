@@ -84,7 +84,7 @@ _RUNS_DIR = "runs"
 
 #: Artifacts GLIDER finds by name, and so the only ones worth renaming onto the
 #: canonical session id. Everything else keeps the name it has: extracted
-#: frames are indexed by relative path inside a labelling project, and a rename
+#: frames are indexed by relative path inside a labeling project, and a rename
 #: that is merely tidier is not worth breaking somebody's DLC dataset for.
 _CANONICAL_SUFFIXES = ("_arena.json", "_zone.json", "_summary.csv")
 
@@ -352,10 +352,10 @@ def _destination(
         if marker in remainder.lower():
             return session_dir / folder / name, session_id, folder
 
-    # Canonicalise the spelling only for the artifacts GLIDER resolves by name.
+    # Canonicalize the spelling only for the artifacts GLIDER resolves by name.
     # The pose CSV and its sidecar share a stem, so they are treated
     # identically and cannot land in different folders - which is the whole
-    # point - but neither is renamed, because a labelling project indexes its
+    # point - but neither is renamed, because a labeling project indexes its
     # frames by path and a tidier name is not worth breaking that.
     if f"{remainder}{path.suffix}".lower() in _CANONICAL_SUFFIXES:
         canonical = f"{session_id}{remainder}{path.suffix}"

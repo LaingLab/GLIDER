@@ -175,7 +175,7 @@ static void pwmBegin() {
 }
 
 static void setOutput(Output &out, uint8_t percent) {
-  // Second line of defence: the coil never sees more, whatever asked.
+  // Second line of defense: the coil never sees more, whatever asked.
   if (&out == &atom && percent > MAX_ATOM_PERCENT) {
     percent = MAX_ATOM_PERCENT;
   }

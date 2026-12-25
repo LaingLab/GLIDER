@@ -1,7 +1,7 @@
 """Cross-validation scores only frames whose feature window is inside one bout.
 
 The rolling window is causal, so the first ``window-1`` frames of every bout
-are described by features that mostly summarise the *previous* behavior. They
+are described by features that mostly summarize the *previous* behavior. They
 cannot be classified correctly however good the model is, and scoring them
 measures where the annotator drew the boundary instead.
 """

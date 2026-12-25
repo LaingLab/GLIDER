@@ -1,4 +1,4 @@
-"""Browse the curated plugin catalogue, and install from it.
+"""Browse the curated plugin catalog, and install from it.
 
 The window is **non-modal**. A pip resolve takes minutes, and a modal dialog
 would hold the whole application -- including a rig that is mid-experiment --
@@ -19,7 +19,7 @@ Two more are worth stating outright:
 
 Failures render on the row that caused them -- see
 :mod:`glider.gui.widgets.plugin_card` -- never in a message box, and never on
-a neighbouring plugin.
+a neighboring plugin.
 """
 
 from __future__ import annotations
@@ -98,7 +98,7 @@ _SOURCE_TEXT: dict[str, str] = {
 }
 
 #: The entry-point groups ``PluginManager`` scans. Used to map a distribution
-#: back to the plugin names the manager knows it by -- the catalogue keys on
+#: back to the plugin names the manager knows it by -- the catalog keys on
 #: the *distribution* name, the manager keys on the *entry point* name, and
 #: they are routinely different ("glider-harp" vs "harp").
 _PLUGIN_GROUPS = ("glider.driver", "glider.device", "glider.node")
@@ -181,10 +181,10 @@ class PluginManagerDialog(QDialog):
     """The Plugins window.
 
     Args:
-        index: The resolved catalogue, including where it came from.
-        installed: ``{catalogue name: installed version}`` for packages on disk.
+        index: The resolved catalog, including where it came from.
+        installed: ``{catalog name: installed version}`` for packages on disk.
         disabled: Names among *installed* the plugin manager has switched off.
-        failed: ``{catalogue name: why}`` for packages on disk that did not load.
+        failed: ``{catalog name: why}`` for packages on disk that did not load.
         plugin_manager: Used for enable/disable/reload and post-install
             rediscovery. Optional so tests can build the window without one.
         glider_version: The running version, for the compatibility gate.
@@ -307,7 +307,7 @@ class PluginManagerDialog(QDialog):
 
     def _compose_footer(self) -> str:
         source = _SOURCE_TEXT.get(self._index.source, self._index.source)
-        provenance = f"Catalogue: {source}"
+        provenance = f"Catalog: {source}"
         if self._index.updated:
             provenance += f", updated {self._index.updated}"
         return f"{provenance}. {_RESTART_CAVEAT}"
@@ -319,7 +319,7 @@ class PluginManagerDialog(QDialog):
                 continue
             state, message = self._state_for(entry)
             shown = dict(entry)
-            # Show what is on disk rather than what the catalogue advertises;
+            # Show what is on disk rather than what the catalog advertises;
             # they diverge the moment an upgrade is published.
             if name in self._installed:
                 shown["version"] = self._installed[name]
@@ -498,7 +498,7 @@ class PluginManagerDialog(QDialog):
         )
         if name in installed:
             self._installed[name] = installed[name]
-            # The catalogue advertised a version; pip resolved one. Say which
+            # The catalog advertised a version; pip resolved one. Say which
             # one is actually there.
             card.set_version(installed[name])
         self._disabled = (self._disabled - {name}) | (disabled & {name})
@@ -610,7 +610,7 @@ class PluginManagerDialog(QDialog):
     # ------------------------------------------------------------- accessors
 
     def cards(self) -> list[PluginCard]:
-        """Every row, in catalogue order."""
+        """Every row, in catalog order."""
         return list(self._cards)
 
     def visible_cards(self) -> list[PluginCard]:
@@ -629,7 +629,7 @@ class PluginManagerDialog(QDialog):
         """Put a failure on the row that caused it -- and on no other row.
 
         pip's own text is shown verbatim: it is usually the actual answer, and
-        summarising it destroys the useful part.
+        summarizing it destroys the useful part.
         """
         card = self._cards_by_name.get(name)
         if card is None:
@@ -647,7 +647,7 @@ class PluginManagerDialog(QDialog):
     async def open_for(
         cls, parent: QWidget | None, plugin_manager: PluginManager | None
     ) -> PluginManagerDialog | None:
-        """Resolve the catalogue, then show the window.
+        """Resolve the catalog, then show the window.
 
         The only place in this module that touches the network.
 
@@ -669,7 +669,7 @@ class PluginManagerDialog(QDialog):
                 parent,
                 "Plugins",
                 describe_failure(
-                    "The plugin catalogue could not be read, so the Plugins window could not open",
+                    "The plugin catalog could not be read, so the Plugins window could not open",
                     exc,
                     next_step="Check the internet connection, then open Plugins again.",
                 ),
@@ -685,7 +685,7 @@ class PluginManagerDialog(QDialog):
     async def build_for(
         cls, parent: QWidget | None, plugin_manager: PluginManager | None
     ) -> PluginManagerDialog:
-        """Resolve the catalogue and construct the window, without showing it.
+        """Resolve the catalog and construct the window, without showing it.
 
         Split out of :meth:`open_for` for the Experiment tab's Plugins section,
         which hosts this inside a page and so must not have a window put on

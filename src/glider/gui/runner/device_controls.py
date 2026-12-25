@@ -412,7 +412,7 @@ class RunnerDeviceControls(QWidget):
 
     def _paint_row(self, dev_id: str, device) -> None:
         refs = self._rows[dev_id]
-        text, _colour, _size = device_state_display(device)
+        text, _color, _size = device_state_display(device)
         refs.value.setText(text.replace("\n", "  "))
         link = getattr(device, "link_state", None)
         refs.dot.setStyleSheet(f"color: {link_status_color(link)};")
@@ -546,7 +546,7 @@ class RunnerDeviceControls(QWidget):
         return btn
 
     def _make_action_args(self, dev_id: str, action: str, schema) -> QWidget:
-        """Labelled fields plus a fire button, for an action with arguments.
+        """Labeled fields plus a fire button, for an action with arguments.
 
         Stored under an ``args`` key rather than ``spin``/``slider`` on
         purpose: those keys drive the optimistic-revert path in
@@ -712,7 +712,7 @@ def _declared_reads(device) -> dict[str, str]:
     """The reads a device asks to show as separate rows, as ``{action: label}``.
 
     Read from the device's optional ``RUNNER_READS``: a mapping of action to
-    button label, or a sequence of actions (labelled from their names). Only
+    button label, or a sequence of actions (labeled from their names). Only
     actions the device really has, and that need no arguments, are kept, so a
     stale or awkward declaration can neither add a dead button nor take the
     runner down.

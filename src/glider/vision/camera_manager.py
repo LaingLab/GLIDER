@@ -37,7 +37,7 @@ from glider.vision import camera_backends
 logger = logging.getLogger(__name__)
 
 #: How many camera indices enumeration probes, and so the largest rig the UI
-#: can see. Sixteen covers the behaviour arrays this is built for.
+#: can see. Sixteen covers the behavior arrays this is built for.
 #:
 #: Not free: each index opens a device, and on Windows an absent index can take
 #: a noticeable moment to fail. That cost is why this is a fixed cap rather
@@ -275,10 +275,10 @@ def _get_windows_fallback_backends() -> list[int]:
 
 
 # Common pixel formats to try for problematic cameras
-# Y800/GREY first for scientific cameras like ANYMAZE
+# Y800/GRAY first for scientific cameras like ANYMAZE
 PIXEL_FORMATS_TO_TRY = [
     "Y800",  # 8-bit grayscale - ANYMAZE and scientific cameras
-    "GREY",  # 8-bit grayscale (alternate name)
+    "GRAY",  # 8-bit grayscale (alternate name)
     "Y8  ",  # 8-bit grayscale (with padding)
     None,  # Let camera choose default
     "MJPG",  # Motion JPEG - widely supported
@@ -1357,7 +1357,7 @@ class CameraManager:
                         self._capture.set(cv2.CAP_PROP_FOURCC, fourcc)
 
                         # For grayscale formats, disable RGB conversion
-                        if format_to_use in ("Y800", "GREY", "Y8  ", "Y16 "):
+                        if format_to_use in ("Y800", "GRAY", "Y8  ", "Y16 "):
                             self._capture.set(cv2.CAP_PROP_CONVERT_RGB, 0)
                     except Exception as e:
                         logger.debug(f"Failed to set pixel format {format_to_use}: {e}")
@@ -1432,7 +1432,7 @@ class CameraManager:
 
         # FIRST: Try specialized grayscale camera connection methods
         # This is most likely to work for scientific cameras like ANYMAZE
-        # that use Y800/GREY format and don't support RGB conversion
+        # that use Y800/GRAY format and don't support RGB conversion
         logger.info("Trying specialized grayscale camera connection methods...")
         for backend in grayscale_backends:
             backend_name = self._get_backend_name(backend)
@@ -1504,7 +1504,7 @@ class CameraManager:
         """
         Specialized connection method for grayscale cameras like ANYMAZE.
 
-        Grayscale cameras (Y800/GREY format) often fail with OpenCV's default
+        Grayscale cameras (Y800/GRAY format) often fail with OpenCV's default
         format negotiation because the backends request RGB32 which these
         cameras don't support.
 
@@ -1591,8 +1591,8 @@ class CameraManager:
             if sys.platform != "win32":
                 self._capture.set(cv2.CAP_PROP_FPS, self._settings.fps)
 
-            # Try setting Y800/GREY format explicitly
-            for fourcc_str in ["Y800", "GREY"]:
+            # Try setting Y800/GRAY format explicitly
+            for fourcc_str in ["Y800", "GRAY"]:
                 try:
                     fourcc = cv2.VideoWriter_fourcc(*fourcc_str)
                     if self._capture.set(cv2.CAP_PROP_FOURCC, fourcc):
@@ -2568,7 +2568,7 @@ class CameraManager:
         The wake-up is four v4l2-ctl processes and a 0.1 s sleep; run inside
         the capture loop it missed frames in bursts. It also overwrites
         brightness, saturation and exposure with fixed values, so the user's
-        controls are put back afterwards.
+        controls are put back afterward.
         """
         now = time.monotonic()
         if now - self._last_miniscope_kick < self._MINISCOPE_KICK_INTERVAL_S:
@@ -2735,7 +2735,7 @@ class CameraManager:
                 self._state = CameraState.STREAMING
                 logger.info(f"Camera {self._settings.camera_index}: frames are arriving again")
 
-            # Normalize frame format for grayscale cameras (Y800/GREY)
+            # Normalize frame format for grayscale cameras (Y800/GRAY)
             # These cameras output 2D frames (height, width) instead of 3D (height, width, 3)
             # Convert to 3-channel BGR for consistency with the rest of the pipeline
             try:

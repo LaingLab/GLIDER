@@ -30,7 +30,7 @@ def items(combo) -> list[str]:
 
 
 #: Every vocabulary-backed field: Subject attribute, widget, vocabulary list.
-#: Tests parametrise over this rather than naming fields by hand, so a field
+#: Tests parametrize over this rather than naming fields by hand, so a field
 #: that behaves unlike the others cannot escape by being the one nobody
 #: remembered to write a case for.
 VOCABULARY_FIELDS = [
@@ -43,7 +43,7 @@ VOCABULARY_FIELDS = [
 FIELD_IDS = [field[0] for field in VOCABULARY_FIELDS]
 
 #: Values absent from the ``vocab`` fixture below.
-UNRECOGNISED_VALUES = {
+UNRECOGNIZED_VALUES = {
     "group": "Legacy Cohort",
     "strain": "Wistar",
     "solution": "DMSO",
@@ -52,7 +52,7 @@ UNRECOGNISED_VALUES = {
 }
 
 #: Values present in the ``vocab`` fixture below.
-RECOGNISED_VALUES = {
+RECOGNIZED_VALUES = {
     "group": "Control",
     "strain": "C57BL/6J",
     "solution": "Saline",
@@ -273,14 +273,14 @@ def test_editing_shows_the_subjects_existing_values(dialog, vocab):
 
 # --- Recorded values survive a round trip, for every field alike ---------------
 #
-# These are parametrised over all five fields rather than written out for the
+# These are parametrized over all five fields rather than written out for the
 # ones that came to mind. Sex was the field that came to mind last, was built
 # inline instead of through the shared helper, and was the only one that
-# silently discarded a recorded value it did not recognise.
+# silently discarded a recorded value it did not recognize.
 
 
 def test_every_vocabulary_field_is_editable(dialog, vocab):
-    """One combo behaving unlike its four neighbours is how the sex data-loss
+    """One combo behaving unlike its four neighbors is how the sex data-loss
     bug hid: a reader had to notice the asymmetry to suspect it."""
     d = dialog(vocabulary=vocab)
 
@@ -297,7 +297,7 @@ def test_a_value_the_vocabulary_never_had_survives_open_and_save(
     Opening a subject and pressing OK must never alter what was recorded. This
     is a provenance tool; silently rewriting metadata is its worst failure.
     """
-    recorded = UNRECOGNISED_VALUES[attribute]
+    recorded = UNRECOGNIZED_VALUES[attribute]
     existing = Subject(subject_id="M001", **{attribute: recorded})
 
     d = dialog(subject=existing, vocabulary=vocab)
@@ -316,7 +316,7 @@ def test_a_value_removed_from_the_vocabulary_survives_open_and_save(
     no user could provoke this. Making them editable in Lab Setup is what
     turned it into a live data-loss path.
     """
-    recorded = RECOGNISED_VALUES[attribute]
+    recorded = RECOGNIZED_VALUES[attribute]
     existing = Subject(subject_id="M001", **{attribute: recorded})
     assert vocab.remove(list_name, recorded) is True  # the lab tidies its list
 
@@ -344,7 +344,7 @@ def test_a_novel_value_in_any_field_is_learned(
 
     The sexes entry was dead code while the sex combo refused typing.
     """
-    novel = UNRECOGNISED_VALUES[attribute]
+    novel = UNRECOGNIZED_VALUES[attribute]
     d = dialog(vocabulary=vocab)
     d._subject_id_edit.setText("M001")
     getattr(d, widget).setCurrentText(novel)
@@ -498,7 +498,7 @@ def test_a_term_the_lab_removed_is_not_relearned_from_an_old_subject(
     files -- and the only way to make one stick was to never open an animal
     recorded with it again.
     """
-    recorded = RECOGNISED_VALUES[attribute]
+    recorded = RECOGNIZED_VALUES[attribute]
     existing = Subject(subject_id="M001", **{attribute: recorded})
     assert vocab.remove(list_name, recorded) is True  # the lab tidies its list
     before = list(vocab.get(list_name))
@@ -590,7 +590,7 @@ def test_typing_a_term_that_is_a_prefix_of_a_longer_one_records_what_was_typed(
 
     With ``Control Group`` on the list, typing ``Control`` left the longer
     term in the box and that is what got recorded -- so an animal the user
-    labelled Control was filed under Control Group. Real pairs: ``C57`` vs
+    labeled Control was filed under Control Group. Real pairs: ``C57`` vs
     ``C57BL/6J``, ``Saline`` vs ``Saline + vehicle``. A popup offers the longer
     term without ever putting it in the field.
     """
@@ -612,7 +612,7 @@ def test_typing_a_term_that_is_a_prefix_of_a_longer_one_records_what_was_typed(
 
 def test_every_vocabulary_combo_completes_in_a_popup(dialog, vocab):
     """The mechanism, pinned for all five: inline completion is the default,
-    so a combo built without changing it silently gets the old behaviour."""
+    so a combo built without changing it silently gets the old behavior."""
     from PySide6.QtWidgets import QCompleter
 
     d = dialog(vocabulary=vocab)

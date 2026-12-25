@@ -47,7 +47,7 @@ def assign_splits(project: StudioProject, frames: list[FrameRecord]) -> None:
     pending = [f for f in frames if not f.split]
     for video, group in _by_video(project, pending).items():
         # A folder of imported images is split per image, as a lone video is:
-        # its images are separate pictures, not one clip's neighbouring frames,
+        # its images are separate pictures, not one clip's neighboring frames,
         # and sending a whole folder to one split put every image of a first
         # import into val with nothing to train on.
         if len(project.videos) <= 1 or project.is_image_folder(video):
@@ -78,7 +78,7 @@ def ensure_splits(project: StudioProject) -> bool:
     """Migration: split frames of a project made before splits were stored.
 
     A project with no stored split at all gets the old export's split for its
-    labelled frames; otherwise only frames still without a split are filled and
+    labeled frames; otherwise only frames still without a split are filled and
     existing ones are never touched. True if anything changed (the caller saves).
     """
     from glider.vision.training.dataset import split_frames
@@ -86,14 +86,14 @@ def ensure_splits(project: StudioProject) -> bool:
     if all(f.split for f in project.frames):
         return False
     if not any(f.split for f in project.frames):  # legacy project: nothing stored yet
-        labelled = [f for f in project.frames if not f.skipped and project.is_labelled(f)]
-        train, val, by_video = split_frames(labelled, project.val_fraction, project.seed)
+        labeled = [f for f in project.frames if not f.skipped and project.is_labeled(f)]
+        train, val, by_video = split_frames(labeled, project.val_fraction, project.seed)
         for f in val:
             f.split = "val"
         for f in train:
             f.split = "train"
         if by_video:
-            video_split = {f.video: f.split for f in labelled}
+            video_split = {f.video: f.split for f in labeled}
             for f in project.frames:
                 if not f.split and f.video in video_split:
                     f.split = video_split[f.video]

@@ -248,7 +248,7 @@ class TestCameraWiring:
         assert win.preview.camera_count == 1
 
     def test_a_frame_from_a_capture_thread_reaches_the_tile(self, window, qtbot):
-        # The delivery path the real cameras use, signal marshalling included.
+        # The delivery path the real cameras use, signal marshaling included.
         frame = np.full((48, 64, 3), 200, np.uint8)
         window._on_camera_frame("cam_1", frame, 0.0)
         qtbot.wait(50)

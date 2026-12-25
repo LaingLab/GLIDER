@@ -68,8 +68,8 @@ def recovery_key(original_path: str | None, pid: int | None = None) -> str:
     """File stem for an experiment: ``<name>-<hash of its path>``, or ``untitled-<pid>``."""
     if not original_path:
         return f"untitled-{os.getpid() if pid is None else pid}"
-    normalised = os.path.normcase(os.path.abspath(original_path))
-    digest = hashlib.sha1(normalised.encode("utf-8")).hexdigest()[:12]
+    normalized = os.path.normcase(os.path.abspath(original_path))
+    digest = hashlib.sha1(normalized.encode("utf-8")).hexdigest()[:12]
     stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", Path(original_path).stem)[:40] or "experiment"
     return f"{stem}-{digest}"
 

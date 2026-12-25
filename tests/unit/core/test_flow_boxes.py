@@ -93,7 +93,7 @@ async def test_ending_one_box_cancels_only_that_boxs_chains():
     await _run(engine)
     elapsed = loop.time() - t0
 
-    # A's slow branch was cancelled when A ended, so B decided the length.
+    # A's slow branch was canceled when A ended, so B decided the length.
     assert elapsed < 1.5
     assert "a_after" not in entered
     assert "B_end" in entered

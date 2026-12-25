@@ -91,7 +91,7 @@ def test_infer_video_runs_a_dlc_folder(tiny_video, dlc_folder, fake_session):
     assert pose.n_frames == N_FRAMES
     assert pose.n_keypoints == len(NAMES)
     assert fake_session.runs == N_FRAMES
-    # Grid cell (1, 2) at stride 8 decodes to the cell centre.
+    # Grid cell (1, 2) at stride 8 decodes to the cell center.
     assert pose.xy[0, 0] == pytest.approx([2 * 8 + 4, 1 * 8 + 4])
 
 

@@ -369,7 +369,7 @@ class TrainingRun:
         if weakest is not None and weakest.f1 is not None and weakest.f1 < 0.5:
             out.append(
                 f"'{weakest.name}' scores F1 {weakest.f1:.2f} — the model cannot "
-                "reliably tell it apart. More labelled examples of it usually "
+                "reliably tell it apart. More labeled examples of it usually "
                 "helps more than any setting."
             )
         if self.is_cross_validated:

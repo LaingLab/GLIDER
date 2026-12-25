@@ -121,7 +121,7 @@ async def test_tracking_csv_is_unchanged_by_pose_data(tmp_path):
 
 @pytest.mark.asyncio
 async def test_unnamed_keypoints_fall_back_to_index(tmp_path):
-    """No names supplied: data is still recorded, labelled positionally."""
+    """No names supplied: data is still recorded, labeled positionally."""
     obj = _obj(keypoints=[[1.0, 2.0, 0.5], [3.0, 4.0, 0.6]])
     tracker = await _run_session(tmp_path, [obj], names=None)
 

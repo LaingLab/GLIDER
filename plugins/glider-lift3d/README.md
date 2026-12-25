@@ -7,7 +7,7 @@ measurements.**
   five spine anchor heights, and a rear weight. Mask model (`mouse_seg.pt`) and depth
   model (`yolo26x-depth.pt`) are both optional.
 * **Back-arch curvature** after Mittal et al. 2016 (*Blood Cells Mol Dis* 57:58-66): the
-  side-view profile along neck → withers → centre → lumbar → tail base, fitted with an
+  side-view profile along neck → withers → center → lumbar → tail base, fitted with an
   ellipse; eccentricity `e = √(a² − b²)/a`. Lower `e` = more hunched. Needs a model with
   a `neck` keypoint (the 10-keypoint model).
 * **Session Review panels**: the 3-D mouse beside the video (drag to turn) with the

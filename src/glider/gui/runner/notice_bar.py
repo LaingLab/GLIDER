@@ -50,7 +50,7 @@ class NoticeBar(QFrame):
         self._full = f"{title}: {message}"
         self._label.setToolTip(self._full)
         self.setProperty("level", level)
-        # The label and ✕ too: touch.qss colours them by the bar's level, and Qt
+        # The label and ✕ too: touch.qss colors them by the bar's level, and Qt
         # re-resolves a descendant selector only when the descendant is polished.
         for widget in (self, self._label, self._close):
             restyle(widget)

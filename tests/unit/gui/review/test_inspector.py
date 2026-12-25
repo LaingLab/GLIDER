@@ -166,7 +166,7 @@ def test_tables_are_as_tall_as_their_rows(qtbot):
     assert inspector.hardware.height() > one_row
 
 
-def test_session_review_qss_uses_only_token_colours():
+def test_session_review_qss_uses_only_token_colors():
     import re
 
     from glider.gui.styles import load_stylesheet
@@ -183,10 +183,10 @@ def test_session_review_qss_uses_only_token_colours():
 
 
 def _rows():
-    colour = QColor(colors.MARKER_CYAN)
+    color = QColor(colors.MARKER_CYAN)
     return [
-        MarkerRow("r1", "range", "Stim", colour, "cohort", "1:00.00 – 4:20.00", "200.0 s"),
-        MarkerRow("p1", "point", "door stuck", colour, "session", "2:11.50", "", "lever jammed"),
+        MarkerRow("r1", "range", "Stim", color, "cohort", "1:00.00 – 4:20.00", "200.0 s"),
+        MarkerRow("p1", "point", "door stuck", color, "session", "2:11.50", "", "lever jammed"),
     ]
 
 

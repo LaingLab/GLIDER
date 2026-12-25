@@ -305,14 +305,14 @@ class CameraSettingsDialog(QDialog):
         self._pixel_format_combo.addItem("YUYV (Miniscope)", "YUYV")
         self._pixel_format_combo.addItem("NV12", "NV12")
         self._pixel_format_combo.addItem("I420", "I420")
-        self._pixel_format_combo.addItem("GREY (Grayscale)", "GREY")
+        self._pixel_format_combo.addItem("GRAY (Grayscale)", "GRAY")
         self._pixel_format_combo.addItem("Y800 (Grayscale)", "Y800")
         self._pixel_format_combo.setToolTip(
             "Pixel format for video capture.\n"
             "Auto-detect: Tries multiple formats automatically.\n"
             "MJPG: Motion JPEG, works with most webcams.\n"
             "YUY2/YUYV: Raw YUV, good for miniscopes and USB cameras.\n"
-            "GREY/Y800: Grayscale, for scientific/industrial cameras.\n"
+            "GRAY/Y800: Grayscale, for scientific/industrial cameras.\n"
             "Try different formats if your camera doesn't work."
         )
         conn_layout.addRow("Format:", self._pixel_format_combo)
@@ -524,7 +524,7 @@ class CameraSettingsDialog(QDialog):
 
         # Single-animal mode (issue #218). A checkbox rather than a "max
         # animals" count: live tracking has no notion of a fixed animal count,
-        # and the only behaviour asked for is "one, the most confident".
+        # and the only behavior asked for is "one, the most confident".
         self._single_animal_cb = QCheckBox("Track a single animal (most confident only)")
         self._single_animal_cb.setToolTip(
             "Keep only the highest-confidence detection in each frame, so exactly one\n"

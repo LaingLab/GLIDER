@@ -1,9 +1,9 @@
-"""An apply run needs a behaviour model, or pose weights, only where it does.
+"""An apply run needs a behavior model, or pose weights, only where it does.
 
 Two independent relaxations, and the tests here are about not over-applying
 either of them:
 
-* A run with no behaviour bundle scores freezing and darting off the speed
+* A run with no behavior bundle scores freezing and darting off the speed
   trace. That is the whole analysis for a fear-conditioning study, and it
   never needed a classifier — but it does need thresholds, and it cannot
   render an annotated video, because there are no predicted labels to draw.

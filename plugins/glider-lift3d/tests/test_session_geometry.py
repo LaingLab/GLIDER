@@ -38,12 +38,12 @@ def test_the_grid_covers_the_whole_crop():
 
 
 def test_spine_points_land_on_the_cell_they_lie_in():
-    """Cell i is centred on index i for the profile sampler; the crop's centre
+    """Cell i is centered on index i for the profile sampler; the crop's center
     pixel must map to the middle of the grid, not half a cell beside it."""
     edges = np.round(np.linspace(0, CROP_PX, GRID + 1)).astype(int)
     for cell in (0, 10, GRID - 1):
-        centre_px = (edges[cell] + edges[cell + 1] - 1) / 2
-        g = to_grid_coords(np.array([[centre_px, centre_px]]))[0]
+        center_px = (edges[cell] + edges[cell + 1] - 1) / 2
+        g = to_grid_coords(np.array([[center_px, center_px]]))[0]
         assert g == pytest.approx([cell, cell], abs=0.06)
 
 

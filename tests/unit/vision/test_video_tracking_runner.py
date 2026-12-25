@@ -156,10 +156,10 @@ def test_frame_cb_frame_includes_keypoints(synthetic_clip: Path, tmp_path: Path)
 
 
 def test_batch_run_writes_keypoints_csv_with_operator_names(synthetic_clip: Path, tmp_path: Path):
-    """The batch path must honour configured bodypart names.
+    """The batch path must honor configured bodypart names.
 
     It carried cv_settings all the way here but never called
-    set_keypoint_names, so offline pose runs silently labelled every keypoint
+    set_keypoint_names, so offline pose runs silently labeled every keypoint
     positionally (0, 1, 2, ...) and discarded the operator's names — while the
     live path (GliderCore) got them right. Nothing covered this path.
     """
@@ -198,7 +198,7 @@ def test_batch_run_without_names_falls_back_to_indices(synthetic_clip: Path, tmp
     )
     VideoTrackingRunner(cfg, cv_processor=FakeCVKeypoints()).run()
 
-    # dtype=str: an index-labelled keypoint column reads back as int otherwise.
+    # dtype=str: an index-labeled keypoint column reads back as int otherwise.
     df = pd.read_csv(next(iter(out.glob("*_keypoints.csv"))), dtype={"keypoint": str})
     assert df["keypoint"].unique().tolist() == ["0"]
 

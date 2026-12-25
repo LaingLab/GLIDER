@@ -53,7 +53,7 @@ def _label(project, gallery, row):
     gallery.gallery_model.invalidate(row)
 
 
-def _centre(gallery, row):
+def _center(gallery, row):
     return gallery.visualRect(gallery.gallery_model.index(row)).center()
 
 
@@ -69,13 +69,13 @@ def test_tile_shows_split_and_status(project, gallery):
 def test_filter_by_status_and_split(project, gallery):
     _label(project, gallery, 0)
     _label(project, gallery, 1)
-    gallery.set_filter("labelled", None, None)
+    gallery.set_filter("labeled", None, None)
     assert gallery.visible_rows() == [0, 1]
     split = project.frames[0].split
     expect = [i for i, f in enumerate(project.frames) if f.split == split]
     gallery.set_filter(None, split, None)
     assert gallery.visible_rows() == expect
-    gallery.set_filter("labelled", split, None)
+    gallery.set_filter("labeled", split, None)
     assert gallery.visible_rows() == [i for i in (0, 1) if i in expect]
     video = project.frames[-1].video
     gallery.set_filter(None, None, video)
@@ -94,11 +94,11 @@ def test_filter_survives_reload(project, gallery):
 def test_plain_click_opens_modifier_click_selects(qtbot, gallery):
     got = []
     gallery.frame_activated.connect(got.append)
-    qtbot.mouseClick(gallery.viewport(), Qt.MouseButton.LeftButton, pos=_centre(gallery, 2))
+    qtbot.mouseClick(gallery.viewport(), Qt.MouseButton.LeftButton, pos=_center(gallery, 2))
     assert got == [2]
     got.clear()
-    qtbot.mouseClick(gallery.viewport(), Qt.MouseButton.LeftButton, CTRL, _centre(gallery, 1))
-    qtbot.mouseClick(gallery.viewport(), Qt.MouseButton.LeftButton, CTRL, _centre(gallery, 3))
+    qtbot.mouseClick(gallery.viewport(), Qt.MouseButton.LeftButton, CTRL, _center(gallery, 1))
+    qtbot.mouseClick(gallery.viewport(), Qt.MouseButton.LeftButton, CTRL, _center(gallery, 3))
     assert got == []
     assert {1, 3} <= set(gallery.selected_rows())
 
@@ -163,16 +163,16 @@ def test_drag_from_one_tile_to_another_does_not_open(qtbot, gallery):
     got = []
     gallery.frame_activated.connect(got.append)
     vp = gallery.viewport()
-    qtbot.mousePress(vp, Qt.MouseButton.LeftButton, pos=_centre(gallery, 1))
-    qtbot.mouseMove(vp, _centre(gallery, 3))
-    qtbot.mouseRelease(vp, Qt.MouseButton.LeftButton, pos=_centre(gallery, 3))
+    qtbot.mousePress(vp, Qt.MouseButton.LeftButton, pos=_center(gallery, 1))
+    qtbot.mouseMove(vp, _center(gallery, 3))
+    qtbot.mouseRelease(vp, Qt.MouseButton.LeftButton, pos=_center(gallery, 3))
     assert got == []
 
 
 def test_double_click_opens_once(qtbot, gallery):
     got = []
     gallery.frame_activated.connect(got.append)
-    vp, pos = gallery.viewport(), _centre(gallery, 2)
+    vp, pos = gallery.viewport(), _center(gallery, 2)
     # What a real double-click delivers: press, release, double-click, release.
     qtbot.mouseClick(vp, Qt.MouseButton.LeftButton, pos=pos)
     qtbot.mouseDClick(vp, Qt.MouseButton.LeftButton, pos=pos)

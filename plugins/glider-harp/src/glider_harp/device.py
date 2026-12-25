@@ -132,7 +132,7 @@ SHUTDOWN_ROUND_TRIP_TIMEOUT_S = 0.25
 
 # The reader's join on the way out. Well under the manager's 2 s budget (the
 # reader re-checks its stop event every <= 0.5 s): a join as long as the budget
-# gets cancelled mid-wait, so the reader is never retired, Standby is never
+# gets canceled mid-wait, so the reader is never retired, Standby is never
 # sent and the port is never closed. This plus two short round-trips fits.
 SHUTDOWN_JOIN_TIMEOUT_S = 1.0
 
@@ -407,7 +407,7 @@ class HarpDevice(BaseDevice):
         Two kinds, and the second is why the recorder reads this again at
         stop() as well as at start(): what the *configuration* cannot report
         is known before a row is written, while a link that broke mid-run is
-        only known afterwards. See ``_check_link``.
+        only known afterward. See ``_check_link``.
         """
         self._ensure_derivation()
         return [*self._derived.warnings, *self._runtime_warnings]
@@ -449,7 +449,7 @@ class HarpDevice(BaseDevice):
         longer in the header.
 
         ``None`` rather than ``[]``: an empty list reads to ``DataRecorder`` as
-        single-column behaviour anyway, and ``BaseDevice`` documents ``None``
+        single-column behavior anyway, and ``BaseDevice`` documents ``None``
         as the way to ask for it.
         """
         cache = self._cache
@@ -663,7 +663,7 @@ class HarpDevice(BaseDevice):
             logger.warning("Harp %s: could not return the device to Standby: %s", self._name, e)
         finally:
             # In a ``finally`` and shielded, because the caller bounds this
-            # whole method with ``wait_for``: a shutdown cancelled part-way
+            # whole method with ``wait_for``: a shutdown canceled part-way
             # must still release the handle, or a device that merely took too
             # long leaves a port nothing in the process can reopen. Shielding
             # lets the close finish even though the ``await`` here is about to
@@ -683,7 +683,7 @@ class HarpDevice(BaseDevice):
         up and writes to a handle that is closing underneath it, which is the
         exact interleaving the lock is claimed to prevent (and which raises
         ``OSError: the port is closed`` from somewhere that looks like a
-        hardware fault). Held across it, the waiter acquires afterwards, finds
+        hardware fault). Held across it, the waiter acquires afterward, finds
         ``_serial`` is None, and refuses cleanly.
         """
         async with self._port_lock:

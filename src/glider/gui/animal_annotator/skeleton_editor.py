@@ -5,7 +5,7 @@
   Delete removes the selected keypoint; Esc deselects. Keypoints are not
   joined by lines.
 - :class:`SkeletonEditorDialog` -- name, description, *Start from…*, the canvas,
-  and one row per keypoint (index, colour, name, delete).
+  and one row per keypoint (index, color, name, delete).
 - :class:`TemplatePicker` -- the toolbar button listing default and custom
   templates, with *New Template…*.
 """
@@ -236,7 +236,7 @@ class SkeletonCanvas(QWidget):
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawEllipse(c, radius + 4, radius + 4)
             painter.setPen(QPen(QColor(0, 0, 0, 160), 1.0))
-            painter.setBrush(QColor(*k.colour))
+            painter.setBrush(QColor(*k.color))
             painter.drawEllipse(c, radius, radius)
             if not small:
                 painter.setPen(QColor(colors.TEXT_SECONDARY))
@@ -245,14 +245,14 @@ class SkeletonCanvas(QWidget):
 
 
 class _KeypointRow(QWidget):
-    """Index, colour swatch, name and delete button for one keypoint."""
+    """Index, color swatch, name and delete button for one keypoint."""
 
     renamed = Signal(int, str)
-    recoloured = Signal(int)
+    recolored = Signal(int)
     delete_requested = Signal(int)
     focused = Signal(int)
 
-    def __init__(self, index: int, name: str, colour, deletable: bool, parent=None):
+    def __init__(self, index: int, name: str, color, deletable: bool, parent=None):
         super().__init__(parent)
         self.index = index
         layout = QHBoxLayout(self)
@@ -265,9 +265,9 @@ class _KeypointRow(QWidget):
         layout.addWidget(number)
         self.swatch = QToolButton()
         self.swatch.setFixedSize(18, 18)
-        self.swatch.setToolTip("Change colour")
-        self.swatch.clicked.connect(lambda: self.recoloured.emit(self.index))
-        self.set_colour(colour)
+        self.swatch.setToolTip("Change color")
+        self.swatch.clicked.connect(lambda: self.recolored.emit(self.index))
+        self.set_color(color)
         layout.addWidget(self.swatch)
         self.name = QLineEdit(name)
         self.name.textEdited.connect(lambda text: self.renamed.emit(self.index, text))
@@ -275,14 +275,14 @@ class _KeypointRow(QWidget):
         layout.addWidget(self.name, 1)
         delete = QToolButton()
         delete.setIcon(lucide_icon("trash-2", colors.TEXT_SECONDARY, 14))
-        delete.setToolTip("Delete keypoint" if deletable else "Can't delete: frames are labelled")
+        delete.setToolTip("Delete keypoint" if deletable else "Can't delete: frames are labeled")
         delete.setEnabled(deletable)
         delete.setAutoRaise(True)
         delete.clicked.connect(lambda: self.delete_requested.emit(self.index))
         layout.addWidget(delete)
 
-    def set_colour(self, colour) -> None:
-        r, g, b = colour
+    def set_color(self, color) -> None:
+        r, g, b = color
         self.swatch.setStyleSheet(
             f"QToolButton {{ background: rgb({r},{g},{b}); border: 1px solid {colors.BORDER};"
             f" border-radius: {radius.SMALL}px; }}"
@@ -342,7 +342,7 @@ class SkeletonEditorDialog(QDialog):
         sub = QLabel(
             "Click the canvas to place keypoints. Drag to reposition."
             if not locked
-            else "This project has labelled frames, so keypoints can be renamed, recoloured "
+            else "This project has labeled frames, so keypoints can be renamed, recolored "
             "and moved, but not added or removed."
         )
         muted(sub)
@@ -479,7 +479,7 @@ class SkeletonEditorDialog(QDialog):
 
     def _start_from_schema(self) -> None:
         from glider.analysis.behavior.keypoint_schema import KeypointSchema, KeypointSchemaError
-        from glider.vision.training.templates import TemplateKeypoint, palette_colour
+        from glider.vision.training.templates import TemplateKeypoint, palette_color
 
         path, _ = QFileDialog.getOpenFileName(self, "Keypoint schema", "", "JSON (*.json)")
         if not path:
@@ -500,7 +500,7 @@ class SkeletonEditorDialog(QDialog):
         source = SkeletonTemplate(
             Path(path).stem,
             [
-                TemplateKeypoint(k.name, k.x, k.y, palette_colour(i))
+                TemplateKeypoint(k.name, k.x, k.y, palette_color(i))
                 for i, k in enumerate(schema.keypoints)
             ],
         )
@@ -514,9 +514,9 @@ class SkeletonEditorDialog(QDialog):
             row.deleteLater()
         self._rows = []
         for i, k in enumerate(self._template.keypoints):
-            row = _KeypointRow(i, k.name, k.colour, deletable=not self._locked)
+            row = _KeypointRow(i, k.name, k.color, deletable=not self._locked)
             row.renamed.connect(self._on_renamed)
-            row.recoloured.connect(self._on_recolour)
+            row.recolored.connect(self._on_recolor)
             row.delete_requested.connect(self._on_delete)
             row.focused.connect(self._canvas.select)
             self._rows_layout.insertWidget(self._rows_layout.count() - 1, row)
@@ -548,12 +548,12 @@ class SkeletonEditorDialog(QDialog):
     def _on_renamed(self, index: int, name: str) -> None:
         self._template.keypoints[index].name = name.strip()
 
-    def _on_recolour(self, index: int) -> None:
+    def _on_recolor(self, index: int) -> None:
         k = self._template.keypoints[index]
-        colour = QColorDialog.getColor(QColor(*k.colour), self, f"Colour for {k.name}")
-        if colour.isValid():
-            k.colour = (colour.red(), colour.green(), colour.blue())
-            self._rows[index].set_colour(k.colour)
+        color = QColorDialog.getColor(QColor(*k.color), self, f"Color for {k.name}")
+        if color.isValid():
+            k.color = (color.red(), color.green(), color.blue())
+            self._rows[index].set_color(k.color)
             self._canvas.update()
 
     def _on_delete(self, index: int) -> None:
@@ -578,7 +578,7 @@ def edit_template(
 ) -> SkeletonTemplate | None:
     """Open the editor on a custom template (or a new one) and save it.
 
-    Returns the saved template, or None if cancelled.
+    Returns the saved template, or None if canceled.
     """
     original = template.name if template is not None and not template.builtin else None
 

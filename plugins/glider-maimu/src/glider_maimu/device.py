@@ -398,7 +398,7 @@ class MaimuDevice(BLEDevice):
                 try:
                     await asyncio.wait_for(self.write("off"), timeout=OFF_ON_SHUTDOWN_S)
                 except Exception as e:  # noqa: BLE001 - teardown must not raise
-                    # Includes the timeout. A cancelled write releases the lock
+                    # Includes the timeout. A canceled write releases the lock
                     # on its way out, so the disconnect below still gets it.
                     logger.warning(
                         "Maimu %s: could not send 'off' before disconnect (%s); "

@@ -44,7 +44,7 @@ def _row(session, *, distance=100.0, freezing=6.0, group="ctrl", **extra) -> dic
     }
 
 
-def test_the_catalog_reads_movement_behaviour_zones_devices_thresholds():
+def test_the_catalog_reads_movement_behavior_zones_devices_thresholds():
     rows = [
         _row(
             "m01",

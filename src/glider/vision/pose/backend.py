@@ -48,7 +48,7 @@ class UltralyticsBackend:
 
     A deliberate pass-through: it calls ultralytics exactly as the old code did
     and reuses ``extract_keypoints`` verbatim, so results are unchanged. That is
-    what makes the existing offline behaviour suite a valid regression guard for
+    what makes the existing offline behavior suite a valid regression guard for
     this refactor.
     """
 
@@ -159,8 +159,8 @@ def preprocess_frame(
             if pad_h or pad_w:
                 img = np.pad(img, ((0, pad_h), (0, pad_w), (0, 0)), mode="constant")
 
-    # Normalisation runs while the array is still HWC, so the channel slice
-    # below indexes the right axis for both colour modes.
+    # Normalization runs while the array is still HWC, so the channel slice
+    # below indexes the right axis for both color modes.
     tensor = img.astype(np.float32)
     if spec.divide_by_255:
         tensor /= 255.0
@@ -178,7 +178,7 @@ class OnnxPoseBackend:
     """Run a DeepLabCut or SLEAP model through onnxruntime.
 
     One class serves both families: the differences live in the *spec*
-    (preprocessing, stride, normalisation) and in which decoder gets selected —
+    (preprocessing, stride, normalization) and in which decoder gets selected —
     ``kind`` picks the coordinate convention, and a location-refinement stdev
     says whether a DeepLabCut model has the second (locref) output.
 
@@ -189,7 +189,7 @@ class OnnxPoseBackend:
 
     def __init__(self, session, spec: PoseModelSpec):
         self.session = session
-        # The graph's own channel count outranks the config's colour mode.
+        # The graph's own channel count outranks the config's color mode.
         # Classic SLEAP builds a one-channel network from grayscale training
         # video while training_config.json keeps ensure_grayscale false, so
         # the config said RGB and every video failed on frame 0.
@@ -296,7 +296,7 @@ class OnnxPoseBackend:
             )
         elif self.spec.kind == "dlc":
             # A DeepLabCut model trained without a locref head still reports
-            # cell *centres* (+ stride / 2). Falling through to SLEAP's
+            # cell *centers* (+ stride / 2). Falling through to SLEAP's
             # convention would shift every keypoint by half a cell and add an
             # integral refinement DLC never does.
             xy, conf = decode_dlc_locref(

@@ -99,7 +99,7 @@ class SimEvent:
     time: float
     node_id: str
     active: bool
-    #: The Start node whose chain this is (its box colour), or None.
+    #: The Start node whose chain this is (its box color), or None.
     origin: str | None
 
 

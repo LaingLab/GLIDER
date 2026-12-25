@@ -38,7 +38,7 @@ class MultiDevice(BaseDevice):
 
 
 def test_default_state_columns_is_none():
-    """Existing devices keep single-column behaviour."""
+    """Existing devices keep single-column behavior."""
     device = DigitalOutputDevice(MockBoard(), DeviceConfig(pins={"output": 5}), name="relay")
     assert device.state_columns() is None
 

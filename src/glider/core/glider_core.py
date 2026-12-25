@@ -219,7 +219,7 @@ class GliderCore:
 
         None is a real state on a cold start, not a defect: callers must say so
         rather than presenting an empty plugin list, which reads as a broken
-        index instead of an uninitialised one.
+        index instead of an uninitialized one.
         """
         return self._plugin_manager
 
@@ -880,7 +880,7 @@ class GliderCore:
         ``examples/`` uses. Files written by the old ``save_experiment`` used
         the ExperimentSerializer schema instead, and the two are not mutually
         readable -- so those are detected and routed through the serializer.
-        Saving such a file afterwards rewrites it in the session format.
+        Saving such a file afterward rewrites it in the session format.
         """
         from glider.serialization import is_schema_format
 
@@ -1098,7 +1098,7 @@ class GliderCore:
         ``"telemetrix" if driver_type == "arduino" else "pigpio"``, so every
         board that was neither Arduino nor Pi -- a Bluetooth adapter, a serial
         board -- came back as PiGPIO and the devices on it could not
-        initialise. It also had no way to set ``board_type`` or
+        initialize. It also had no way to set ``board_type`` or
         ``auto_reconnect``, both of which the shipped examples carry.
 
         Deliberately free of any session-state change: opening a file must not
@@ -1122,7 +1122,7 @@ class GliderCore:
         success = True
         for board_config in self._session.hardware.boards:
             # Adding to existing hardware: rebuilding a board that is already
-            # there would orphan the live one (open port, outputs energised).
+            # there would orphan the live one (open port, outputs energized).
             if not clear_first and self._hardware_manager.get_board(board_config.id):
                 continue
             try:
@@ -1780,7 +1780,7 @@ class GliderCore:
             pending = set(self._background_tasks)
             _done, still_pending = await asyncio.wait(pending, timeout=5.0)
             for task in still_pending:
-                logger.warning("Background task did not finish before shutdown; cancelling")
+                logger.warning("Background task did not finish before shutdown; canceling")
                 task.cancel()
             if still_pending:
                 await asyncio.gather(*still_pending, return_exceptions=True)

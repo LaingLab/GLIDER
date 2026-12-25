@@ -53,7 +53,7 @@ def test_poll_runs_only_while_running(qtbot):
     assert not w._value_timer.isActive()
 
 
-def test_manual_change_mid_run_is_labelled(qtbot):
+def test_manual_change_mid_run_is_labeled(qtbot):
     w = _controls(qtbot, {"cue_led": _dev(state=False)})
     w.update_state("RUNNING")
     w.on_action_succeeded("cue_led", "set", True)
@@ -61,7 +61,7 @@ def test_manual_change_mid_run_is_labelled(qtbot):
     assert w._rows["cue_led"].manual.isVisibleTo(w)
 
 
-def test_manual_change_outside_a_run_is_not_labelled(qtbot):
+def test_manual_change_outside_a_run_is_not_labeled(qtbot):
     w = _controls(qtbot, {"cue_led": _dev(state=False)})
     w.on_action_succeeded("cue_led", "set", True)
     assert not w._rows["cue_led"].manual.isVisibleTo(w)

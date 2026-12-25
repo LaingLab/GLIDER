@@ -155,7 +155,7 @@ def test_overlay_names_each_animal_and_dims_a_hidden_one():
     color = np.array(proc.settings.overlay_color)
     # A name is written at each centroid.
     assert out[22:34, 30:60].any() and out[22:34, 130:160].any()
-    # The hidden animal is drawn, but never in the live overlay colour.
+    # The hidden animal is drawn, but never in the live overlay color.
     assert (out[10:52, 108:152] == color).all(axis=2).sum() == 0
     assert (out[10:52, 8:52] == color).all(axis=2).sum() > 0
 

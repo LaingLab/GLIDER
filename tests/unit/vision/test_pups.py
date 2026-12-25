@@ -33,9 +33,9 @@ from glider.vision.pose.pups import (
 H, W = 240, 320
 
 
-def _mask(centres):
+def _mask(centers):
     m = np.zeros((H, W), np.uint8)
-    for x, y in centres:
+    for x, y in centers:
         if np.isfinite(x):
             cv2.ellipse(m, (round(x), round(y)), (14, 8), 0, 0, 360, 1, -1)
     return m

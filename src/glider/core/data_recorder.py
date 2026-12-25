@@ -721,7 +721,7 @@ class DataRecorder:
 
         From another loop -- an e-stop run on the GUI loop because the flow
         loop stopped answering -- the task can be neither awaited (it belongs
-        to that loop) nor cancelled directly (Task.cancel is not thread-safe),
+        to that loop) nor canceled directly (Task.cancel is not thread-safe),
         so its cancellation is posted to its own loop.
         """
         task, self._sample_task = self._sample_task, None

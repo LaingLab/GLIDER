@@ -24,7 +24,7 @@ from glider.vision.cv_processor import Detection, TrackedObject
 
 FLAG_ORDER = ("close", "stitched", "gap", "relabeled")
 # Appearance mode: cost of a detection whose class disagrees with the slot's.
-# One box diagonal of motion, so a single mislabelled frame is outvoted.
+# One box diagonal of motion, so a single mislabeled frame is outvoted.
 CLASS_MISMATCH_COST = 1.0
 # Added to a hidden slot's row: when slots compete for too few detections, the
 # one observed last frame wins a tie over one held at a stale position.

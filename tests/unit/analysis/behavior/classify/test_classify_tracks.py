@@ -41,9 +41,9 @@ def _pose(seed: int, base: tuple[float, float], n: int = 120) -> PoseData:
     rng = np.random.default_rng(seed)
     t = np.arange(n)
     bx, by = base
-    centre = np.stack([bx + 40 * np.sin(t / 9.0), by + 30 * np.cos(t / 7.0)], axis=1)
+    center = np.stack([bx + 40 * np.sin(t / 9.0), by + 30 * np.cos(t / 7.0)], axis=1)
     offsets = np.array([[0, -14], [-8, -8], [8, -8], [0, 0], [0, 18]], dtype=float)
-    xy = centre[:, None, :] + offsets[None] + rng.normal(0, 0.6, size=(n, len(KP), 2))
+    xy = center[:, None, :] + offsets[None] + rng.normal(0, 0.6, size=(n, len(KP), 2))
     conf = np.ones((n, len(KP)))
     return PoseData(xy=xy, confidence=conf, keypoint_names=KP, fps=30.0)
 

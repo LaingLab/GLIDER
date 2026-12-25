@@ -41,7 +41,7 @@ Two reasons, and the second is the load-bearing one:
   discarded. :meth:`ExperimentPage.reset` is what the window calls to prevent
   that, and it must be called on every session change.
 
-**No colour is set from Python here**: every part carries an ``objectName``
+**No color is set from Python here**: every part carries an ``objectName``
 and ``desktop.qss`` owns the appearance. The rail glyphs are the exception that
 proves it, and they live in
 :mod:`~glider.gui.widgets.pastel_glyphs` rather than here.

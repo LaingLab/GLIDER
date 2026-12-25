@@ -155,7 +155,7 @@ class MultiVideoRecorder:
         self._frame_index: dict[str, dict[float, int]] = {}
         # Capture time of every frame written, per camera, in file order:
         # saved beside each video so views from cameras with no shared
-        # hardware clock can be lined up afterwards.
+        # hardware clock can be lined up afterward.
         self._frame_times: dict[str, list[float]] = {}
         #: When each camera's current (or last) take started and stopped.
         #: Per camera, because cameras no longer necessarily start together.
@@ -544,7 +544,7 @@ class MultiVideoRecorder:
                 self._finalize_annotated(leftover, 0.0, None, 0)
 
         saving: concurrent.futures.Future = concurrent.futures.Future()
-        saving.set_running_or_notify_cancel()  # started: a cancelled waiter can't undo it
+        saving.set_running_or_notify_cancel()  # started: a canceled waiter can't undo it
 
         def _run() -> None:
             try:
@@ -828,7 +828,7 @@ class MultiVideoRecorder:
         try:
             return await self._stop_all()
         finally:
-            # A cancelled or failed stop must not leave FINALIZING behind:
+            # A canceled or failed stop must not leave FINALIZING behind:
             # start() refuses to begin while it is set, so every later
             # recording was refused until the app was restarted.
             self._state = RecordingState.IDLE

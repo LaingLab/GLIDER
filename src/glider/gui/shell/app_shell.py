@@ -1,8 +1,8 @@
 """The Builder frame: one strip, one panel each side, one content surface.
 
 This module composes :class:`~glider.gui.shell.status_strip.StatusStrip` and
-two :class:`~glider.gui.shell.side_panel.SidePanel` instances around a centre
-widget it is handed. **The centre is a constructor argument and the shell never
+two :class:`~glider.gui.shell.side_panel.SidePanel` instances around a center
+widget it is handed. **The center is a constructor argument and the shell never
 inspects it** -- that is what keeps the frame testable without a node graph, a
 ``GliderCore`` or a ``MainWindow``, and what will let the same frame host
 something else later.
@@ -10,7 +10,7 @@ something else later.
 Four things here are less obvious than they look:
 
 * **A ``SidePanel`` cannot keep its own width inside a ``QSplitter``.** The
-  panel's ``setFixedWidth`` wins on collapse, because a splitter honours a
+  panel's ``setFixedWidth`` wins on collapse, because a splitter honors a
   min == max child. On *expand* it does not: the splitter re-imposes the sizes
   it last handed out, so a panel the user dragged to 320 px silently comes back
   at whatever the splitter felt like. :meth:`AppShell._apply_splitter_sizes`
@@ -21,7 +21,7 @@ Four things here are less obvious than they look:
 
 * **The strip's toggles are wired in both directions.** Pressing one collapses
   a panel; a panel changing state moves the button back. Without the return
-  path the buttons desynchronise the first time a panel collapses by any other
+  path the buttons desynchronize the first time a panel collapses by any other
   route -- a rail click, or a restored layout -- and a button describing a
   state that is not on screen is worse than no button.
 
@@ -39,7 +39,7 @@ Four things here are less obvious than they look:
 * **Geometry is stored as plain numbers, not ``saveGeometry()``.** Qt's
   ``restoreGeometry`` quietly relocates an off-screen window itself, in a way
   this module cannot inspect or predict, which makes "geometry ignored, window
-  centred" (spec §10 -- a rig whose second monitor is not always plugged in)
+  centered" (spec §10 -- a rig whose second monitor is not always plugged in)
   neither implementable nor testable. Four integers are validated before they
   are applied.
 
@@ -48,7 +48,7 @@ Four things here are less obvious than they look:
 default and logs, and nothing here raises. A settings file must never be able
 to stop the app starting.
 
-**No colour is set from Python here**, following ``side_panel.py`` and
+**No color is set from Python here**, following ``side_panel.py`` and
 ``status_strip.py``: every part carries an ``objectName`` and ``desktop.qss``
 owns the rest.
 """
@@ -75,8 +75,8 @@ from glider.gui.shell.side_panel import (
 from glider.gui.shell.status_strip import STRIP_HEIGHT, StatusStrip
 
 __all__ = [
-    "MIN_CENTRE_HEIGHT",
-    "MIN_CENTRE_WIDTH",
+    "MIN_CENTER_HEIGHT",
+    "MIN_CENTER_WIDTH",
     "MIN_ON_SCREEN",
     "MIN_SHELL_HEIGHT",
     "MIN_SHELL_WIDTH",
@@ -93,25 +93,25 @@ logger = logging.getLogger(__name__)
 SETTINGS_PREFIX = "shell"
 
 #: The narrowest the content surface may be squeezed to by two expanded panels.
-#: Below this the centre stops being a work surface and the panels should give
+#: Below this the center stops being a work surface and the panels should give
 #: way instead.
-MIN_CENTRE_WIDTH = 240
+MIN_CENTER_WIDTH = 240
 
 #: The shortest a content surface is worth showing at. Not imposed on the
-#: centre -- the splitter is horizontal, so nothing here squeezes it
+#: center -- the splitter is horizontal, so nothing here squeezes it
 #: vertically -- but it is half of the window floor below, and it is the same
 #: number the Builder gives its node graph, so the floor does not claim the
 #: frame fits in less room than the thing it exists to hold.
-MIN_CENTRE_HEIGHT = 300
+MIN_CENTER_HEIGHT = 300
 
 #: The smallest window the Builder is worth showing in: both panels at their
-#: own minimum width either side of a usable centre, and the strip above it.
+#: own minimum width either side of a usable center, and the strip above it.
 #: This is a *floor under the clamping* in :func:`fit_window_to_screen`, not a
-#: size anything is set to -- the splitter handles and whatever the centre
+#: size anything is set to -- the splitter handles and whatever the center
 #: itself demands are a few more pixels on top, and Qt takes the larger of this
 #: and the layout's own minimum anyway.
-MIN_SHELL_WIDTH = MIN_EXPANDED_WIDTH * 2 + MIN_CENTRE_WIDTH
-MIN_SHELL_HEIGHT = STRIP_HEIGHT + MIN_CENTRE_HEIGHT
+MIN_SHELL_WIDTH = MIN_EXPANDED_WIDTH * 2 + MIN_CENTER_WIDTH
+MIN_SHELL_HEIGHT = STRIP_HEIGHT + MIN_CENTER_HEIGHT
 
 #: The widest an experiment name may *demand* of the window, in pixels. The
 #: label still holds the whole name; this caps what it forces on everything
@@ -125,17 +125,17 @@ NAME_CAP = 280
 #: back, and every control that would fix it is past the edge.
 MIN_ON_SCREEN = 120
 
-#: Splitter indices. Named because the centre is replaced by index.
-_LEFT, _CENTRE, _RIGHT = 0, 1, 2
+#: Splitter indices. Named because the center is replaced by index.
+_LEFT, _CENTER, _RIGHT = 0, 1, 2
 
 
 class AppShell(QWidget):
-    """A status strip above a ``SidePanel | centre | SidePanel`` splitter.
+    """A status strip above a ``SidePanel | center | SidePanel`` splitter.
 
     Args:
-        centre: The content surface. Any widget: the shell hosts it and never
+        center: The content surface. Any widget: the shell hosts it and never
             inspects it. ``None`` gives an empty placeholder, replaceable later
-            with :meth:`set_centre`.
+            with :meth:`set_center`.
         parent: Standard Qt parent.
         strip: A status strip owned by somebody else, to wire to instead of
             building one. ``None`` -- the default, and what every test and any
@@ -156,7 +156,7 @@ class AppShell(QWidget):
 
     def __init__(
         self,
-        centre: QWidget | None = None,
+        center: QWidget | None = None,
         parent: QWidget | None = None,
         strip: StatusStrip | None = None,
     ) -> None:
@@ -181,43 +181,43 @@ class AppShell(QWidget):
         outer.addWidget(self._splitter, 1)
 
         self._left = SidePanel(side="left", parent=self._splitter)
-        self._centre_host = self._build_centre_host()
+        self._center_host = self._build_center_host()
         self._right = SidePanel(side="right", parent=self._splitter)
 
         self._splitter.addWidget(self._left)
-        self._splitter.addWidget(self._centre_host)
+        self._splitter.addWidget(self._center_host)
         self._splitter.addWidget(self._right)
         # Panels keep the width they were given when the window resizes; the
-        # centre absorbs the difference. Without this the splitter scales all
+        # center absorbs the difference. Without this the splitter scales all
         # three proportionally and a dragged panel width drifts on every
         # resize.
         self._splitter.setStretchFactor(_LEFT, 0)
-        self._splitter.setStretchFactor(_CENTRE, 1)
+        self._splitter.setStretchFactor(_CENTER, 1)
         self._splitter.setStretchFactor(_RIGHT, 0)
 
-        self._centre: QWidget | None = None
-        self.set_centre(centre if centre is not None else QWidget())
+        self._center: QWidget | None = None
+        self.set_center(center if center is not None else QWidget())
 
         self._cap_experiment_name()
         self._wire_toggles()
 
     # ----------------------------------------------------------------- build
 
-    def _build_centre_host(self) -> QFrame:
-        """A fixed splitter child holding whatever the centre currently is.
+    def _build_center_host(self) -> QFrame:
+        """A fixed splitter child holding whatever the center currently is.
 
         The host keeps the splitter's three indices stable, so replacing the
-        centre never touches the splitter and never disturbs the panel sizes
+        center never touches the splitter and never disturbs the panel sizes
         either side of it.
         """
         host = QFrame(self._splitter)
-        host.setObjectName("appShellCentre")
+        host.setObjectName("appShellCenter")
         host.setFrameShape(QFrame.Shape.NoFrame)
         layout = QVBoxLayout(host)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        self._centre_layout = layout
-        host.setMinimumWidth(MIN_CENTRE_WIDTH)
+        self._center_layout = layout
+        host.setMinimumWidth(MIN_CENTER_WIDTH)
         return host
 
     def _cap_experiment_name(self) -> None:
@@ -271,15 +271,15 @@ class AppShell(QWidget):
 
     @property
     def splitter(self) -> QSplitter:
-        """The ``panel | centre | panel`` splitter."""
+        """The ``panel | center | panel`` splitter."""
         return self._splitter
 
     @property
-    def centre(self) -> QWidget:
+    def center(self) -> QWidget:
         """The content surface currently hosted."""
-        return self._centre  # type: ignore[return-value]
+        return self._center  # type: ignore[return-value]
 
-    def set_centre(self, widget: QWidget) -> None:
+    def set_center(self, widget: QWidget) -> None:
         """Host *widget* as the content surface, destroying the previous one.
 
         The shell owns what it hosts, so the outgoing widget is scheduled for
@@ -288,15 +288,15 @@ class AppShell(QWidget):
         keep the old surface must take a reference and reparent it *before*
         calling this.
         """
-        previous = self._centre
+        previous = self._center
         if previous is widget:
             return
         if previous is not None:
-            self._centre_layout.removeWidget(previous)
+            self._center_layout.removeWidget(previous)
             previous.setParent(None)
             previous.deleteLater()
-        self._centre = widget
-        self._centre_layout.addWidget(widget)
+        self._center = widget
+        self._center_layout.addWidget(widget)
 
     # ----------------------------------------------------------- panel widths
 
@@ -321,8 +321,8 @@ class AppShell(QWidget):
         available = max(total - self._splitter.handleWidth() * 2, 0)
         left = self._left.expanded_width() if self._left.expanded else RAIL_WIDTH
         right = self._right.expanded_width() if self._right.expanded else RAIL_WIDTH
-        centre = max(available - left - right, MIN_CENTRE_WIDTH)
-        self._splitter.setSizes([left, centre, right])
+        center = max(available - left - right, MIN_CENTER_WIDTH)
+        self._splitter.setSizes([left, center, right])
 
     def showEvent(self, event) -> None:  # noqa: N802 - Qt override
         """Apply the panel widths once the splitter finally has a size.
@@ -425,20 +425,20 @@ class AppShell(QWidget):
         rect = _as_rect(raw)
         if rect is None:
             logger.warning("Ignoring malformed saved window geometry %r", raw)
-            self._centre_window(window)
+            self._center_window(window)
             return
         if not _on_a_screen(rect):
             # Real on a rig whose second monitor is not always plugged in.
             logger.warning(
-                "Saved window geometry %s is not usably on any available screen; centring instead",
+                "Saved window geometry %s is not usably on any available screen; centering instead",
                 rect,
             )
-            self._centre_window(window)
+            self._center_window(window)
             return
         clamped = _clamp_to_screen(rect)
         if clamped != rect:
             # Not a rejection: the position the user left the window at is still
-            # honoured as far as it can be. A rectangle can parse, have area and
+            # honored as far as it can be. A rectangle can parse, have area and
             # overlap a screen while still being bigger than one, and save_layout
             # writes back whatever is applied -- so a size nobody could have
             # meant would otherwise persist across every restart from here on.
@@ -446,11 +446,11 @@ class AppShell(QWidget):
         window.setGeometry(*clamped)
 
     @staticmethod
-    def _centre_window(window: QWidget) -> None:
+    def _center_window(window: QWidget) -> None:
         """Put *window* in the middle of the primary screen, sized to fit it.
 
         This is the rescue path, so it may not need rescuing itself. The
-        configured default size is 1400x900; centred *at its own size* on a
+        configured default size is 1400x900; centered *at its own size* on a
         1024x768 lab PC that lands at y = -66, with the title bar off the top --
         which is the same class of unreachable window this method exists to
         avoid.
@@ -459,7 +459,7 @@ class AppShell(QWidget):
         if available is None:  # pragma: no cover - a headless run with no screen
             return
         size = window.size()
-        window.setGeometry(*_centred_in(available, size.width(), size.height()))
+        window.setGeometry(*_centered_in(available, size.width(), size.height()))
 
 
 # ------------------------------------------------------------ opening a window
@@ -493,7 +493,7 @@ def fit_window_to_screen(
     This is the **first launch** path. :meth:`AppShell.restore_layout` clamps a
     saved geometry carefully, but there is no saved geometry until a close has
     written one, so on a fresh machine nothing else runs: the configured size
-    was applied raw, the OS centred a window wider than the display, the left
+    was applied raw, the OS centered a window wider than the display, the left
     edge landed at a negative x and the Builder's first panel tab went off the
     side of the screen.
 
@@ -531,15 +531,15 @@ def fit_window_to_screen(
     min_height = max(min(min_height, available.height()), min(MIN_SHELL_HEIGHT, min_height))
     window.setMinimumSize(min_width, min_height)
 
-    x, y, width, height = _centred_in(available, max(width, min_width), max(height, min_height))
+    x, y, width, height = _centered_in(available, max(width, min_width), max(height, min_height))
     # A floor above the screen still wins -- Qt would enforce it anyway, and a
     # window that says one size and is another is worse than an oversized one.
     # The corner stays put, so what hangs over is the far edge.
     window.setGeometry(x, y, max(width, min_width), max(height, min_height))
 
 
-def _centred_in(available: QRect, width: int, height: int) -> tuple[int, int, int, int]:
-    """A ``width`` x ``height`` rectangle, shrunk to fit and centred on *available*.
+def _centered_in(available: QRect, width: int, height: int) -> tuple[int, int, int, int]:
+    """A ``width`` x ``height`` rectangle, shrunk to fit and centered on *available*.
 
     Returned as four numbers for ``setGeometry`` rather than applied, because
     both callers want to say something about the result first.

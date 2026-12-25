@@ -52,11 +52,11 @@ def _session(folder, *, n=300, with_poses=True, with_resolution=True):
     return folder / "ethogram_raw.csv"
 
 
-class TestBehaviorColours:
-    def test_a_behaviour_gets_a_stable_colour(self):
+class TestBehaviorColors:
+    def test_a_behavior_gets_a_stable_color(self):
         assert behavior_qcolor("groom") == behavior_qcolor("groom")
 
-    def test_different_behaviours_differ(self):
+    def test_different_behaviors_differ(self):
         assert behavior_qcolor("groom") != behavior_qcolor("locomote")
 
     def test_unscored_frames_read_as_background(self):
@@ -95,7 +95,7 @@ class TestKeypointCanvas:
         assert scale == pytest.approx(400 / 640)
         assert dy == pytest.approx((300 - 480 * scale) / 2)
 
-    def test_the_trail_is_drawn_in_the_accent_colour(self, qtbot, tmp_path):
+    def test_the_trail_is_drawn_in_the_accent_color(self, qtbot, tmp_path):
         """A QSS rgba() string is an invalid QColor, i.e. black on a black canvas."""
         canvas = self._canvas(qtbot, tmp_path)
         canvas.set_frame(150)
@@ -142,7 +142,7 @@ class TestAnalysisWindow:
         assert received == [(100, 199)]
         assert win._bouts.item(0, 0).text() == "locomote"
 
-    def test_a_span_across_behaviours_lists_both(self, qtbot, tmp_path):
+    def test_a_span_across_behaviors_lists_both(self, qtbot, tmp_path):
         win = self._win(qtbot, tmp_path)
         win._bar.set_selection(50, 250)
         states = {win._bouts.item(r, 0).text() for r in range(win._bouts.rowCount())}
@@ -237,7 +237,7 @@ class TestAnalysisWindow:
         win._resolution_from_video()
         assert warned and win._view.resolution is None
 
-    def test_cancelling_the_video_picker_changes_nothing(self, qtbot, tmp_path, monkeypatch):
+    def test_canceling_the_video_picker_changes_nothing(self, qtbot, tmp_path, monkeypatch):
         win = self._win(qtbot, tmp_path, with_resolution=False)
         monkeypatch.setattr(
             "glider.gui.behavior.analysis_window.QFileDialog.getOpenFileName",
@@ -327,7 +327,7 @@ class TestWhenPosesAreElsewhere:
         win.load(_session(tmp_path / "v"))
         assert "vDLC_exp-7.csv" in win._session_text.text()
 
-    def test_cancelling_the_picker_changes_nothing(self, qtbot, tmp_path, monkeypatch):
+    def test_canceling_the_picker_changes_nothing(self, qtbot, tmp_path, monkeypatch):
         win = AnalysisWindow()
         qtbot.addWidget(win)
         win.load(self._session_without_poses(tmp_path))
@@ -419,7 +419,7 @@ class TestKeyboardScrubbing:
 
 
 class TestTheTimelineHasOneLane:
-    """Freezing and darting are values of the behaviour, not a parallel
+    """Freezing and darting are values of the behavior, not a parallel
     track, so a second lane would draw the same frames twice."""
 
     def _session_with_freezing(self, tmp_path, n=300):
@@ -449,7 +449,7 @@ class TestTheTimelineHasOneLane:
         view = self._timeline_view(qtbot, tmp_path)
         assert [row.kind for row in view._rows()] == ["group", "behavior"]
 
-    def test_freezing_is_drawn_in_its_own_colour(self, qtbot, tmp_path):
+    def test_freezing_is_drawn_in_its_own_color(self, qtbot, tmp_path):
         view = self._timeline_view(qtbot, tmp_path)
         y = int(view.lane_rect("ethogram").top() + 5)
         image = view.grab().toImage()
@@ -504,7 +504,7 @@ class TestACohortOfSessions:
         for i in range(n):
             folder = tmp_path / "outputs" / f"t{i}"
             folder.mkdir(parents=True)
-            # Different behaviour per animal, same length.
+            # Different behavior per animal, same length.
             labels = (["groom"] * (50 + 20 * i) + ["locomote"] * rows)[:rows]
             for f in range(100, 100 + 30 * (i + 1)):
                 labels[f] = "freezing"
@@ -643,8 +643,8 @@ class TestZonesInTheWindow:
         config = ZoneConfiguration()
         config.add_zone(
             Zone(
-                id="centre",
-                name="centre",
+                id="center",
+                name="center",
                 shape=ZoneShape.RECTANGLE,
                 vertices=[(0.25, 0.25), (0.75, 0.75)],
             )
@@ -992,22 +992,22 @@ class TestSwitchingSessionsIsCheap:
         assert len(win.cohort_rows(0, 299)) == 2
 
 
-class TestColoursAreActuallyDistinct:
-    """Two behaviours in one session must never be drawn the same.
+class TestColorsAreActuallyDistinct:
+    """Two behaviors in one session must never be drawn the same.
 
     The palette slot used to come from a hash of the name, which has no reason
-    to avoid collisions and routinely put neighbouring behaviours on adjacent
+    to avoid collisions and routinely put neighboring behaviors on adjacent
     hues. Given the session's own label set, the first N palette entries are
     handed out in order instead.
     """
 
-    def test_every_behaviour_in_a_session_gets_its_own_colour(self):
+    def test_every_behavior_in_a_session_gets_its_own_color(self):
         from glider.gui.behavior.analysis_window import behavior_order, behavior_qcolor
 
         names = ["darting", "dig", "freezing", "grooming", "rearing", "sniffing"]
         order = behavior_order(names)
-        colours = [behavior_qcolor(n, order).name() for n in order]
-        assert len(set(colours)) == len(names)
+        colors = [behavior_qcolor(n, order).name() for n in order]
+        assert len(set(colors)) == len(names)
 
     def test_the_hash_fallback_could_collide_and_the_order_fixes_it(self):
         """Not hypothetical: anagrams hash identically."""
@@ -1022,7 +1022,7 @@ class TestColoursAreActuallyDistinct:
 
         assert behavior_order(["b", "a", "b"]) == behavior_order(["a", "b", "a"])
 
-    def test_unscored_frames_are_not_given_a_behaviour_colour(self):
+    def test_unscored_frames_are_not_given_a_behavior_color(self):
         from glider.gui.behavior.analysis_window import behavior_qcolor
         from glider.gui.styles import colors
 
@@ -1052,7 +1052,7 @@ class TestSteppingBetweenBoutsInTheWindow:
         window.load(_session(tmp_path / "t1"))
         return window
 
-    def test_the_picker_lists_the_session_s_behaviours(self, qtbot, tmp_path):
+    def test_the_picker_lists_the_session_s_behaviors(self, qtbot, tmp_path):
         window = self._window(qtbot, tmp_path)
         items = [window._bout_filter.itemText(i) for i in range(window._bout_filter.count())]
         assert items == ["Any change", "groom", "locomote"]
@@ -1069,7 +1069,7 @@ class TestSteppingBetweenBoutsInTheWindow:
         window._step_bout(-1)
         assert window._frame == 200
 
-    def test_a_chosen_behaviour_skips_the_others(self, qtbot, tmp_path):
+    def test_a_chosen_behavior_skips_the_others(self, qtbot, tmp_path):
         window = self._window(qtbot, tmp_path)
         window._bout_filter.setCurrentIndex(window._bout_filter.findData("groom"))
         window._set_frame(50)
@@ -1278,7 +1278,7 @@ class TestFindingTheRecordingTheEthogramCameFrom:
         assert heights and min(heights) > 0
 
     def test_an_ethogram_with_no_recording_anywhere_still_loads(self, qtbot, tmp_path):
-        """Behaviour lanes, no raster — the honest answer, not an exception."""
+        """Behavior lanes, no raster — the honest answer, not an exception."""
         window = AnalysisWindow()
         qtbot.addWidget(window)
         window.load(_ethogram(tmp_path / "loose" / "v", ["groom"] * 300))
@@ -1336,20 +1336,20 @@ class TestFindingTheRecordingTheEthogramCameFrom:
 
 
 class TestTheTableAgreesWithTheBar:
-    """One behaviour, one colour — in the bar and in the bout table.
+    """One behavior, one color — in the bar and in the bout table.
 
-    The bar pools labels across every behaviour lane to build its order, so a
-    session with both an ethogram and a tracking lane gives a behaviour a
+    The bar pools labels across every behavior lane to build its order, so a
+    session with both an ethogram and a tracking lane gives a behavior a
     different palette slot than the ethogram's labels alone would. The table
-    recomputed the ethogram-only order, and a bout then wore one colour in the
+    recomputed the ethogram-only order, and a bout then wore one color in the
     legend and another in the stripe directly above it.
     """
 
-    def _chip_colour(self, window, row=0):
+    def _chip_color(self, window, row=0):
         icon = window._bouts.item(row, 0).icon()
         return icon.pixmap(10, 10).toImage().pixelColor(5, 5)
 
-    def test_a_bouts_chip_is_the_colour_the_bar_paints(self, qtbot, tmp_path):
+    def test_a_bouts_chip_is_the_color_the_bar_paints(self, qtbot, tmp_path):
         recording = _recording(tmp_path / "rec")
         window = AnalysisWindow()
         qtbot.addWidget(window)
@@ -1360,7 +1360,7 @@ class TestTheTableAgreesWithTheBar:
         window._select_all()
 
         assert window._bouts.item(0, 0).text() == "dart"
-        chip = self._chip_colour(window)
+        chip = self._chip_color(window)
         # The ethogram lane is the top row; frame 150 is well inside it.
         y = int(bar.lane_rect("ethogram").top() + 5)
         painted = bar.grab().toImage().pixelColor(int(bar.x_of_frame(150)), y)
@@ -1370,7 +1370,7 @@ class TestTheTableAgreesWithTheBar:
         # above is not two identical computations agreeing by accident.
         assert behavior_qcolor("dart", ["dart"]) != chip
 
-    def test_the_bout_picker_offers_the_bar_s_behaviours(self, qtbot, tmp_path):
+    def test_the_bout_picker_offers_the_bar_s_behaviors(self, qtbot, tmp_path):
         recording = _recording(tmp_path / "rec")
         window = AnalysisWindow()
         qtbot.addWidget(window)
@@ -1673,7 +1673,7 @@ class TestTheRangeMenu:
 
 
 class TestTheHud:
-    def test_the_hud_names_the_behaviour(self, qtbot, tmp_path):
+    def test_the_hud_names_the_behavior(self, qtbot, tmp_path):
         win = AnalysisWindow()
         qtbot.addWidget(win)
         win.load(_session(tmp_path / "v"))
@@ -1687,7 +1687,7 @@ class TestTheHud:
         win.open_path(_recording(tmp_path / "rec"))
         win._set_frame(60)  # the LED is on from frame 30 to 150
         _behavior, chips = win._canvas._hud
-        assert [text for text, _colour in chips] == ["led1"]
+        assert [text for text, _color in chips] == ["led1"]
 
 
 class TestHiddenLanesAreRemembered:
@@ -1917,7 +1917,7 @@ class TestARecordingIsHonestAboutItsPoses:
         why = win._canvas._why_blank()  # no calibration, no video: no arena size
         assert "pose CSV" not in why and "Set arena size" not in why
 
-    def test_no_behavioral_state_draws_no_behaviour_lane(self, qtbot, tmp_path):
+    def test_no_behavioral_state_draws_no_behavior_lane(self, qtbot, tmp_path):
         win = AnalysisWindow()
         qtbot.addWidget(win)
         win.open_path(_centroid_recording(tmp_path / "rec", range(1, 301), with_state=False))
@@ -2081,7 +2081,7 @@ class TestTheRangeIsMeasuredOnEachSessionsOwnZero:
         assert (rows["long"]["start_frame"], rows["long"]["end_frame"]) == (240, 299)
         assert rows["short"].get("outside") is True
 
-    def test_a_behaviour_one_animal_never_showed_is_zero_seconds_for_it(self, qtbot, tmp_path):
+    def test_a_behavior_one_animal_never_showed_is_zero_seconds_for_it(self, qtbot, tmp_path):
         win = AnalysisWindow()
         qtbot.addWidget(win)
         win.load_many(
@@ -2426,7 +2426,7 @@ class TestTimeBinExport:
         assert "Groom (s)" in book and "Rear (s)" in book
         assert book["Rear (s)"]["5-10 s"].tolist() == pytest.approx([5.0, 5.0])
 
-    def test_cancelling_the_dialog_writes_nothing(self, qtbot, tmp_path, monkeypatch):
+    def test_canceling_the_dialog_writes_nothing(self, qtbot, tmp_path, monkeypatch):
         win = self._win(qtbot, tmp_path)
         monkeypatch.setattr(win, "_run_bins_dialog", lambda *a, **k: None)
         monkeypatch.setattr(
@@ -2524,7 +2524,7 @@ class TestBodyPoint:
 
         win = self._win(qtbot, tmp_path, monkeypatch)
         names = list(win._view.keypoint_names)
-        win._zones = _centre_zone_config()
+        win._zones = _center_zone_config()
         win._set_body_point(names[:2])
         seen = []
         real_occupancy, real_grid = spatial.zone_occupancy, spatial.occupancy_grid
@@ -2545,14 +2545,14 @@ class TestBodyPoint:
         assert ("heatmap", names[:2]) in seen
 
 
-def _centre_zone_config():
+def _center_zone_config():
     from glider.vision.zones import Zone, ZoneConfiguration, ZoneShape
 
     config = ZoneConfiguration()
     config.add_zone(
         Zone(
-            id="centre",
-            name="centre",
+            id="center",
+            name="center",
             shape=ZoneShape.RECTANGLE,
             vertices=[(0.25, 0.25), (0.75, 0.75)],
         )
@@ -2683,7 +2683,7 @@ class TestTheEpochTableInTheWindow:
         rows = {r["session"]: r for r in win.range_rows(current.start_s, current.end_s)}
         assert rows["short"].get("outside") is True
 
-    def test_a_behaviour_absent_from_a_whole_epoch_reads_zero_not_a_dash(
+    def test_a_behavior_absent_from_a_whole_epoch_reads_zero_not_a_dash(
         self, qtbot, tmp_path, monkeypatch
     ):
         """``rear`` only ever happens in Stim (see ``_cohort``): no session shows
@@ -3314,7 +3314,7 @@ class TestRetrievalDialogs:
         assert win._retrieval_state[win._shown].setup.nests == []
 
     def test_the_zone_dialog_edits_a_copy_of_the_nest(self, qtbot, tmp_path, monkeypatch):
-        # The dialog edits its config in place; a cancelled edit must not stick.
+        # The dialog edits its config in place; a canceled edit must not stick.
         win = self._win(qtbot, tmp_path, _scorable(tmp_path))
 
         def scribble(frame, config):
@@ -4354,7 +4354,7 @@ class TestObjectDistance:
                 np.ones((n, 1)),
                 ["centroid"],
                 15.0,
-                metadata={"tracked_point": {"task": "detect", "from": "box centre"}},
+                metadata={"tracked_point": {"task": "detect", "from": "box center"}},
             ),
             folder / "recDLC_grid.csv",
         )
@@ -4407,7 +4407,7 @@ class TestObjectDistance:
         assert list(written.columns) == [
             "frame",
             "time_s",
-            "grid_centre_px",
+            "grid_center_px",
             "grid_edge_px",
             "grid_inside",
         ]

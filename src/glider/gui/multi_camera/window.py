@@ -634,7 +634,7 @@ class MultiCameraWindow(QMainWindow):
 
         ``MultiVideoRecorder.start`` / ``stop`` are async -- they open and
         drain a writer thread per camera, which must not block the GUI thread
-        while eight files are finalised. qasync runs the asyncio loop on the Qt
+        while eight files are finalized. qasync runs the asyncio loop on the Qt
         main thread, so the completion callback is already where it needs to be
         to touch widgets.
         """
@@ -655,7 +655,7 @@ class MultiCameraWindow(QMainWindow):
         """Report what the scheduled recorder call did, and resync the buttons.
 
         A bare ``create_task`` swallows the exception, which would leave Record
-        greyed out and Stop enabled with nothing recording -- the window saying
+        grayed out and Stop enabled with nothing recording -- the window saying
         a run is in flight that never started.
 
         Refreshes the whole table, not just the top buttons. Waiting for the
@@ -666,7 +666,7 @@ class MultiCameraWindow(QMainWindow):
         try:
             result = task.result()
         except asyncio.CancelledError:
-            pass  # cancelled at shutdown; nothing to report
+            pass  # canceled at shutdown; nothing to report
         except Exception as e:
             logger.exception("MultiCameraWindow: %s", description)
             # The log alone reached nobody: the operator saw a button do nothing.

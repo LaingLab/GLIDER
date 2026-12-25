@@ -209,7 +209,7 @@ class FakeHarpPort:
         A ``threading.Event`` wait, not a sleep and not an ``await``: ``harp``
         is threaded, so the thing being waited for happens on the reader
         thread, and the only sound way to observe it from the event loop is a
-        synchronisation primitive that both sides agree on. Returns whether the
+        synchronization primitive that both sides agree on. Returns whether the
         replay completed within ``timeout``.
         """
         return self._replayed.wait(timeout)

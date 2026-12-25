@@ -19,19 +19,19 @@ from glider.vision.pose.core import PoseData
 TRAJECTORY_COLUMNS = ("step_length", "turn_angle", "turn_cos")
 
 
-def _pose(centre_track, spread=10.0, n_kpts=4):
-    """A pose whose centroid follows ``centre_track``, rigid otherwise.
+def _pose(center_track, spread=10.0, n_kpts=4):
+    """A pose whose centroid follows ``center_track``, rigid otherwise.
 
-    The keypoints sit at fixed offsets around the centre, so the animal's
+    The keypoints sit at fixed offsets around the center, so the animal's
     shape never changes and every trajectory feature is attributable to the
     path alone.
     """
-    centre = np.asarray(centre_track, dtype=float)  # (F, 2)
+    center = np.asarray(center_track, dtype=float)  # (F, 2)
     offsets = np.array([[spread, 0.0], [-spread, 0.0], [0.0, spread], [0.0, -spread]])[:n_kpts]
-    xy = centre[:, None, :] + offsets[None, :, :]
+    xy = center[:, None, :] + offsets[None, :, :]
     return PoseData(
         xy=xy,
-        confidence=np.ones((len(centre), n_kpts)),
+        confidence=np.ones((len(center), n_kpts)),
         keypoint_names=[f"k{i}" for i in range(n_kpts)],
         fps=30.0,
     )
@@ -110,7 +110,7 @@ def test_a_stationary_animal_has_no_step_length():
 
 
 def test_step_length_is_scale_invariant():
-    """Twice the animal moving twice as far is the same behaviour."""
+    """Twice the animal moving twice as far is the same behavior."""
     small = compute_features(_pose(_straight(step=3.0), spread=10.0), FeatureSpec(body_axis=(0, 1)))
     big = compute_features(_pose(_straight(step=6.0), spread=20.0), FeatureSpec(body_axis=(0, 1)))
     assert small["step_length"].iloc[10] == pytest.approx(big["step_length"].iloc[10])

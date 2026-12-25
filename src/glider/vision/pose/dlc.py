@@ -139,7 +139,7 @@ def write_pose_meta(pose: PoseData, csv_path: str | Path) -> Path:
     if decode:
         payload["decode_warning"] = decode
     # A segmentation or detection model's one "centroid" column: which point
-    # it is, since a mask centroid and a box centre differ on a curled animal.
+    # it is, since a mask centroid and a box center differ on a curled animal.
     point = pose.metadata.get("tracked_point") if pose.metadata else None
     if point:
         payload["tracked_point"] = point
@@ -243,7 +243,7 @@ def _build_dataframe(pose: PoseData) -> pd.DataFrame:
 
 
 #: Stem suffixes that share a pose CSV's "<stem>DLC_<model>" prefix but are not
-#: pose data to analyse. Lives here because two separate discovery paths need
+#: pose data to analyze. Lives here because two separate discovery paths need
 #: it and they drifted apart once already: find_pose_csv excluded _raw while
 #: the cohort collector did not, so every session was pooled twice and each
 #: animal's weight in the percentiles was silently halved. ``_all_animals`` is
@@ -332,7 +332,7 @@ def from_dlc_csv(
 
     A multi-animal file with no ``individual`` **raises**. Handing back the
     first animal would be indistinguishable from a single-animal read, and
-    silently analysing one arbitrary mouse from a social recording is the exact
+    silently analyzing one arbitrary mouse from a social recording is the exact
     failure this whole feature exists to end.
     """
     if fps is None:

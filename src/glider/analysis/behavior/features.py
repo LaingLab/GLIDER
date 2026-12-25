@@ -41,13 +41,13 @@ opt-in flags.
 
   Everything above this line is *relative geometry*, so without these the
   model has no notion of the path the animal took — whether it was
-  travelling somewhere or milling about in one spot. They are built from
+  traveling somewhere or milling about in one spot. They are built from
   displacements rather than positions, so they never encode WHERE in the
   arena anything happened and cannot become the which-recording-is-this
   leak that raw coordinates can.
 
   A rolling **mean** of ``turn_cos`` is the circular mean resultant
-  length, i.e. a straightness index: ~1 for an animal travelling in a
+  length, i.e. a straightness index: ~1 for an animal traveling in a
   line, lower for one that keeps changing direction. Tortuosity proper
   (net displacement ÷ path length) is not recoverable from any rolling
   statistic of a per-frame column, whereas this is — which keeps the
@@ -134,7 +134,7 @@ class FeatureSpec:
     # If True (default), emit the per-frame trajectory primitives —
     # ``step_length``, ``turn_angle``, ``turn_cos``. Every other feature here
     # is relative geometry, so without these the model has no notion of the
-    # PATH the animal took: whether it was travelling somewhere or milling
+    # PATH the animal took: whether it was traveling somewhere or milling
     # about in one spot. They are deliberately built from displacements
     # rather than positions, so they say nothing about WHERE in the arena
     # anything happened and cannot become the which-recording-is-this leak
@@ -255,7 +255,7 @@ class FeatureSpec:
                 for name, t in d.get("angle_triplets", [])
             ),
             # Default True for new bundles; legacy bundles that don't
-            # have this key get the old behaviour (no auto angles).
+            # have this key get the old behavior (no auto angles).
             auto_angles=bool(d.get("auto_angles", False)),
             min_confidence=float(d.get("min_confidence", 0.0)),
             # Defaults are what a bundle written before these keys existed was
@@ -363,9 +363,9 @@ def compute_features(
         columns[f"angle_{angle_name}"] = np.arccos(cos_th)
 
     # ----- Per-keypoint kinematics (speed + acceleration) -----
-    # np.gradient with a uniform step → centred differences in the
+    # np.gradient with a uniform step → centered differences in the
     # interior, one-sided at the ends. NaN-safe for individual missing
-    # frames thanks to np.gradient's behaviour on NaN (propagates locally,
+    # frames thanks to np.gradient's behavior on NaN (propagates locally,
     # doesn't poison the whole column).
     # Axes: xy is (F, K, 2). We differentiate along axis 0 (frames).
     #
@@ -515,7 +515,7 @@ def _trajectory_columns(
     ``turn_cos``
         ``cos(turn_angle)``. Looks redundant, and is the point of the whole
         exercise: a rolling MEAN of this is the circular mean resultant
-        length, i.e. a straightness index — ~1 for an animal travelling in a
+        length, i.e. a straightness index — ~1 for an animal traveling in a
         line, ~0 for one milling about in a spot. Tortuosity proper
         (net displacement ÷ path length) cannot be recovered from any
         rolling statistic of a per-frame column, whereas this can, which

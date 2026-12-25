@@ -7,7 +7,7 @@ showed a red dot for the same device two inches away. That is the exact
 disagreement glider.gui.device_status exists to prevent, and the Runner card
 is what an operator watches during a live run.
 
-Both panels are driven through the same parametrised factory: they render the
+Both panels are driven through the same parametrized factory: they render the
 same card and the requirement on them is identical, so a fix that lands on one
 and not the other should fail here.
 """
@@ -64,7 +64,7 @@ class _TileLabel:
     """Adapts a home-screen tile's link line to text/styleSheet.
 
     The tile says "Connected" where the rest of the app says "Ready" (LL-69:
-    the home screen is read from across the room), and colours by a ``link``
+    the home screen is read from across the room), and colors by a ``link``
     property touch.qss paints; this maps both back so one test covers both.
     """
 

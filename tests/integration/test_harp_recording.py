@@ -142,7 +142,7 @@ def _frame_rows(path) -> tuple[list[str], list[list[str]]]:
     """Only the rows written by ``record_at_frame``.
 
     ``stop()`` writes one final timer-style row (empty ``frame`` cell) after
-    cancelling the sampling task, and that row samples the devices again --
+    canceling the sampling task, and that row samples the devices again --
     so it is a real row with a real, cleared count in it. Every assertion
     here is about rows this test decided the boundaries of.
     """
@@ -363,7 +363,7 @@ async def test_device_without_a_profile_does_not_break_the_recording(tmp_path):
     assert _cell(header, row, f"{silent.id}:MockHarp") == ""
     assert not any(h.startswith(f"{silent.id}:lick") for h in header), header
 
-    # Its neighbour is unaffected.
+    # Its neighbor is unaffected.
     assert _cell(header, row, f"{recording.id}:lick_count") == "2"
     assert _cell(header, row, f"{recording.id}:lick_state") == "1"
 

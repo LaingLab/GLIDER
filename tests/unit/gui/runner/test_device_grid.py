@@ -97,13 +97,13 @@ def test_a_tile_shows_name_link_value_and_pin(qtbot, mock_core):
         (None, "Unknown", "unknown"),
     ],
 )
-def test_the_link_is_text_and_colour(qtbot, mock_core, link, word, level):
+def test_the_link_is_text_and_color(qtbot, mock_core, link, word, level):
     grid = _grid(qtbot, mock_core, 1)
     mock_core.hardware_manager.devices["dev_0"].link_state = link
     grid.update_states()
     tile = grid.tiles()["dev_0"]
     assert tile.link_label.text() == f"●  {word}"
-    # The rim and the word both carry it, so the colour is not the only cue.
+    # The rim and the word both carry it, so the color is not the only cue.
     assert tile.property("link") == level
     assert tile.link_label.property("link") == level
 

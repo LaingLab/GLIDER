@@ -1,4 +1,4 @@
-"""The marker editor: name, colour, note, scope, and turning a point into a range."""
+"""The marker editor: name, color, note, scope, and turning a point into a range."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def test_done_hands_back_an_edited_copy(qtbot, point):
     assert point.name == "door"  # the marker it was given is untouched
 
 
-def test_the_current_colour_and_scope_start_checked(qtbot, point):
+def test_the_current_color_and_scope_start_checked(qtbot, point):
     editor = _editor(qtbot, point)
     assert editor.swatches.checkedButton().property("swatch") == "red"
     assert editor.this_session.isChecked()

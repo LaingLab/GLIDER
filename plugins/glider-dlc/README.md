@@ -13,7 +13,7 @@ uv pip install glider-dlc
 
 GLIDER runs pose models through onnxruntime, described by a `glider_pose.json`
 sidecar next to the model. DeepLabCut writes a `pytorch_config.yaml` and a
-`snapshot-*.pt`. This plugin is the bridge: it recognises the second shape and
+`snapshot-*.pt`. This plugin is the bridge: it recognizes the second shape and
 produces the first.
 
 Pick a model folder in the Camera panel — the `train` folder, or the project
@@ -53,12 +53,12 @@ Nothing is downloaded, and GLIDER converts in your environment instead.
 ## Scope
 
 **DeepLabCut 3.x, single animal.** A converted model runs as one decode per
-frame producing one set of keypoints, which is what the behaviour classifier
+frame producing one set of keypoints, which is what the behavior classifier
 downstream expects. Multi-animal models — the ones with a `paf` or `identity`
 head — are reported by name rather than converted wrongly.
 
 **DeepLabCut 2.x is TensorFlow, not PyTorch**, and is not converted
-automatically. A 2.x folder is recognised and says so, rather than reporting a
+automatically. A 2.x folder is recognized and says so, rather than reporting a
 missing `pytorch_config.yaml`; export it by hand with `tools/export_pose_onnx.py`
 in your own DLC 2.x environment.
 
@@ -66,7 +66,7 @@ in your own DLC 2.x environment.
 
 Everything in the sidecar comes from the model's own config or is measured from
 the network. Nothing is defaulted, because none of these fail loudly when
-wrong — a bad stride or normalisation shifts every keypoint by a constant and
+wrong — a bad stride or normalization shifts every keypoint by a constant and
 still draws a plausible skeleton:
 
 | Field | Source |
@@ -85,7 +85,7 @@ DeepLabCut head adds one cell past the edge (`out = in / stride + 1`) — a
 single ratio reads a stride-8 ResNet as 7.53 at 128 px and 7.88 at 512 px,
 while the difference between two sizes gives 8 exactly.
 
-A model whose normalisation cannot be expressed in the sidecar
+A model whose normalization cannot be expressed in the sidecar
 (`scale_to_unit_range`, which rescales each frame against its own extremes) is
 refused rather than converted wrongly.
 

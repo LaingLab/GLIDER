@@ -1,4 +1,4 @@
-"""The labelling canvas: one frame, the animals on it, and their keypoints.
+"""The labeling canvas: one frame, the animals on it, and their keypoints.
 
 Two ways to label, switched with :meth:`LabelCanvas.set_mode`:
 
@@ -6,7 +6,7 @@ Two ways to label, switched with :meth:`LabelCanvas.set_mode`:
 animal, then moves on to the next one not yet placed.
 
 **Skeleton** -- a click drops the whole skeleton at once, in the template's
-shape, centred on the click (drag out a box instead to size it). The current
+shape, centered on the click (drag out a box instead to size it). The current
 animal then gets a box: drag inside it to move the skeleton, drag a corner to
 scale it, drag the handle above it to tilt it. Then fix single keypoints.
 
@@ -20,7 +20,7 @@ In both modes:
 
 Only the keypoints are drawn; keypoints are not joined by lines.
 
-Points are kept in image pixels while editing and handed out normalised, as
+Points are kept in image pixels while editing and handed out normalized, as
 :class:`~glider.vision.training.labels.PoseInstance`, which is what is saved.
 """
 
@@ -44,14 +44,14 @@ from PySide6.QtWidgets import (
 
 from glider.vision.training.labels import HIDDEN, MISSING, VISIBLE, PoseInstance
 
-__all__ = ["KEYPOINT_COLOURS", "SEQUENTIAL", "SKELETON", "LabelCanvas", "keypoint_colour"]
+__all__ = ["KEYPOINT_COLORS", "SEQUENTIAL", "SKELETON", "LabelCanvas", "keypoint_color"]
 
 SEQUENTIAL = "sequential"
 SKELETON = "skeleton"
 
-#: Okabe-Ito, the colour-blind-safe palette the keypoint preview already uses,
-#: here in RGB. Cycled when a schema has more keypoints than colours.
-KEYPOINT_COLOURS = (
+#: Okabe-Ito, the color-blind-safe palette the keypoint preview already uses,
+#: here in RGB. Cycled when a schema has more keypoints than colors.
+KEYPOINT_COLORS = (
     (0, 114, 178),
     (230, 159, 0),
     (0, 158, 115),
@@ -78,8 +78,8 @@ _CLICK_SLOP = 6.0
 _DEFAULT_SIZE = 0.3
 
 
-def keypoint_colour(index: int) -> QColor:
-    return QColor(*KEYPOINT_COLOURS[index % len(KEYPOINT_COLOURS)])
+def keypoint_color(index: int) -> QColor:
+    return QColor(*KEYPOINT_COLORS[index % len(KEYPOINT_COLORS)])
 
 
 def read_image(path) -> np.ndarray | None:
@@ -112,17 +112,17 @@ class LabelCanvas(QGraphicsView):
     def __init__(
         self,
         keypoint_names: list[str],
-        colours: list[tuple[int, int, int]] | None = None,
+        colors: list[tuple[int, int, int]] | None = None,
         parent=None,
     ):
         """
         Args:
-            colours: RGB per keypoint, from the project's skeleton template.
-                None: :data:`KEYPOINT_COLOURS`.
+            colors: RGB per keypoint, from the project's skeleton template.
+                None: :data:`KEYPOINT_COLORS`.
         """
         super().__init__(parent)
         self._names = list(keypoint_names)
-        self._colours = list(colours or [])
+        self._colors = list(colors or [])
         self._scene = QGraphicsScene(self)
         self.setScene(self._scene)
         self.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -212,7 +212,7 @@ class LabelCanvas(QGraphicsView):
         self.state_changed.emit()
 
     def instances(self) -> list[PoseInstance]:
-        """The labels as drawn, normalised. Animals with no points are left out."""
+        """The labels as drawn, normalized. Animals with no points are left out."""
         w, h = self._size
         if not w or not h:
             return []
@@ -234,11 +234,11 @@ class LabelCanvas(QGraphicsView):
     # state the window shows
     # ------------------------------------------------------------------
 
-    def colour(self, index: int) -> QColor:
-        """Keypoint ``index``'s colour: the project's, else the default palette."""
-        if index < len(self._colours):
-            return QColor(*self._colours[index])
-        return keypoint_colour(index)
+    def color(self, index: int) -> QColor:
+        """Keypoint ``index``'s color: the project's, else the default palette."""
+        if index < len(self._colors):
+            return QColor(*self._colors[index])
+        return keypoint_color(index)
 
     @property
     def has_image(self) -> bool:
@@ -268,7 +268,7 @@ class LabelCanvas(QGraphicsView):
     # ------------------------------------------------------------------
 
     def set_mode(self, mode: str) -> None:
-        """Switch between :data:`SEQUENTIAL` and :data:`SKELETON` labelling."""
+        """Switch between :data:`SEQUENTIAL` and :data:`SKELETON` labeling."""
         if mode not in (SEQUENTIAL, SKELETON):
             raise ValueError(f"unknown mode {mode!r}")
         self.mode = mode
@@ -283,7 +283,7 @@ class LabelCanvas(QGraphicsView):
     def place_skeleton(self, x: float, y: float, box: QRectF | None = None) -> bool:
         """Drop every keypoint at once, in the template's shape.
 
-        Centred on image pixel (x, y) at the last-used size, or stretched to
+        Centered on image pixel (x, y) at the last-used size, or stretched to
         fill ``box`` (image pixels) when one was dragged out. Goes into the
         current animal if it is still empty, otherwise starts a new one.
         """
@@ -324,19 +324,19 @@ class LabelCanvas(QGraphicsView):
         return True
 
     def rotate_current(self, degrees: float) -> None:
-        """Tilt the current animal about its centre."""
-        centre = self._centre(self._current)
-        if centre is None:
+        """Tilt the current animal about its center."""
+        center = self._center(self._current)
+        if center is None:
             return
-        self._apply(self._current, self._snapshot(), "rotate", centre, math.radians(degrees))
+        self._apply(self._current, self._snapshot(), "rotate", center, math.radians(degrees))
         self.changed.emit()
 
     def scale_current(self, factor: float) -> None:
-        """Grow or shrink the current animal about its centre."""
-        centre = self._centre(self._current)
-        if centre is None:
+        """Grow or shrink the current animal about its center."""
+        center = self._center(self._current)
+        if center is None:
             return
-        self._apply(self._current, self._snapshot(), "scale", centre, factor)
+        self._apply(self._current, self._snapshot(), "scale", center, factor)
         self._remember_size()
         self.changed.emit()
 
@@ -577,7 +577,7 @@ class LabelCanvas(QGraphicsView):
             return []
         return [p for p in self._animals[animal] if p[2] != MISSING]
 
-    def _centre(self, animal: int) -> QPointF | None:
+    def _center(self, animal: int) -> QPointF | None:
         pts = self._placed_points(animal)
         if len(pts) < 2:
             return None
@@ -649,36 +649,36 @@ class LabelCanvas(QGraphicsView):
         return [list(p) for p in self._animals[self._current]]
 
     def _begin_transform(self, kind: str, scene: QPointF) -> None:
-        centre = self._centre(self._current)
-        if centre is None:
+        center = self._center(self._current)
+        if center is None:
             return
         self._transform = {
             "kind": kind,
             "start": scene,
-            "centre": centre,
+            "center": center,
             "original": self._snapshot(),
-            "angle": math.atan2(scene.y() - centre.y(), scene.x() - centre.x()),
-            "distance": max(1e-6, math.hypot(scene.x() - centre.x(), scene.y() - centre.y())),
+            "angle": math.atan2(scene.y() - center.y(), scene.x() - center.x()),
+            "distance": max(1e-6, math.hypot(scene.x() - center.x(), scene.y() - center.y())),
         }
 
     def _update_transform(self, scene: QPointF) -> None:
         t = self._transform
-        centre = t["centre"]
+        center = t["center"]
         if t["kind"] == "move":
             amount = (scene.x() - t["start"].x(), scene.y() - t["start"].y())
         elif t["kind"] == "rotate":
-            angle = math.atan2(scene.y() - centre.y(), scene.x() - centre.x())
+            angle = math.atan2(scene.y() - center.y(), scene.x() - center.x())
             amount = angle - t["angle"]
         else:
-            distance = math.hypot(scene.x() - centre.x(), scene.y() - centre.y())
+            distance = math.hypot(scene.x() - center.x(), scene.y() - center.y())
             amount = max(0.05, distance / t["distance"])
-        self._apply(self._current, t["original"], t["kind"], centre, amount)
+        self._apply(self._current, t["original"], t["kind"], center, amount)
         t["moved"] = True
 
-    def _apply(self, animal, original, kind, centre: QPointF, amount) -> None:
+    def _apply(self, animal, original, kind, center: QPointF, amount) -> None:
         """Set ``animal``'s placed points to ``original`` moved, scaled or rotated."""
         w, h = self._size
-        cx, cy = centre.x(), centre.y()
+        cx, cy = center.x(), center.y()
         out = []
         for x, y, v in original:
             if v != MISSING:
@@ -735,8 +735,8 @@ class LabelCanvas(QGraphicsView):
             for k, (x, y, v) in enumerate(animal):
                 if v == MISSING:
                     continue
-                colour = self.colour(k)
-                colour.setAlpha(alpha)
+                color = self.color(k)
+                color.setAlpha(alpha)
                 dot = QGraphicsEllipseItem(-_RADIUS, -_RADIUS, 2 * _RADIUS, 2 * _RADIUS)
                 dot.setPos(x, y)
                 dot.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
@@ -744,11 +744,11 @@ class LabelCanvas(QGraphicsView):
                 outline.setWidthF(2.0 if (a, k) == self._selected else 1.0)
                 if v == HIDDEN:
                     # Hollow: placed where the part is, but the part is not seen.
-                    outline = QPen(colour)
+                    outline = QPen(color)
                     outline.setWidthF(2.5)
                     dot.setBrush(QBrush(Qt.BrushStyle.NoBrush))
                 else:
-                    dot.setBrush(QBrush(colour))
+                    dot.setBrush(QBrush(color))
                 dot.setPen(outline)
                 self._scene.addItem(dot)
         self._draw_skeleton_controls()

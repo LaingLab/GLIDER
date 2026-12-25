@@ -112,7 +112,7 @@ def _ultralytics_segment(model, device, half) -> SegmentFn:
             return None
         ms = r.masks.data.cpu().numpy().astype(bool)
         x, y = body_center
-        hit = [k for k in range(len(ms)) if ms[k][y, x]]  # instance holding the body centre
+        hit = [k for k in range(len(ms)) if ms[k][y, x]]  # instance holding the body center
         m = ms[hit[0]] if hit else ms[int(np.argmax(ms.sum((1, 2))))]
         if m.shape != (CROP_PX, CROP_PX):
             import cv2
@@ -303,7 +303,7 @@ class Lift3D:
 
         anchors_img = anchor_points(xy)
         if cfg.camera_height_cm and cfg.principal_point_px is not None:
-            # A point z above the floor appears pushed away from the image centre by H/(H - z).
+            # A point z above the floor appears pushed away from the image center by H/(H - z).
             c = np.asarray(cfg.principal_point_px, float)
             anchors_floor = c + (anchors_img - c) * (1 - z / cfg.camera_height_cm)[:, None]
         else:

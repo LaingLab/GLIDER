@@ -152,7 +152,7 @@ class HardwarePanel(QWidget):
     def set_run_live(self, live: bool) -> None:
         """Withhold Connect / Disconnect while a run is starting, live or stopping.
 
-        Connect re-initialises every device on the board, under the flow;
+        Connect re-initializes every device on the board, under the flow;
         Disconnect shuts them down and drops the board. Neither belongs in the
         middle of a run, so the tree's board menu leaves them out until it ends.
         """
@@ -424,7 +424,7 @@ class HardwarePanel(QWidget):
         layout.addRow("Serial Port:", port_layout)
 
         # Bluetooth and the Serial transport board have no board-level port
-        # (each serial device owns its own port); grey the row out for them.
+        # (each serial device owns its own port); gray the row out for them.
         def _toggle_port_row():
             needs_port = type_combo.currentText() not in ("bluetooth", "serial")
             port_combo.setEnabled(needs_port)
@@ -1399,7 +1399,7 @@ class HardwarePanel(QWidget):
         return None
 
     async def move_device_pins(self, device_id: str, new_pins: dict[str, int]) -> None:
-        """Move a device to ``new_pins``: old pin safe, re-allocate, re-initialise."""
+        """Move a device to ``new_pins``: old pin safe, re-allocate, re-initialize."""
         manager = self._hardware_manager
         device = manager.get_device(device_id)
         if device is None:

@@ -120,7 +120,7 @@ def test_jumping_backwards_rewinds_rather_than_trusting_a_seek(synthetic_clip: P
 
 
 def test_the_fast_path_returns_the_same_frames_as_seeking(synthetic_clip: Path):
-    """The optimisation must be invisible in the output."""
+    """The optimization must be invisible in the output."""
     sequential = VideoFileSource()
     sequential.load(synthetic_clip)
     walked = [sequential.read_frame(n) for n in range(6)]
@@ -165,7 +165,7 @@ def test_read_frame_matches_a_sequential_decode(synthetic_clip: Path):
 
 
 def test_read_frame_is_still_exact_after_iterating(synthetic_clip: Path):
-    """frames() drives the same decoder, so scrubbing afterwards must not
+    """frames() drives the same decoder, so scrubbing afterward must not
     trust a position the iterator moved out from under it."""
     import cv2
 

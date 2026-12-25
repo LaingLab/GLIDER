@@ -6,8 +6,8 @@ has no existing users, so for the foreseeable future every user is a first-time
 user: someone who has never seen this overlay has to be able to read it. Three
 of the tests below exist only for that reader.
 
-* :func:`test_a_disabled_command_is_greyed_rather_than_hidden` -- an action that
-  vanishes when it is unavailable teaches nothing. Greyed answers "not yet";
+* :func:`test_a_disabled_command_is_grayed_rather_than_hidden` -- an action that
+  vanishes when it is unavailable teaches nothing. Grayed answers "not yet";
   absent answers "this app cannot do that", which is a lie.
 * :func:`test_an_empty_corpus_names_itself_rather_than_going_blank` and
   :func:`test_a_query_that_matches_nothing_says_so` -- a blank box is
@@ -45,8 +45,8 @@ from glider.gui.shell.command_palette import (
 from glider.gui.styles import load_stylesheet
 from glider.gui.styles.colors import TEXT_DISABLED
 
-#: The host the overlay covers. Big enough that "centred" is a real claim rather
-#: than an artefact of the card filling everything it was given.
+#: The host the overlay covers. Big enough that "centered" is a real claim rather
+#: than an artifact of the card filling everything it was given.
 _HOST_WIDTH = 1000
 _HOST_HEIGHT = 700
 
@@ -202,8 +202,8 @@ def test_ctrl_k_is_not_already_taken(qtbot, main_window_factory):
 # ------------------------------------------------------------------- the widget
 
 
-def _text_colour(widget: QWidget) -> str:
-    """The colour Qt resolved for *widget*'s text, after the stylesheet ran."""
+def _text_color(widget: QWidget) -> str:
+    """The color Qt resolved for *widget*'s text, after the stylesheet ran."""
     return widget.palette().color(QPalette.ColorRole.WindowText).name()
 
 
@@ -230,7 +230,7 @@ def _shown(qtbot, commands=None, *, themed: bool = False) -> tuple[QWidget, Comm
         # Through the app's loader, not the raw file: load_stylesheet is what
         # resolves @RADIUS_*@ and @ICONS@, and Qt discards a whole sheet it
         # cannot parse -- so reading the file directly would mount an
-        # unstyled strip and fail on the colour, several steps from the cause.
+        # unstyled strip and fail on the color, several steps from the cause.
         host.setStyleSheet(load_stylesheet("desktop"))
     layout = QVBoxLayout(host)
     layout.addWidget(QLabel("the builder is under here"))
@@ -322,7 +322,7 @@ def test_escape_closes_without_triggering_anything(qtbot, palette):
     assert fired == []
 
 
-def test_a_disabled_command_is_greyed_rather_than_hidden(palette):
+def test_a_disabled_command_is_grayed_rather_than_hidden(palette):
     """The palette has to answer "can I do this yet?" as well as "where is
     it?". A command that disappears when it is unavailable answers neither."""
     disabled = [palette.row_text(r) for r in palette.rows() if r.property("state") == "disabled"]
@@ -377,7 +377,7 @@ def test_reopening_starts_from_a_clear_query(qtbot, palette):
     assert len(palette.shown_texts()) == 4
 
 
-def test_the_overlay_covers_its_host_and_the_card_is_centred(qtbot):
+def test_the_overlay_covers_its_host_and_the_card_is_centered(qtbot):
     host, palette = _shown(qtbot)
     _settle(qtbot, host)
 
@@ -392,19 +392,19 @@ def test_clicking_the_backdrop_dismisses_the_palette(qtbot, palette):
     """The overlay swallows the click that lands outside the card, so a stray
     click cannot reach the Builder underneath it."""
     # A non-null point on purpose: QTest reads QPoint(0, 0) as "no position
-    # given" and clicks the widget's centre, which is the card.
+    # given" and clicks the widget's center, which is the card.
     qtbot.mouseClick(palette, Qt.MouseButton.LeftButton, pos=QPoint(8, 8))
 
     assert not palette.isVisible()
 
 
-def test_a_disabled_row_is_actually_painted_grey(qtbot):
-    """Under the **real** stylesheet, and reading the colour Qt resolved.
+def test_a_disabled_row_is_actually_painted_gray(qtbot):
+    """Under the **real** stylesheet, and reading the color Qt resolved.
 
     This is the only way to tell three failure modes apart: property set but
     never re-polished, re-polished but no matching rule in ``desktop.qss``, and
     a rule that fires. A row whose ``state`` property is correct and whose
-    colour never changed is exactly the bug that would make "greyed rather than
+    color never changed is exactly the bug that would make "grayed rather than
     hidden" a claim with nothing behind it.
     """
     host, palette = _shown(qtbot, themed=True)
@@ -413,8 +413,8 @@ def test_a_disabled_row_is_actually_painted_grey(qtbot):
     disabled = by_text["Undo"].findChild(QLabel, "commandPaletteRowText")
     enabled = by_text["New"].findChild(QLabel, "commandPaletteRowText")
 
-    assert _text_colour(disabled) == TEXT_DISABLED
-    assert _text_colour(enabled) != TEXT_DISABLED
+    assert _text_color(disabled) == TEXT_DISABLED
+    assert _text_color(enabled) != TEXT_DISABLED
     del host
 
 
@@ -453,7 +453,7 @@ def test_every_row_is_given_the_height_its_styled_text_needs(qtbot):
 
 
 def test_nothing_in_the_palette_sets_its_own_stylesheet(palette):
-    """A widget-level stylesheet out-prioritises the application stylesheet and
+    """A widget-level stylesheet out-prioritizes the application stylesheet and
     silently blocks all future theming. That trap has cost this project once."""
     offenders = [
         w.objectName() or type(w).__name__ for w in palette.findChildren(QWidget) if w.styleSheet()
@@ -518,7 +518,7 @@ def test_the_window_palette_is_full_of_the_windows_commands(qtbot, main_window_f
     del window
 
 
-def test_the_window_palette_greys_undo_until_there_is_something_to_undo(qtbot, main_window_factory):
+def test_the_window_palette_grays_undo_until_there_is_something_to_undo(qtbot, main_window_factory):
     """The point of sourcing from the actions rather than a list beside them:
     the palette is right about availability without being told."""
     window = _active_builder(qtbot, main_window_factory)

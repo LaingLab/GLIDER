@@ -2,7 +2,7 @@
 
 Every other section on that rail is a widget that exists the moment it is
 constructed. This one is not: :class:`~glider.gui.dialogs.plugin_manager_dialog.PluginManagerDialog`
-cannot be built until the plugin catalogue has been fetched over the network,
+cannot be built until the plugin catalog has been fetched over the network,
 which takes seconds on a good connection and can fail outright on a rig with no
 route to the internet -- which describes a lot of lab machines.
 
@@ -23,7 +23,7 @@ re-fetched every time you clicked back onto it would hammer the index from a
 tab people flick through; :meth:`PluginsSection.reload` is there for when the
 user asks.
 
-**No colour is set from Python here**: every part carries an ``objectName`` and
+**No color is set from Python here**: every part carries an ``objectName`` and
 ``desktop.qss`` owns the appearance.
 """
 
@@ -112,7 +112,7 @@ class PluginsSection(QWidget):
         self._stack.setCurrentIndex(0)
 
     def reload(self) -> None:
-        """Fetch the catalogue and build the browser. Idempotent while in flight."""
+        """Fetch the catalog and build the browser. Idempotent while in flight."""
         if self._task is not None and not self._task.done():
             return
         if self._browser is not None:
@@ -120,7 +120,7 @@ class PluginsSection(QWidget):
 
         manager = self._plugin_manager_fn()
         if manager is None:
-            # Discovery has not run. Saying so beats an empty catalogue, which
+            # Discovery has not run. Saying so beats an empty catalog, which
             # reads as "no plugins exist" rather than "not asked yet".
             self._show_message(
                 "The plugin system has not started yet. Finish loading the "
@@ -129,16 +129,14 @@ class PluginsSection(QWidget):
             )
             return
 
-        self._show_message("Loading the plugin catalogue…", retry=False)
+        self._show_message("Loading the plugin catalog…", retry=False)
         try:
             self._task = asyncio.ensure_future(self._load(manager))
         except RuntimeError:
             # No running loop. Reachable in a plain unit test and on the sync
             # fallback path in __main__, where qasync never started.
-            logger.debug("No event loop for the plugin catalogue fetch", exc_info=True)
-            self._show_message(
-                "The plugin catalogue could not be loaded: no event loop.", retry=True
-            )
+            logger.debug("No event loop for the plugin catalog fetch", exc_info=True)
+            self._show_message("The plugin catalog could not be loaded: no event loop.", retry=True)
 
     async def _load(self, manager: PluginManager) -> None:
         from glider.gui.dialogs.plugin_manager_dialog import PluginManagerDialog
@@ -148,8 +146,8 @@ class PluginsSection(QWidget):
         except Exception as exc:
             # build_for raises rather than reporting, precisely so this can put
             # the reason on the section instead of in a modal over the tab.
-            logger.exception("Plugins section could not load the catalogue")
-            self._show_message(f"The plugin catalogue could not be read:\n\n{exc}", retry=True)
+            logger.exception("Plugins section could not load the catalog")
+            self._show_message(f"The plugin catalog could not be read:\n\n{exc}", retry=True)
             return
 
         self._browser = browser.embed()

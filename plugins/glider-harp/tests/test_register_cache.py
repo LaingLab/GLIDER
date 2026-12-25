@@ -143,7 +143,7 @@ def test_an_empty_register_name_is_rejected():
 
 
 def test_an_empty_register_map_is_rejected():
-    """columns() == [] reads to DataRecorder as single-column behaviour.
+    """columns() == [] reads to DataRecorder as single-column behavior.
 
     It emits one header, '{device_id}:{device_type}', then looks the device
     *type* up in the dict get_state() returns -- a key that is never there --
@@ -191,7 +191,7 @@ def test_state_reports_the_most_recent_value_not_the_first():
 
 @pytest.mark.parametrize("value", [0, 1, 2, 7, 128, 255])
 def test_state_reports_the_value_it_was_given(value):
-    """Swept, so a passing assertion cannot be an artefact of one chosen constant."""
+    """Swept, so a passing assertion cannot be an artifact of one chosen constant."""
     cache = RegisterCache({32: "lick"})
     cache.ingest(_event(32, value))
     assert cache.snapshot()["lick_state"] == value
@@ -348,7 +348,7 @@ def test_repeated_peeks_report_the_same_counts():
 
 
 def test_peek_reports_the_interval_since_the_last_snapshot():
-    """An unsynchronised observer sees a partial interval; that is correct."""
+    """An unsynchronized observer sees a partial interval; that is correct."""
     cache = RegisterCache({32: "lick"})
     cache.ingest(_event(32, 1))
     cache.snapshot()
@@ -605,7 +605,7 @@ def test_types_are_per_register_not_per_cache():
 
 
 def test_a_type_the_cache_cannot_decode_is_rejected_when_the_cache_is_built():
-    """The last line of defence behind ``derivation``'s gate. A type nobody
+    """The last line of defense behind ``derivation``'s gate. A type nobody
     decodes has to raise while a device is being configured, not silently
     become an unsigned column halfway through a trial."""
     with pytest.raises(ValueError, match="Uint16"):

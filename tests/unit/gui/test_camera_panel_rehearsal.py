@@ -237,7 +237,7 @@ def test_a_chosen_file_is_loaded_into_the_panel_too(qtbot, monkeypatch):
     panel._apply_video = lambda p: (applied.append(Path(p)), True)[1]
 
     assert panel._rehearsal_video() == "/clips/new.mp4"
-    # Compared as paths: Path() normalises separators, and the point is that the
+    # Compared as paths: Path() normalizes separators, and the point is that the
     # panel was told about the same file, not how the OS spells it.
     assert applied == [Path("/clips/new.mp4")]
 
@@ -277,7 +277,7 @@ def test_the_button_asks_when_nothing_is_loaded(qtbot):
 
 
 def test_the_label_is_left_alone_while_a_rehearsal_runs(qtbot):
-    """It reads 'Stop rehearsal' then, and relabelling it mid-run would take
+    """It reads 'Stop rehearsal' then, and relabeling it mid-run would take
     away the only way to stop hardware that is being driven."""
     panel = _panel_with_source("/clips/session12.mp4")
     panel._rehearsal_pump = SimpleNamespace(is_running=True)

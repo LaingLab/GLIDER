@@ -219,7 +219,7 @@ def test_missing_bodyparts_are_refused(dlc_config):
 
 def test_duplicate_bodyparts_are_refused(dlc_config):
     """Duplicates would make the keypoint-name check downstream pass while the
-    behaviour model reads two different body parts as one."""
+    behavior model reads two different body parts as one."""
     cfg = dlc_config(metadata={"bodyparts": ["snout", "snout"]})
 
     with pytest.raises(ConversionError, match="not unique"):
@@ -235,8 +235,8 @@ def test_a_multi_animal_head_is_reported_by_name(dlc_config):
 
 
 def test_per_frame_rescaling_is_refused(dlc_config):
-    """scale_to_unit_range normalises each frame against its own min and max.
-    The sidecar describes a fixed normalisation and cannot express that, so
+    """scale_to_unit_range normalizes each frame against its own min and max.
+    The sidecar describes a fixed normalization and cannot express that, so
     converting would mean converting wrongly."""
     cfg = dlc_config(data={"inference": {"scale_to_unit_range": True}})
 

@@ -26,7 +26,7 @@ SIDECAR_SCHEMA_VERSION = 1
 SIDECAR_NAME = "glider_pose.json"
 
 _HELPER_HINT = (
-    "no GLIDER pose sidecar or recognisable DeepLabCut/SLEAP config found in "
+    "no GLIDER pose sidecar or recognizable DeepLabCut/SLEAP config found in "
     "{root}. A vendor's own model folder is converted automatically when you "
     "select it, if the plugin that handles that vendor is installed: "
     "glider-sleap for SLEAP, glider-dlc for DeepLabCut 3.x. A DeepLabCut 2.x "
@@ -70,7 +70,7 @@ class PoseModelSpec:
 
 #: YOLO tasks tracked as one point per animal rather than a skeleton. A
 #: segmentation or detection model is often what a lab already has -- the
-#: models/ shipped with GLIDER are detection models -- and the centre of the
+#: models/ shipped with GLIDER are detection models -- and the center of the
 #: animal is all that zone time, distance and speed need.
 POINT_TASKS = frozenset({"segment", "detect"})
 
@@ -316,7 +316,7 @@ def _from_sleap_config(root: Path, cfg_path: Path) -> PoseModelSpec:
         scale=float(pre.get("input_scaling", 1.0)),
         color_mode="gray" if bool(pre.get("ensure_grayscale", False)) else "rgb",
         pad_to_stride=max_stride,
-        # SLEAP normalises uint8 to [0, 1] with no mean/std subtraction.
+        # SLEAP normalizes uint8 to [0, 1] with no mean/std subtraction.
         divide_by_255=True,
         mean=None,
         std=None,

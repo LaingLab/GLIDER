@@ -1,4 +1,4 @@
-"""Arena calibration: image <-> arena-centimetre geometry."""
+"""Arena calibration: image <-> arena-centimeter geometry."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ _L, _R, _T, _B = 120 / 640, 520 / 640, 40 / 480, 440 / 480
 SQUARE = [(_L, _T), (_R, _T), (_R, _B), (_L, _B)]
 
 # A trapezoid: the far (top) edge is narrower, which is what a camera tilted
-# over the arena produces. Symmetric about x=0.5 so the centre is predictable,
+# over the arena produces. Symmetric about x=0.5 so the center is predictable,
 # and the taper is kept near what the real videos show - t6_d2, the one session
 # with all four corners in frame, runs about 6% narrower at the far wall.
 TRAPEZOID = [(0.28, 0.1), (0.72, 0.1), (0.76, 0.9), (0.24, 0.9)]
@@ -69,48 +69,48 @@ class TestRoundTrip:
             assert gy == pytest.approx(ey, abs=1e-6)
 
 
-class TestCentreZone:
-    def test_centre_of_a_square_arena_is_the_centre_of_the_quad(self):
+class TestCenterZone:
+    def test_center_of_a_square_arena_is_the_center_of_the_quad(self):
         cal = _cal(SQUARE)
-        vs = cal.centre_zone_vertices(10.0)
+        vs = cal.center_zone_vertices(10.0)
         cx = sum(v[0] for v in vs) / 4
         cy = sum(v[1] for v in vs) / 4
         assert cx == pytest.approx((_L + _R) / 2, abs=1e-9)
         assert cy == pytest.approx((_T + _B) / 2, abs=1e-9)
 
-    def test_fronto_parallel_centre_zone_is_one_third_of_the_arena(self):
+    def test_fronto_parallel_center_zone_is_one_third_of_the_arena(self):
         cal = _cal(SQUARE)
-        vs = cal.centre_zone_vertices(10.0)
+        vs = cal.center_zone_vertices(10.0)
         width = max(v[0] for v in vs) - min(v[0] for v in vs)
         height = max(v[1] for v in vs) - min(v[1] for v in vs)
         assert width == pytest.approx((_R - _L) / 3, abs=1e-9)
         assert height == pytest.approx((_B - _T) / 3, abs=1e-9)
 
     def test_perspective_makes_the_far_edge_shorter(self):
-        # The whole point of the homography: on a tilted view a centred square
+        # The whole point of the homography: on a tilted view a centered square
         # is not axis-aligned, and its far edge is narrower than its near edge.
-        vs = _cal(TRAPEZOID).centre_zone_vertices(10.0)
+        vs = _cal(TRAPEZOID).center_zone_vertices(10.0)
         far = math.dist(vs[0], vs[1])
         near = math.dist(vs[3], vs[2])
         assert far < near
 
-    def test_centre_zone_scales_with_requested_size(self):
+    def test_center_zone_scales_with_requested_size(self):
         cal = _cal(SQUARE)
-        small = cal.centre_zone_vertices(10.0)
-        large = cal.centre_zone_vertices(20.0)
+        small = cal.center_zone_vertices(10.0)
+        large = cal.center_zone_vertices(20.0)
         span = lambda vs: max(v[0] for v in vs) - min(v[0] for v in vs)  # noqa: E731
         assert span(large) == pytest.approx(2 * span(small), abs=1e-9)
 
-    def test_a_full_size_centre_zone_is_the_arena_itself(self):
+    def test_a_full_size_center_zone_is_the_arena_itself(self):
         cal = _cal(TRAPEZOID)
-        vs = cal.centre_zone_vertices(30.0)
+        vs = cal.center_zone_vertices(30.0)
         for (gx, gy), (ex, ey) in zip(vs, TRAPEZOID, strict=True):
             assert gx == pytest.approx(ex, abs=1e-9)
             assert gy == pytest.approx(ey, abs=1e-9)
 
     def test_rejects_a_zone_larger_than_the_arena(self):
         with pytest.raises(ValueError, match="larger than the arena"):
-            _cal().centre_zone_vertices(40.0)
+            _cal().center_zone_vertices(40.0)
 
 
 class TestOffFrameCorners:
@@ -123,8 +123,8 @@ class TestOffFrameCorners:
         cal = _cal(self.CLIPPED)
         assert cal.to_arena_cm([self.CLIPPED[0]])[0] == pytest.approx((0.0, 0.0), abs=1e-6)
 
-    def test_centre_zone_of_a_clipped_arena_still_lands_in_frame(self):
-        vs = _cal(self.CLIPPED).centre_zone_vertices(10.0)
+    def test_center_zone_of_a_clipped_arena_still_lands_in_frame(self):
+        vs = _cal(self.CLIPPED).center_zone_vertices(10.0)
         assert all(0.0 <= x <= 1.0 and 0.0 <= y <= 1.0 for x, y in vs)
 
     def test_reports_when_the_arena_is_clipped(self):
@@ -135,9 +135,9 @@ class TestOffFrameCorners:
 class TestLocalScale:
     def test_fronto_parallel_scale_is_uniform(self):
         cal = _cal(SQUARE, frame_size=(640, 480))
-        centre = cal.px_per_cm_at(15.0, 15.0)
+        center = cal.px_per_cm_at(15.0, 15.0)
         for x, y in [(2.0, 2.0), (28.0, 3.0), (15.0, 28.0)]:
-            assert cal.px_per_cm_at(x, y) == pytest.approx(centre, rel=1e-6)
+            assert cal.px_per_cm_at(x, y) == pytest.approx(center, rel=1e-6)
 
     def test_fronto_parallel_scale_matches_the_drawn_edge(self):
         cal = _cal(SQUARE, frame_size=(640, 480))
@@ -148,9 +148,9 @@ class TestLocalScale:
         cal = _cal(TRAPEZOID, frame_size=(640, 480))
         assert cal.px_per_cm_at(15.0, 28.0) > cal.px_per_cm_at(15.0, 2.0)
 
-    def test_centre_scale_is_the_scale_at_the_arena_centre(self):
+    def test_center_scale_is_the_scale_at_the_arena_center(self):
         cal = _cal(TRAPEZOID, frame_size=(640, 480))
-        assert cal.px_per_cm_centre == pytest.approx(cal.px_per_cm_at(15.0, 15.0))
+        assert cal.px_per_cm_center == pytest.approx(cal.px_per_cm_at(15.0, 15.0))
 
 
 class TestResiduals:
@@ -214,11 +214,12 @@ def test_a_round_arena_seen_from_above_scales_and_contains_like_a_circle():
         (0.5, 0.5), (0.75, 0.5), (0.5, 0.75), width_cm=40.0, frame_size=(800, 800)
     )
 
-    assert arena.px_per_cm_centre == pytest.approx(10.0)
+    assert arena.px_per_cm_center == pytest.approx(10.0)
+    assert arena.px_per_cm_centre == arena.px_per_cm_center  # released plugins read this
     # The box corner is inside the bounding square but outside the floor.
     assert arena.outside_cm(np.array([2.0]), np.array([2.0]))[0]
     assert not arena.outside_cm(np.array([20.0]), np.array([1.0]))[0]
-    assert len(arena.centre_zone_vertices(10.0)) == 48
+    assert len(arena.center_zone_vertices(10.0)) == 48
 
 
 def test_a_round_arena_survives_a_round_trip_and_reopens_on_its_handles():
@@ -247,7 +248,7 @@ def test_an_arena_stands_in_for_the_line_calibration_the_logger_reads():
 
 # ---------------------------------------------------------------- plus mazes
 
-# A 75 cm EPM seen straight down on an 800x800 frame at 10 px/cm, centred:
+# A 75 cm EPM seen straight down on an 800x800 frame at 10 px/cm, centered:
 # arm ends at the middles of a 750 px box.
 _EPM_ENDS = [(0.5, 25 / 800), (775 / 800, 0.5), (0.5, 775 / 800), (25 / 800, 0.5)]
 
@@ -265,7 +266,7 @@ class TestPlusMaze:
         assert arena.shape == "plus"
         expected = [(25 / 800, 25 / 800), (775 / 800, 25 / 800), (775 / 800, 775 / 800)]
         assert np.array(arena.corners[:3]) == pytest.approx(np.array(expected))
-        assert arena.px_per_cm_centre == pytest.approx(10.0)
+        assert arena.px_per_cm_center == pytest.approx(10.0)
 
     def test_handles_round_trip_under_perspective(self):
         ends = [(0.5, 0.12), (0.84, 0.52), (0.5, 0.93), (0.15, 0.52)]
@@ -277,7 +278,7 @@ class TestPlusMaze:
 
     def test_containment_is_the_cross_not_the_box(self):
         arena = _epm()
-        # centre, left arm, top arm, right arm, empty corner, gap between arms, arm edge
+        # center, left arm, top arm, right arm, empty corner, gap between arms, arm edge
         x = np.array([37.5, 2.0, 37.5, 73.0, 2.0, 30.0, 37.5])
         y = np.array([37.5, 37.5, 2.0, 37.5, 2.0, 30.0, 39.9])
         outside = arena.outside_cm(x, y)
@@ -291,14 +292,14 @@ class TestPlusMaze:
         # The middle of an empty quadrant stays off the maze under that margin.
         assert arena.outside_cm(15.0, 15.0, margin_cm=3.0)
 
-    def test_centre_zone_is_where_the_arms_cross(self):
+    def test_center_zone_is_where_the_arms_cross(self):
         arena = _epm()
-        centre = arena.to_arena_cm(arena.centre_zone_vertices(10.0))
-        assert np.array(centre) == pytest.approx(np.array([(35, 35), (40, 35), (40, 40), (35, 40)]))
+        center = arena.to_arena_cm(arena.center_zone_vertices(10.0))
+        assert np.array(center) == pytest.approx(np.array([(35, 35), (40, 35), (40, 40), (35, 40)]))
 
     def test_regions_tile_the_maze(self):
         regions = _epm().plus_regions_cm()
-        assert set(regions) == {"top", "right", "bottom", "left", "centre"}
+        assert set(regions) == {"top", "right", "bottom", "left", "center"}
 
         def area(poly):
             (x0, y0), _, (x1, y1), _ = poly
@@ -310,7 +311,7 @@ class TestPlusMaze:
     def test_epm_zones_follow_which_arms_are_open(self):
         arena = _epm()
         zones = arena.epm_zone_vertices("horizontal")
-        assert set(zones) == {"open_1", "open_2", "closed_1", "closed_2", "centre"}
+        assert set(zones) == {"open_1", "open_2", "closed_1", "closed_2", "center"}
         xs = [x for x, _ in arena.to_arena_cm(zones["open_1"])]
         assert max(xs) == pytest.approx(35.0)  # the left arm
         swapped = arena.epm_zone_vertices("vertical")

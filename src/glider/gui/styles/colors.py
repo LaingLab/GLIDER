@@ -73,7 +73,7 @@ INFO = "#60a5fa"
 # "needs attention" were painted in it too, the two would compete and neither
 # would read at a glance. Slightly brighter than the SUCCESS/WARNING/ERROR
 # above, which are tuned for thin strokes and small text rather than for
-# coloured text sitting on a tinted chip.
+# colored text sitting on a tinted chip.
 STATE_OK = "#4ade80"
 STATE_WARN = "#fbbf24"
 STATE_ERR = "#f87171"
@@ -132,10 +132,10 @@ NEST = "#e0b44a"
 PUP = "#ec7fae"
 CARRY = "#a98be8"
 NOSE = "#6fb0e0"
-# One colour per retrieval_session.STATES entry.
+# One color per retrieval_session.STATES entry.
 PUP_STATES = {"out": "#2b3746", "contact": "#6fb0e0", "carried": "#a98be8", "in nest": "#e0b44a"}
 
-# === Tracked objects (Session Review overlay): one colour per object, in turn ===
+# === Tracked objects (Session Review overlay): one color per object, in turn ===
 OBJECTS = ("#5ad1c4", "#f39a5b", "#b4d766", "#c9a2f0")
 
 # === QColor versions for QPainter usage ===
@@ -158,7 +158,7 @@ Q_SUCCESS = QColor(SUCCESS)
 #
 # For small illustrative icons -- currently the Experiment tab's section rail.
 # Deliberately apart from every palette above, and the one place in the theme
-# where colour identifies a *thing* rather than a state: the point of these is
+# where color identifies a *thing* rather than a state: the point of these is
 # that you find "Animals" by its pink glyph without reading four labels, which is
 # how a rail of icons earns its space over a rail of words.
 #
@@ -215,7 +215,7 @@ Q_PASTEL_SKY_DEEP = QColor(PASTEL_SKY_DEEP)
 # === Session Review timeline ===
 #
 # Red playhead, as in every NLE: it is the one line that must never be
-# mistaken for data. Lanes are coloured by what the device *is*, so an
+# mistaken for data. Lanes are colored by what the device *is*, so an
 # output the rig drove and an input it sensed never read as the same kind
 # of thing.
 PLAYHEAD = "#ff5252"
@@ -235,10 +235,10 @@ REVIEW_VIEWER_BG = "#030507"
 
 # === Session Review markers ===
 #
-# Nine swatches, as Resolve offers a fixed set: a marker's colour is a
+# Nine swatches, as Resolve offers a fixed set: a marker's color is a
 # category the user chose (every "door stuck" note red), so it has to be one
-# of a few colours that stay distinct, not any colour at all. Marker files
-# save the name, so retuning a hex here recolours old markers too.
+# of a few colors that stay distinct, not any color at all. Marker files
+# save the name, so retuning a hex here recolors old markers too.
 MARKER_CYAN = ACCENT
 MARKER_BLUE = "#60a5fa"
 MARKER_VIOLET = "#a78bfa"
@@ -261,11 +261,11 @@ MARKER_SWATCHES = {
 }
 
 
-# === Box colours (multi-box runs) ===
+# === Box colors (multi-box runs) ===
 #
 # One per named box in a flow, in the order the boxes' Start nodes appear.
-# Colour here identifies a *thing* (which rig a lit node is running for), so
-# the set is fixed and kept clear of the colours that already mean a state on
+# Color here identifies a *thing* (which rig a lit node is running for), so
+# the set is fixed and kept clear of the colors that already mean a state on
 # a node: SUCCESS green (lit in an ordinary run), sky (NODE_SELECTED), amber
 # (WARNING subtitles) and red (ERROR). Saturated enough to read as a 4 px border on
 # the dark canvas. Start nodes also show their box name as text.
@@ -282,12 +282,12 @@ BOX_COLORS = (
 
 
 def box_color(index: int) -> QColor:
-    """The colour of the box at *index* in box order (wraps past eight)."""
+    """The color of the box at *index* in box order (wraps past eight)."""
     return QColor(BOX_COLORS[index % len(BOX_COLORS)])
 
 
 def box_color_for(box: str | None, boxes: list[str]) -> QColor | None:
-    """*box*'s colour given the flow's boxes in order, or None for no box."""
+    """*box*'s color given the flow's boxes in order, or None for no box."""
     if not box or box not in boxes:
         return None
     return box_color(boxes.index(box))

@@ -2,7 +2,7 @@
 
 ``MIN_VISIBLE_MS`` is a *minimum*, not a duration, and getting that backwards is
 the whole bug the floor tests guard: a splash that closed on a timer while
-initialisation was still running would hand the user the empty desktop the
+initialization was still running would hand the user the empty desktop the
 splash exists to prevent.
 """
 
@@ -42,7 +42,7 @@ def test_the_floor_has_not_elapsed_immediately():
 
 
 def test_a_slow_launch_hands_off_at_once(qtbot):
-    """Initialisation that outlasts the floor must not be made to wait again."""
+    """Initialization that outlasts the floor must not be made to wait again."""
     screen = _splash(MIN_VISIBLE_MS / 1000 + 1)
     window = QWidget()
     qtbot.addWidget(window)

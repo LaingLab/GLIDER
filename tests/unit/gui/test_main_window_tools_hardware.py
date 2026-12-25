@@ -5,7 +5,7 @@
 * Install GPU Support cannot start a second pip while one is running, and an
   install that raises closes its progress window instead of stranding it.
 * An extra's install that raises frees its card rather than leaving it busy.
-* New from the landing page stays there when New was cancelled.
+* New from the landing page stays there when New was canceled.
 """
 
 from __future__ import annotations

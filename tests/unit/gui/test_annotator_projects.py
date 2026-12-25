@@ -71,7 +71,7 @@ def test_new_and_open_from_the_switcher_reach_the_dialogs(window, tmp_path, monk
     for action in window._grid.project_menu.actions()[:2]:
         action.trigger()
     assert seen == ["new", "open"]
-    assert window._project.name == "Alpha"  # cancelling both leaves it open
+    assert window._project.name == "Alpha"  # canceling both leaves it open
 
 
 def test_close_project_goes_back_and_stays_closed_next_launch(qtbot, tmp_path):

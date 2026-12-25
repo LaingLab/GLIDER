@@ -1,9 +1,9 @@
-"""Skeleton templates: named keypoints, where they sit, and their colours.
+"""Skeleton templates: named keypoints, where they sit, and their colors.
 
-Modelled on the Ultralytics Platform's skeleton templates. A template is what a
-pose project is labelled with: the keypoint order the model learns, and a
+Modeled on the Ultralytics Platform's skeleton templates. A template is what a
+pose project is labeled with: the keypoint order the model learns, and a
 reference layout -- the shape a whole skeleton is dropped in, and how the
-labeller sees which body part is which. Keypoints are not joined by lines.
+labeler sees which body part is which. Keypoints are not joined by lines.
 
 Built-in templates ship with GLIDER; custom ones are JSON files in
 :func:`custom_templates_dir`, shared by every project on this computer.
@@ -31,7 +31,7 @@ __all__ = [
     "custom_templates_dir",
     "delete_custom_template",
     "list_custom_templates",
-    "palette_colour",
+    "palette_color",
     "save_custom_template",
 ]
 
@@ -63,7 +63,7 @@ POSE_PALETTE: tuple[tuple[int, int, int], ...] = (
 )
 
 
-def palette_colour(index: int) -> tuple[int, int, int]:
+def palette_color(index: int) -> tuple[int, int, int]:
     return POSE_PALETTE[index % len(POSE_PALETTE)]
 
 
@@ -73,35 +73,35 @@ class TemplateError(ValueError):
 
 @dataclass
 class TemplateKeypoint:
-    """One keypoint: name, reference position (0-1) and colour (RGB)."""
+    """One keypoint: name, reference position (0-1) and color (RGB)."""
 
     name: str
     x: float
     y: float
-    colour: tuple[int, int, int] = (255, 128, 0)
+    color: tuple[int, int, int] = (255, 128, 0)
 
     def to_dict(self) -> dict:
         return {
             "name": self.name,
             "x": round(self.x, 4),
             "y": round(self.y, 4),
-            "color": list(self.colour),
+            "color": list(self.color),
         }
 
     @classmethod
     def from_dict(cls, data: dict, index: int = 0) -> TemplateKeypoint:
-        colour = data.get("color") or palette_colour(index)
+        color = data.get("color") or palette_color(index)
         return cls(
             name=str(data["name"]),
             x=float(data["x"]),
             y=float(data["y"]),
-            colour=tuple(int(c) for c in colour[:3]),
+            color=tuple(int(c) for c in color[:3]),
         )
 
 
 @dataclass
 class SkeletonTemplate:
-    """An ordered set of named, coloured keypoints in a reference layout."""
+    """An ordered set of named, colored keypoints in a reference layout."""
 
     name: str
     keypoints: list[TemplateKeypoint] = field(default_factory=list)
@@ -113,8 +113,8 @@ class SkeletonTemplate:
         return [k.name for k in self.keypoints]
 
     @property
-    def colours(self) -> list[tuple[int, int, int]]:
-        return [k.colour for k in self.keypoints]
+    def colors(self) -> list[tuple[int, int, int]]:
+        return [k.color for k in self.keypoints]
 
     def problem(self) -> str | None:
         """Why this template can't be used, or None."""
@@ -142,7 +142,7 @@ class SkeletonTemplate:
             while f"point_{n}" in taken:
                 n += 1
             name = f"point_{n}"
-        self.keypoints.append(TemplateKeypoint(name, x, y, palette_colour(index)))
+        self.keypoints.append(TemplateKeypoint(name, x, y, palette_color(index)))
         return index
 
     def remove_keypoint(self, index: int) -> None:
@@ -153,7 +153,7 @@ class SkeletonTemplate:
     def copy(self, name: str | None = None) -> SkeletonTemplate:
         return SkeletonTemplate(
             name=self.name if name is None else name,
-            keypoints=[TemplateKeypoint(k.name, k.x, k.y, k.colour) for k in self.keypoints],
+            keypoints=[TemplateKeypoint(k.name, k.x, k.y, k.color) for k in self.keypoints],
             description=self.description,
             builtin=False,
         )
@@ -209,7 +209,7 @@ class SkeletonTemplate:
 
 
 def _template(name, description, points) -> SkeletonTemplate:
-    keypoints = [TemplateKeypoint(n, x, y, palette_colour(i)) for i, (n, x, y) in enumerate(points)]
+    keypoints = [TemplateKeypoint(n, x, y, palette_color(i)) for i, (n, x, y) in enumerate(points)]
     return SkeletonTemplate(name=name, description=description, keypoints=keypoints, builtin=True)
 
 
@@ -259,7 +259,7 @@ def _person() -> SkeletonTemplate:
 
 def _hand() -> SkeletonTemplate:
     # The 21-point hand (Ultralytics hand-keypoints order): wrist, then four
-    # joints per finger from the palm out. Palm towards the viewer, fingers up.
+    # joints per finger from the palm out. Palm toward the viewer, fingers up.
     joints = {
         "thumb": (("cmc", 0.36, 0.80), ("mcp", 0.26, 0.70), ("ip", 0.19, 0.60), ("tip", 0.13, 0.51)),
         "index": (("mcp", 0.40, 0.55), ("pip", 0.38, 0.40), ("dip", 0.37, 0.29), ("tip", 0.36, 0.19)),

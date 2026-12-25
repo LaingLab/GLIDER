@@ -36,7 +36,7 @@ def _pose(seed: int, n_frames: int = 300):
     for regime, slc in enumerate([slice(0, per), slice(per, 2 * per), slice(2 * per, n_frames)]):
         n = slc.stop - slc.start
         t = np.arange(n)
-        if regime == 0:  # travelling
+        if regime == 0:  # traveling
             cx, cy, jitter = 50 + 0.5 * t, np.full(n, 200.0), 0.4
         elif regime == 1:  # milling on the spot
             cx, cy, jitter = 350 + 3 * np.sin(0.5 * t), 200 + 3 * np.cos(0.5 * t), 1.0
@@ -137,7 +137,7 @@ def test_the_bundle_round_trips(sessions, tmp_path):
 
 
 def test_features_are_assembled_once_not_twice(sessions, monkeypatch):
-    """The whole point. Two calls would featurise every session twice."""
+    """The whole point. Two calls would featurize every session twice."""
     from glider.analysis.behavior import pipeline
 
     calls = {"n": 0}
@@ -156,7 +156,7 @@ def test_features_are_assembled_once_not_twice(sessions, monkeypatch):
     cv_only = calls["n"]
 
     assert combined == cv_only, (
-        f"combined run featurised {combined} times, CV alone {cv_only} — "
+        f"combined run featurized {combined} times, CV alone {cv_only} — "
         "the refit must reuse the assembled matrix"
     )
 

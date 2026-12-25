@@ -158,7 +158,7 @@ class CalibrationSet:
         A drawn arena wins over a drawn line. Four corners of a known square
         are a better-conditioned measurement than one freehand segment - the
         square constrains itself, a line has nothing to check it against - and
-        the arena reports the scale at the centre of the floor rather than
+        the arena reports the scale at the center of the floor rather than
         wherever the line happened to be drawn, which on a tilted view is not
         the same number.
 
@@ -169,7 +169,7 @@ class CalibrationSet:
         arena = self.get_arena(video)
         if arena is not None:
             try:
-                ppm = arena.px_per_mm_centre
+                ppm = arena.px_per_mm_center
                 if ppm > 0:
                     return ppm
             except DegenerateArenaError:

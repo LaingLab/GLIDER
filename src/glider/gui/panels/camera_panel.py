@@ -56,7 +56,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Frames that may wait for CV while per-animal behaviour needs every frame.
+# Frames that may wait for CV while per-animal behavior needs every frame.
 CV_QUEUE_CAP = 300
 
 
@@ -294,7 +294,7 @@ class CameraPreviewWidget(QLabel):
         self.setPixmap(scaled)
 
     def to_frame(self, x: int, y: int) -> tuple[float, float] | None:
-        """Map a widget click to frame pixels, undoing the centred aspect-fit
+        """Map a widget click to frame pixels, undoing the centered aspect-fit
         scaling of ``update_frame``. None off the picture (letterbox bars)."""
         pm = self.pixmap()
         if self._frame_size is None or pm is None or pm.isNull():
@@ -436,7 +436,7 @@ class CameraPanel(QWidget):
         self._cv_worker = CVWorker(self._cv_processor)
         self._cv_worker.moveToThread(self._cv_thread)
         self._cv_thread.start()
-        # Per-animal behaviour (identity on) is classified inside the CV
+        # Per-animal behavior (identity on) is classified inside the CV
         # worker; its events go straight to the bus from that thread.
         self._cv_processor.on_animal_behavior(self._publish_event)
 
@@ -778,7 +778,7 @@ class CameraPanel(QWidget):
         self._run_btn.clicked.connect(self._on_run_tracking)
         self._cancel_btn.clicked.connect(self._on_cancel_run)
 
-        # Initialise run-thread attributes so _on_cancel_run / _teardown_run_thread
+        # Initialize run-thread attributes so _on_cancel_run / _teardown_run_thread
         # can guard safely before any run has started.
         self._run_thread = None
         self._run_worker = None
@@ -1437,7 +1437,7 @@ class CameraPanel(QWidget):
 
         Each emit is a queued signal carrying a full frame copy, so an unbounded
         queue would grow until OOM. One frame is in flight. Normally one newer
-        frame waits and replaces any older one; while per-animal behaviour needs
+        frame waits and replaces any older one; while per-animal behavior needs
         every frame (streaming kinematics), up to CV_QUEUE_CAP wait, oldest
         dropped first. A dropped frame is still logged empty so the frame index
         keeps matching the video.
@@ -2105,11 +2105,11 @@ class CameraPanel(QWidget):
             self.analysis_requested.emit(output_dir)
 
     def _on_run_cancelled(self, output_dir: str) -> None:
-        """A cancelled run left truncated files: say so, and offer no analysis."""
+        """A canceled run left truncated files: say so, and offer no analysis."""
         self._teardown_run_thread()
         self._progress_container.setVisible(False)
         self._run_btn.setEnabled(True)
-        self._show_status(f"Tracking cancelled; partial results in {output_dir}")
+        self._show_status(f"Tracking canceled; partial results in {output_dir}")
 
     def _on_run_failed(self, message: str) -> None:
         from PySide6.QtWidgets import QMessageBox
@@ -2374,7 +2374,7 @@ class CameraPanel(QWidget):
         if self._behavior_running:
             return
         # With identity on, the CV worker classifies from its own keypoints
-        # (names from CV settings), so only the behaviour model is needed.
+        # (names from CV settings), so only the behavior model is needed.
         ready = self._behavior_pkl is not None and (
             self._cv_processor.identity_active
             or (self._pose_model_path is not None and bool(self._parse_keypoint_names()))
@@ -2568,7 +2568,7 @@ class CameraPanel(QWidget):
             # Schedule the worker's deletion via the thread's finished signal
             # *before* quit(): calling worker.deleteLater() after wait() posts
             # the event to an already-dead event loop, so the worker may never
-            # be reclaimed. Connecting finished -> deleteLater lets Qt honour the
+            # be reclaimed. Connecting finished -> deleteLater lets Qt honor the
             # queued deletion as the worker's loop unwinds.
             if worker is not None:
                 thread.finished.connect(worker.deleteLater)

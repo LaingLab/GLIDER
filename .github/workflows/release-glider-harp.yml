@@ -124,7 +124,7 @@ jobs:
         run: twine check dist/*
 
       - name: Verify the wheel is not missing its data files
-        # The profile JSON and the licence are package *data*: both are present
+        # The profile JSON and the license are package *data*: both are present
         # in a source checkout whether or not anything declares them, so their
         # absence only shows up once installed. That is exactly the failure
         # test_packaging.py exists to prevent, repeated here because a release

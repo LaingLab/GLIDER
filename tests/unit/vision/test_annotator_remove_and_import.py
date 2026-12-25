@@ -135,7 +135,7 @@ def test_a_video_with_an_unlisted_suffix_is_not_an_image_folder(project, tmp_pat
     assert not project.is_image_folder("rec")  # an existing file is not a folder
 
 
-def test_an_image_folder_is_still_recognised(project, tmp_path):
+def test_an_image_folder_is_still_recognized(project, tmp_path):
     import_images(project, _images(tmp_path / "pics", 3))
     key = next(iter(project.videos))
 

@@ -80,7 +80,7 @@ animal is doing:
 Behavior Input (freezing) ──On Enter──▶ Maimu (Pulse 500 ms / 10 s)
 ```
 
-Any behavior the loaded model recognises works — darting, grooming, whatever it
+Any behavior the loaded model recognizes works — darting, grooming, whatever it
 was trained on. `tests/test_behavior_triggers_stimulus.py` drives that whole
 chain and asserts on the bytes reaching the peripheral.
 

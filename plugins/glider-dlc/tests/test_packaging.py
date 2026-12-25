@@ -4,7 +4,7 @@ glider-maimu shipped once with class-style entry points, which PluginManager
 registers under the *entry point's own name* while the module's own tables
 never run. Everything logged "Successfully loaded" and nothing worked. This is
 the equivalent check for glider-dlc: discover and load the way startup does,
-then ask core -- not this package -- whether a DeepLabCut folder is recognised.
+then ask core -- not this package -- whether a DeepLabCut folder is recognized.
 
 Requires the plugin to be installed (``uv pip install -e ./plugins/glider-dlc``),
 which is what CI does and what the README tells a developer to do.
@@ -60,7 +60,7 @@ async def test_the_converter_is_attributed_to_this_plugin(loaded):
     assert plugin_components("pose").get(EXPECTED_NAME) == "glider_dlc"
 
 
-async def test_core_recognises_a_deeplabcut_folder(loaded, dlc_dir):
+async def test_core_recognizes_a_deeplabcut_folder(loaded, dlc_dir):
     """The end of the chain: installing the plugin is the whole difference
     between core seeing a DeepLabCut model and core seeing a folder."""
     folder = dlc_dir()
@@ -71,7 +71,7 @@ async def test_core_recognises_a_deeplabcut_folder(loaded, dlc_dir):
 
 async def test_two_pose_plugins_do_not_fight_over_one_folder(loaded, dlc_dir, tmp_path):
     """glider-sleap may well be installed alongside this. Each converter has to
-    recognise only its own vendor's folder, or the wrong one runs."""
+    recognize only its own vendor's folder, or the wrong one runs."""
     sleap_like = tmp_path / "sleap"
     sleap_like.mkdir()
     (sleap_like / "training_config.json").write_text("{}")

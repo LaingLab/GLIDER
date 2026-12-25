@@ -130,7 +130,7 @@ class TestGrouping:
         pool.group_assigned.connect(lambda i, g: seen.append((i, g)))
         monkeypatch.setattr(pool, "_ask_group_name", lambda: "Saline")
         self._actions(pool.group_menu([1]))["New group…"].trigger()
-        monkeypatch.setattr(pool, "_ask_group_name", lambda: "")  # cancelled
+        monkeypatch.setattr(pool, "_ask_group_name", lambda: "")  # canceled
         self._actions(pool.group_menu([1]))["New group…"].trigger()
         assert seen == [([1], "Saline")]
 

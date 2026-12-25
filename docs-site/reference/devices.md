@@ -75,7 +75,7 @@ BLE privacy comes back at a new address after every drop.
   resumed, so the gap in stimulation is on record.
 
 !!! tip "Two stimulators with the same name"
-    A strip dot is labelled with the device's name, since that is usually more
+    A strip dot is labeled with the device's name, since that is usually more
     meaningful than its id. If two devices on the rig share a name — six
     still-default-named stimulators, say — GLIDER appends the id to tell their
     dots apart. A uniquely named device keeps its plain name.

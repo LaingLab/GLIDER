@@ -195,7 +195,7 @@ class AnimalBehaviorClassifiers:
 
     With identity on, the CV processor's tracker already decodes each named
     animal's keypoints, so no pose backend is needed here: each animal gets its
-    own extractor + rolling buffer over the shared behaviour model.
+    own extractor + rolling buffer over the shared behavior model.
     """
 
     def __init__(

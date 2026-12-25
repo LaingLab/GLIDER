@@ -71,7 +71,7 @@ _MM_PER_CM = 10.0
 def _finite(value) -> float | None:
     """A real number, or None for a missing/disabled/unusable one.
 
-    A threshold for a behaviour a run did not score is recorded as an infinity
+    A threshold for a behavior a run did not score is recorded as an infinity
     (older runs) or as null (newer ones); both mean the same thing here.
     """
     try:
@@ -131,7 +131,7 @@ def _subject_rows(tracking: pd.DataFrame) -> pd.DataFrame:
     frame. The live tracker issues a new ``object_id`` after a detection loss
     (about 50 missed frames), so one animal is ids 0, 1, 2... over a session;
     with no frame holding two ids, every row with an id >= 0 is that animal.
-    Otherwise it is the lowest id >= 0 that has any behaviour state -- the
+    Otherwise it is the lowest id >= 0 that has any behavior state -- the
     object behind ``build_timeline``'s first tracking lane. The logger's ``-1``
     heartbeat rows never count.
     """
@@ -468,7 +468,7 @@ class SessionView:
     applied_dart_cm_s: float | None = None
     # The pups a bare video's batch pass found. Kept apart from ``xy`` on
     # purpose: ``centroid()`` averages every keypoint, so a pup there would
-    # drag the adult's centre toward the litter.
+    # drag the adult's center toward the litter.
     pups: PupTracks | None = None
     # Objects a detection or segmentation model followed through the video (a
     # shock grid, a lever), drawn over the animal. Apart from ``xy`` for the
@@ -507,7 +507,7 @@ class SessionView:
 
     @property
     def has_labels(self) -> bool:
-        """False for a video opened without an ethogram: it has no behaviour lane."""
+        """False for a video opened without an ethogram: it has no behavior lane."""
         return any(label != UNSCORED for label in self.labels)
 
     # ------------------------------------------------------------------
@@ -526,7 +526,7 @@ class SessionView:
         """Load an ethogram and whatever else sits with it.
 
         Only the ethogram is required. A missing pose CSV costs the keypoint
-        view but not the behaviour statistics; a missing calibration costs the
+        view but not the behavior statistics; a missing calibration costs the
         real-world units but not the rest.
         """
         ethogram_csv = Path(ethogram_csv)
@@ -579,10 +579,10 @@ class SessionView:
         """A live recording as a view, so a rig run opens without an ethogram.
 
         The tracking CSV already carries what the viewer and the range stats
-        need: a behaviour per frame (``behavioral_state``), a position and, on
+        need: a behavior per frame (``behavioral_state``), a position and, on
         a calibrated rig, the distance moved (``distance_mm``). The pose is the
         keypoints the rig's pose model logged live beside it, when it ran one;
-        otherwise the tracked centre (``center_x``/``center_y``) stands in as a
+        otherwise the tracked center (``center_x``/``center_y``) stands in as a
         one-keypoint pose.
         """
         tracking = session.tracking
@@ -619,7 +619,7 @@ class SessionView:
         )
         from glider.analysis._io import keypoints_beside
 
-        # A pose model run over the raw video afterwards covers every frame, so
+        # A pose model run over the raw video afterward covers every frame, so
         # it outranks what the rig managed live (every Nth frame, or nothing at
         # all on a rig that only logged heartbeats).
         if session.raw_video_path is not None:
@@ -752,7 +752,7 @@ class SessionView:
         Keypoints keep the labels the logger wrote, in its order: the
         operator's bodypart names, or the model's indices when none were set.
         Leaves ``xy`` unset when nothing usable is there, so the caller falls
-        back to the tracked centre.
+        back to the tracked center.
         """
         try:
             kp = pd.read_csv(csv_path)
@@ -795,7 +795,7 @@ class SessionView:
         self.pose_path = Path(csv_path)
 
     def _load_centroid(self, rows: pd.DataFrame) -> None:
-        """The tracked centre as a one-keypoint pose, indexed by frame."""
+        """The tracked center as a one-keypoint pose, indexed by frame."""
         if not {"center_x", "center_y"}.issubset(rows.columns) or not len(self.frames):
             return
         xy = np.full((int(self.frames.max()) + 1, 1, 2), np.nan)
@@ -962,10 +962,10 @@ class SessionView:
         return self.span_s(first, int(self.frames[-1]) + self._row_stride())
 
     def centroid(self) -> np.ndarray | None:
-        """Per-frame body centre, or None without poses.
+        """Per-frame body center, or None without poses.
 
         The mean of the tracked points rather than any single keypoint: a
-        dropped nose should nudge the centre, not teleport it.
+        dropped nose should nudge the center, not teleport it.
         """
         if self.xy is None:
             return None
@@ -991,7 +991,7 @@ class SessionView:
         return idx if 0 <= idx < self.n_rows else None
 
     def label_at(self, frame: int) -> str:
-        """The behaviour covering *frame*, or '' beyond the ethogram."""
+        """The behavior covering *frame*, or '' beyond the ethogram."""
         idx = self._row_at(frame)
         return "" if idx is None else self.labels[idx]
 
@@ -999,11 +999,11 @@ class SessionView:
         """Frames at which a bout begins.
 
         Scrubbing a 45,000-frame session a frame at a time to find where a
-        behaviour started is not review, it is searching — and dragging the
+        behavior started is not review, it is searching — and dragging the
         timeline cannot help, because one pixel there is tens of frames. These
         are the only frames worth landing on: the first frame of every run.
 
-        With ``behavior``, only that behaviour's runs; without, every change of
+        With ``behavior``, only that behavior's runs; without, every change of
         label, including into and out of unscored stretches.
         """
         if self.n_rows == 0:
@@ -1041,12 +1041,12 @@ class SessionView:
 
     def trail(self, frame: int, seconds: float = 5.0) -> np.ndarray | None:
         """Centroid positions over the *seconds* leading up to *frame*."""
-        centre = self.centroid()
-        if centre is None:
+        center = self.centroid()
+        if center is None:
             return None
         span = max(1, int(round(seconds * self.fps)))
         lo = max(0, frame - span + 1)
-        segment = centre[lo : frame + 1]
+        segment = center[lo : frame + 1]
         return segment[~np.isnan(segment).any(axis=1)]
 
     # ------------------------------------------------------------------
@@ -1056,7 +1056,7 @@ class SessionView:
     def segment_stats(
         self, start_frame: int, end_frame: int, *, freeze_pct: float = 10.0, dart_pct: float = 99.5
     ) -> SegmentStats:
-        """Behaviour and locomotion over ``[start_frame, end_frame]``.
+        """Behavior and locomotion over ``[start_frame, end_frame]``.
 
         The thresholds returned are what this window *alone* would have
         produced. They are informational: the labels are whatever the run that
@@ -1087,7 +1087,7 @@ class SessionView:
         )
 
     def bout_onsets(self, start_frame: int, end_frame: int) -> dict[str, int]:
-        """Bouts of each behaviour that *start* in ``[start_frame, end_frame]``.
+        """Bouts of each behavior that *start* in ``[start_frame, end_frame]``.
 
         Not :meth:`segment_stats`' ``n_bouts``, which counts every bout the
         window touches: one crossing a bin edge would count in both bins, and
@@ -1165,10 +1165,10 @@ class SessionView:
         if recorded is not None:
             return recorded
 
-        centre = self.centroid()
-        if centre is None or not self.px_per_mm or self.px_per_mm <= 0:
+        center = self.centroid()
+        if center is None or not self.px_per_mm or self.px_per_mm <= 0:
             return None, None, None
-        track = centre[start_frame : end_frame + 1]
+        track = center[start_frame : end_frame + 1]
         track = track[~np.isnan(track).any(axis=1)]
         if len(track) < 2:
             return None, None, None

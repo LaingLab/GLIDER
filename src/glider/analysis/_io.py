@@ -179,7 +179,7 @@ def select_object(tracking: pd.DataFrame, object_id: int | None) -> pd.DataFrame
     An explicit ``object_id`` is one tracker track, as before. ``None`` means
     "the one animal, whatever track IDs the tracker gave it": a single animal
     the tracker re-identified mid-run is logged as track 0, then 1, then 2,
-    and analysing track 0 alone covers only the first fragment. Every real
+    and analyzing track 0 alone covers only the first fragment. Every real
     track (motion-only and heartbeat rows are ``-1``) is joined in frame
     order. Gaps between fragments are left as gaps: nothing is interpolated.
 

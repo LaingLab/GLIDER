@@ -68,7 +68,7 @@ def _status_words(panel):
 
 
 def test_refresh_link_states_repaints_the_status_column(qtbot, mock_hardware_manager):
-    """The documented behaviour: a dropped peripheral's row moves to Disconnected."""
+    """The documented behavior: a dropped peripheral's row moves to Disconnected."""
     panel, device = _tree_with_device(qtbot, mock_hardware_manager, ConnectionState.CONNECTED)
     assert _status_words(panel) == ["Ready"]
 
@@ -245,7 +245,7 @@ async def test_moving_a_pin_drives_the_old_one_low_first(qtbot, monkeypatch):
     pins = manager.get_pin_manager("b1")
     assert pins.get_allocation(5) is None
     assert pins.get_allocation(7).device_id == "led"
-    assert led.is_initialized  # re-initialised on the new pin
+    assert led.is_initialized  # re-initialized on the new pin
 
 
 def test_moving_onto_a_pin_in_use_is_refused(qtbot, monkeypatch):

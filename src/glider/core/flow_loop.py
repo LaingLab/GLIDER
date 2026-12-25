@@ -141,7 +141,7 @@ class FlowLoopThread:
     async def run(self, coro: Coroutine[Any, Any, T]) -> T:
         """Run *coro* on the flow loop and await it from another loop.
 
-        Cancelling the awaiting task cancels the task on the flow loop.
+        Canceling the awaiting task cancels the task on the flow loop.
         """
         return await asyncio.wrap_future(self.submit(coro))
 

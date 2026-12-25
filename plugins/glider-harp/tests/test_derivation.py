@@ -41,7 +41,7 @@ def _schema_of(*addresses):
 
 # Spelled out rather than imported, and that is the whole point. Sweeping over
 # ``CORE_REGISTERS`` itself tests nothing: drop an address from the constant and
-# the sweep quietly stops covering it, so the parametrised cases below pass
+# the sweep quietly stops covering it, so the parametrized cases below pass
 # while that register leaks straight into the CSV. Caught by exactly that
 # mutant. This literal is the specification -- 0 WhoAmI, 1-2 hardware version,
 # 6-7 firmware version, 8 TimestampSecond, 10 OperationControl, 14 ClockConfig.
@@ -325,7 +325,7 @@ def test_a_who_am_i_written_another_way_still_matches(declared):
 
 
 def test_a_who_am_i_mismatch_shows_both_values_as_written():
-    """A value that is not a number at all still has to print recognisably."""
+    """A value that is not a number at all still has to print recognizably."""
     schema = dict(SCHEMA, whoAmI="not-a-number")
 
     with pytest.raises(ValueError) as caught:
@@ -631,7 +631,7 @@ def test_a_user_profile_may_not_record_an_array_register(user_profiles):
 @pytest.mark.parametrize("name", ["../secrets", "a/b", "..", "", "a.b"])
 def test_a_user_profile_cannot_be_reached_by_path_either(name, user_profiles):
     """The name still comes from a device setting. A user *directory* is not a
-    licence to name a file anywhere on disk."""
+    license to name a file anywhere on disk."""
     with pytest.raises(ValueError):
         load_profile(name)
 

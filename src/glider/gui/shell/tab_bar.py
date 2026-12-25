@@ -1,4 +1,4 @@
-"""The top-level navigation: Dashboard | Experiment | Run, centred.
+"""The top-level navigation: Dashboard | Experiment | Run, centered.
 
 GLIDER used to have two surfaces and a menu item that toggled between them
 (``View ▸ Dashboard``), which worked while there were two. There are now three,
@@ -14,10 +14,10 @@ programmatic switch (``switch_to_builder``, the Pi layout action, the menu
 toggle) moves the highlight through ``set_current`` without the bar ever
 calling back into the code that just moved it.
 
-**Centred means centred on the window, not on the buttons.** A stretch of equal
+**Centered means centered on the window, not on the buttons.** A stretch of equal
 weight either side, and nothing else in the row. The temptation is to hang a
 status item off one end, and the moment anything does, the group stops being
-centred and starts drifting by the width of whatever was added -- which reads
+centered and starts drifting by the width of whatever was added -- which reads
 as a rendering bug, because it is not obvious there is anything over there.
 Status belongs on :class:`~glider.gui.shell.status_strip.StatusStrip`, one row
 below, which is built to carry it.
@@ -25,9 +25,9 @@ below, which is built to carry it.
 **Touch mode** (:meth:`ShellTabBar.set_touch_mode`, off by default) is the Pi's
 version of the row: no Tools tab, and the other three share the full width
 instead of huddling in the middle. It is reversible, and ``False`` restores the
-centred desktop row.
+centered desktop row.
 
-**No colour is set from Python here**, following the rest of ``shell/``: every
+**No color is set from Python here**, following the rest of ``shell/``: every
 part carries an ``objectName`` and ``desktop.qss`` owns the appearance.
 """
 
@@ -79,7 +79,7 @@ TAB_LABELS: dict[str, str] = {
 
 
 class ShellTabBar(QFrame):
-    """A centred, exclusive row of three tabs.
+    """A centered, exclusive row of three tabs.
 
     Args:
         parent: Standard Qt parent.

@@ -9,7 +9,7 @@ center traces across the window:
 * ``traj_straightness`` — net displacement ÷ path length, in ``[0, 1]``.
   ~1 for a straight run (locomotion), ~0 for returning to where it
   started (jitter / in-place behavior). The key locomote/sniff signal.
-* ``traj_path_length`` — total distance travelled (in body-lengths).
+* ``traj_path_length`` — total distance traveled (in body-lengths).
 * ``traj_net_displacement`` — start-to-end distance (in body-lengths).
 * ``traj_radius_gyration`` — RMS spread of the path about its centroid
   (in body-lengths). Small = compact/in-place, large = roaming.

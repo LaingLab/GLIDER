@@ -1,4 +1,4 @@
-"""The Apply tab's centred-vote control has to reach the scoring path.
+"""The Apply tab's centered-vote control has to reach the scoring path.
 
 Every link in this chain is a place the setting can be dropped silently, and
 dropping it does not fail — it just scores worse. On eight held-out sessions
@@ -79,7 +79,7 @@ def test_the_apply_tab_defaults_it_on(qtbot, tmp_path):
     apply_tab = win.tabs.widget(3)
 
     spin = getattr(apply_tab, "_offline_smooth", None)
-    assert spin is not None, "the Apply tab has no centred-vote control"
+    assert spin is not None, "the Apply tab has no centered-vote control"
     assert spin.value() == DEFAULT_OFFLINE_WINDOW
 
 

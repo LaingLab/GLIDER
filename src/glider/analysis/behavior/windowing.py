@@ -6,7 +6,7 @@ Each feature column is replaced with N new columns, one per stat,
 suffixed ``__mean`` / ``__std`` / ``__max`` / ``__min``.
 
 Why pandas and not the old custom sliding-window helper? Because pandas
-``rolling`` handles edges (``min_periods``), centred-vs-trailing
+``rolling`` handles edges (``min_periods``), centered-vs-trailing
 windows, NaN, and per-group rolling out of the box — none of which we
 want to reimplement.
 

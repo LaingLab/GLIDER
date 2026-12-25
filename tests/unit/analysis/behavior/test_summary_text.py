@@ -201,16 +201,16 @@ def test_settings_report_class_weight_and_mirror():
 
 
 def test_dropped_rows_are_described_accurately():
-    """Most dropped rows are simply unlabelled frames.
+    """Most dropped rows are simply unlabeled frames.
 
     keep_mask drops (y == "") | ambiguous | NaN features, and on a real
-    session the unlabelled frames outnumber the rest a hundred to one.
+    session the unlabeled frames outnumber the rest a hundred to one.
     Captioning the whole figure "unclear / multi-behavior" told the operator
     their annotations were being thrown away.
     """
     text = format_training_summary(_summary())
     lowered = text.lower()
-    assert "unlabelled" in lowered or "unlabeled" in lowered
+    assert "unlabeled" in lowered
     assert "multi-behavior" not in lowered
 
 
@@ -239,7 +239,7 @@ def test_confusion_headers_are_readable_when_there_is_room():
 
 
 def test_confusion_still_fits_with_many_classes():
-    labels = [f"behaviour_number_{i}" for i in range(12)]
+    labels = [f"behavior_number_{i}" for i in range(12)]
     matrix = [[i * j for j in range(12)] for i in range(12)]
     text = format_training_summary(_summary(confusion_matrix={"labels": labels, "matrix": matrix}))
     over = [line for line in text.splitlines() if len(line) > WIDTH]

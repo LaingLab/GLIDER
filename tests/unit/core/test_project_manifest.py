@@ -2,7 +2,7 @@
 
 Nothing on disk records subject identity, and it cannot be recovered from the
 recordings: inferring it from distance rank agreed with the truth on 0 of 15
-videos and would have mislabelled a whole cohort. So the manifest is the only
+videos and would have mislabeled a whole cohort. So the manifest is the only
 source, and the tests that matter are about it being trustworthy - round-trips
 without loss, refuses to half-say things, and models a crossover correctly.
 """

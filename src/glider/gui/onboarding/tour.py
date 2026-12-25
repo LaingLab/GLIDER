@@ -66,7 +66,7 @@ def golden_path_steps() -> list[TourStep]:
             "experiment_page",
             "2 · The Experiment tab",
             "Name the experiment and enter who is in it — subjects, groups and "
-            "notes. This is what makes a recording identifiable afterwards.",
+            "notes. This is what makes a recording identifiable afterward.",
         ),
         TourStep(
             "tab_bar",
@@ -142,7 +142,7 @@ def golden_path_steps() -> list[TourStep]:
 
 #: QSettings flag for the Behavior Analysis walkthrough. Separate from the
 #: main tour's: someone who has built an experiment has not necessarily
-#: scored behaviour, and finishing one should not silence the other.
+#: scored behavior, and finishing one should not silence the other.
 BEHAVIOR_TOUR_COMPLETE_KEY = "first_run/behavior_tour_complete"
 
 
@@ -172,8 +172,8 @@ def behavior_steps() -> list[TourStep]:
         TourStep(
             "annotate_resume",
             "Picking up again",
-            "Labelling a few hundred clips takes more than one sitting. Once a "
-            "folder has saved labels the button reads Resume Labelling and "
+            "Labeling a few hundred clips takes more than one sitting. Once a "
+            "folder has saved labels the button reads Resume Labeling and "
             "reopens the same queue with your finished clips marked done; Label "
             "Clips (in its menu) draws a new one, and 'Render more' inside the "
             "annotator adds fresh clips on top.",
@@ -212,7 +212,7 @@ def behavior_steps() -> list[TourStep]:
         TourStep(
             None,
             "That's the loop",
-            "Label, fit, review, score — and back to labelling wherever the "
+            "Label, fit, review, score — and back to labeling wherever the "
             "confusion matrix says the model is guessing. Replay this anytime "
             "from the Tutorial button.",
         ),
@@ -229,7 +229,7 @@ def pose_batch_steps() -> list[TourStep]:
     Two of these steps exist because the mistake they prevent is silent.
     Bodypart order is baked into every CSV the batch writes, and a wrong
     order does not fail — it mislabels every downstream analysis. Calibration
-    is what turns pixels into centimetres, and without it a speed threshold
+    is what turns pixels into centimeters, and without it a speed threshold
     means nothing.
     """
     return [
@@ -268,7 +268,7 @@ def pose_batch_steps() -> list[TourStep]:
             "calibration",
             "3 · Arena, per video",
             "Every video needs its arena outlined before the batch will run; "
-            "that also gives the pixels-to-centimetres scale. Double-click a row "
+            "that also gives the pixels-to-centimeters scale. Double-click a row "
             "or use Draw Arena…. Videos shot on the same rig can share one: draw "
             "it once, then 'Copy Arena to Selected' and check each copy.",
         ),
@@ -338,7 +338,7 @@ def session_review_steps() -> list[TourStep]:
         TourStep(
             "ethogram",
             "3 · Select a range",
-            "Behaviour and hardware as tracks under one playhead. Click the ruler "
+            "Behavior and hardware as tracks under one playhead. Click the ruler "
             "to scrub, click a track to move the playhead, and drag across the "
             "tracks to select a range — every number in the inspector is "
             "computed over it. ⌘-scroll zooms.",
@@ -406,7 +406,7 @@ class Tour(QObject):
         self._steps = steps if steps is not None else golden_path_steps()
         self._settings = settings if settings is not None else QSettings()
         # Which walkthrough this is, for the "seen it" flag. Each tool keeps its
-        # own: finishing the behaviour walkthrough must not mark the main tour
+        # own: finishing the behavior walkthrough must not mark the main tour
         # done and rob someone of the walkthrough they have never seen.
         self._complete_key = complete_key
         self._index = 0
@@ -468,7 +468,7 @@ class Tour(QObject):
         Run, Tools) are a bare stack, and so are the Experiment tab's
         sections. Without this the walkthrough opened on the landing page and
         every single one of its targets was on a page that was not showing --
-        measured, all seven -- so each step rendered as a centred caption with
+        measured, all seven -- so each step rendered as a centered caption with
         nothing highlighted, which is a tour of nothing.
         """
         node = widget

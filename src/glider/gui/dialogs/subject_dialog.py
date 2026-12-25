@@ -146,7 +146,7 @@ class SubjectDialog(QDialog):
         """An editable combo offering ``list_name``, starting on nothing chosen.
 
         The leading blank matters: without it the combo would open showing the
-        lab's first group and every new animal would silently be labelled with
+        lab's first group and every new animal would silently be labeled with
         it.
         """
         combo = QComboBox()

@@ -15,19 +15,19 @@ with its dirty marker, the run-state pill, a spacer, one dot per device, the
 Five decisions carry meaning rather than convenience:
 
 * **A device carries its name, not just a dot.** The dot is 8 px. Anyone who has
-  to act on a red one at 3 a.m. needs to know *which* board, and a colour alone
+  to act on a red one at 3 a.m. needs to know *which* board, and a color alone
   cannot say that. The name is what makes the alarm actionable.
 
-* **An unrecognised device state is ``unknown``, never ``ok``.** States arrive
+* **An unrecognized device state is ``unknown``, never ``ok``.** States arrive
   from drivers, so the vocabulary can widen without this file changing. Painting
-  a word nobody recognises the same green as a working board is the one
-  behaviour that would make this widget actively harmful, so unfamiliar states
+  a word nobody recognizes the same green as a working board is the one
+  behavior that would make this widget actively harmful, so unfamiliar states
   go neutral and keep their raw text in the tooltip. A caller that *has* mapped
   its own vocabulary onto these four passes the raw text alongside the state,
   so the same promise holds for it: ``warn`` cannot tell a handshake in flight
   from a board that has already dropped mid-recording, and the tooltip must.
 
-* **An unrecognised *run* state raises.** The asymmetry is deliberate. Device
+* **An unrecognized *run* state raises.** The asymmetry is deliberate. Device
   states come from hardware and the outside world gets the benefit of the doubt;
   run state comes from our own code, and a pill quietly stuck on "Idle" through
   a recording is precisely the failure this widget exists to prevent.
@@ -41,28 +41,28 @@ Five decisions carry meaning rather than convenience:
   icon rather than a character. All three used to be bunched at the far left,
   which put the right panel's button the width of a monitor away from the
   right panel. The glyph was ``▌``/``▐``, half-block characters that are
-  absent from many fonts and read as a rendering artefact where they are
+  absent from many fonts and read as a rendering artifact where they are
   present; an arrow replaced those, and this icon replaces the arrow -- a
   small rounded window with a bar on the side the panel actually lives on,
   filled while the panel is open and hollow (an outline and a divider, no
   fill) while it is collapsed. It is a map of the layout rather than a
   direction to press, so the state is legible from the shape and not only
   from the fill, and it still depends on no font: :class:`_PanelToggle`
-  paints it itself, reading its colour from the widget's own palette rather
+  paints it itself, reading its color from the widget's own palette rather
   than from anything named in this file.
 
-**No colour is set from Python here.** Every part carries an ``objectName`` --
+**No color is set from Python here.** Every part carries an ``objectName`` --
 and, where it varies, a dynamic ``state`` property -- and ``desktop.qss`` owns
-the rest. A widget-level ``setStyleSheet`` out-prioritises the application
+the rest. A widget-level ``setStyleSheet`` out-prioritizes the application
 stylesheet, so one stray call would make that widget the single thing in the
 shell the theme cannot reach. Qt resolves property selectors at polish time
 rather than when the property is set, so
 :func:`glider.gui.styles.restyle` re-polishes anything whose ``state``
-changed; without it the pill keeps the colour it opened with while reporting
+changed; without it the pill keeps the color it opened with while reporting
 the right property. The toggle's icon keeps the same promise a different way:
-it is painted, not stencilled from a file, and every paint reads
-``self.palette()`` fresh rather than a colour captured once -- the same
-reason the arrow it replaced never needed a colour of its own.
+it is painted, not stenciled from a file, and every paint reads
+``self.palette()`` fresh rather than a color captured once -- the same
+reason the arrow it replaced never needed a color of its own.
 
 **Touch mode is a reversible flag, off by default.** On the Pi (480 px wide, no
 menu bar, no title bar) the strip is the first row of the header, beside a gear
@@ -150,7 +150,7 @@ DEVICE_STATES = ("ok", "warn", "error", "unknown")
 _UNNAMED = "Untitled"
 
 #: The dirty marker. Its own label rather than part of the name, so the
-#: stylesheet can grey it without greying the name and so a caller reading the
+#: stylesheet can gray it without graying the name and so a caller reading the
 #: name back gets the name.
 _DIRTY_MARK = "— edited"
 
@@ -183,7 +183,7 @@ def _fit_aspect(box: QRectF, ratio: float) -> QRectF:
 
     The glyph keeps its own proportions regardless of the box the button
     hands it -- a slightly wider icon size or a slightly taller one both
-    still draw the same shape, just centred differently within what they
+    still draw the same shape, just centered differently within what they
     were given.
     """
     if box.width() / box.height() > ratio:
@@ -204,12 +204,12 @@ class _SidebarGlyphEngine(QIconEngine):
     fixed-resolution pixmap stretched to a fractional device pixel ratio is
     exactly the kind of icon that smears.
 
-    Its colour is read from *widget*'s palette at paint time rather than
+    Its color is read from *widget*'s palette at paint time rather than
     stored on the engine. ``desktop.qss`` sets ``color`` on
     ``QToolButton#statusStripToggle`` and Qt resolves that into the widget's
     palette at polish time; reading it live, on every paint, is what lets this
     icon follow a re-theme the same way the arrow it replaces always did,
-    without this file naming a colour of its own.
+    without this file naming a color of its own.
     """
 
     #: The glyph's own width:height ratio. Independent of the button's actual
@@ -237,7 +237,7 @@ class _SidebarGlyphEngine(QIconEngine):
         return _SidebarGlyphEngine(self._widget, self._on_the_left, self._filled)
 
     def pixmap(self, size: QSize, mode: QIcon.Mode, state: QIcon.State) -> QPixmap:
-        # QIconEngine's own default pixmap() is documented to rasterise onto a
+        # QIconEngine's own default pixmap() is documented to rasterize onto a
         # transparent buffer by calling paint(), but on this Qt build it hands
         # back a fully opaque pixmap instead: two engines that genuinely paint
         # different shapes both come back as one solid block, indistinguishable

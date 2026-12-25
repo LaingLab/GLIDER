@@ -99,7 +99,7 @@ class TestHeadline:
         assert head.is_trustworthy
 
     def test_no_holdout_falls_back_to_train_accuracy_and_says_so(self):
-        """The most misleading number this pipeline can print must be labelled."""
+        """The most misleading number this pipeline can print must be labeled."""
         run = TrainingRun.from_summary(
             _summary(
                 split_strategy="no_holdout",

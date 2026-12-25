@@ -3,7 +3,7 @@
 These tests own the contract that a plugin author gets what the entry-point
 syntax appears to promise. They are deliberately free of Qt and of the real
 plugin discovery machinery: a PluginInfo is constructed directly, because the
-behaviour under test is what `load_plugin` does with one, not how one is found.
+behavior under test is what `load_plugin` does with one, not how one is found.
 """
 
 import sys
@@ -96,7 +96,7 @@ async def test_a_device_class_lands_in_the_device_registry(fake_module):
 
 
 async def test_the_class_is_registered_not_instantiated(fake_module):
-    """The old behaviour called the attribute. Registering the *class* is the
+    """The old behavior called the attribute. Registering the *class* is the
     whole point, so assert on identity rather than on truthiness."""
     manager = PluginManager()
     info = PluginInfo(name="fakeboard", entry_point="fake_plugin_mod:Board", plugin_type="driver")
@@ -207,6 +207,6 @@ async def test_a_directory_plugin_without_setup_still_loads(tmp_path, restore_sy
     info = discovered[0]
     assert await _load(manager, info) is True, info.error
     assert HardwareManager._driver_registry["dirboard"].__name__ == "Board"
-    # Asserted last so that a regression fails on the behaviour above rather
+    # Asserted last so that a regression fails on the behavior above rather
     # than on this, which is only the mechanism.
     assert ":" not in info.entry_point

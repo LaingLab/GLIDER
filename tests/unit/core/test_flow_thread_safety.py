@@ -73,7 +73,7 @@ async def test_sync_call_falls_back_when_the_flow_loop_is_wedged(fl, monkeypatch
     finally:
         release.set()
     await asyncio.sleep(0.05)
-    assert len(c.threads) == 1, "the cancelled hop must not run as well"
+    assert len(c.threads) == 1, "the canceled hop must not run as well"
 
 
 async def test_sync_call_passes_through_without_a_flow_loop():

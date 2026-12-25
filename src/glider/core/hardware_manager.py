@@ -702,7 +702,7 @@ class HardwareManager:
         Synchronous because File > New/Open call it from Qt slots, so the
         release -- safe state for each device, then disconnect -- runs as a
         background task. Without it the old serial/telemetrix handles stayed
-        open with outputs energised, and the next file's board could not open
+        open with outputs energized, and the next file's board could not open
         the same port.
         """
         live_boards = [b for b in self._boards.values() if b.is_connected]
@@ -918,7 +918,7 @@ class HardwareManager:
         try:
             await task
         except asyncio.CancelledError:
-            pass  # expected: we just cancelled it
+            pass  # expected: we just canceled it
 
     async def shutdown(self) -> None:
         """Shutdown the hardware manager."""

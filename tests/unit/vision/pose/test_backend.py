@@ -123,7 +123,7 @@ def _spec(**kw):
     return PoseModelSpec(**base)
 
 
-def test_nchw_rgb_normalised_output_shape_and_range():
+def test_nchw_rgb_normalized_output_shape_and_range():
     frame = np.full((64, 48, 3), 255, np.uint8)
     tensor, scale = preprocess_frame(frame, _spec(input_layout="NCHW"))
     assert tensor.shape == (1, 3, 64, 48)
@@ -160,7 +160,7 @@ def test_pad_is_a_noop_when_already_aligned():
     assert tensor.shape == (1, 3, 32, 32)
 
 
-def test_mean_std_normalisation_is_applied():
+def test_mean_std_normalization_is_applied():
     frame = np.full((8, 8, 3), 255, np.uint8)
     spec = _spec(mean=(0.5, 0.5, 0.5), std=(0.5, 0.5, 0.5))
     tensor, _ = preprocess_frame(frame, spec)
@@ -240,13 +240,13 @@ def test_sleap_single_output_uses_the_confmap_decoder():
     assert xy[0] == pytest.approx([12.0, 16.0])
 
 
-def test_dlc_without_locref_keeps_the_cell_centre_convention():
+def test_dlc_without_locref_keeps_the_cell_center_convention():
     """A DLC model trained without a locref head writes locref_stdev: null. It
-    is still DeepLabCut: cell centres (+ stride/2), no integral refinement --
+    is still DeepLabCut: cell centers (+ stride/2), no integral refinement --
     not SLEAP's convention, which shifts every keypoint by half a cell."""
     heat = np.zeros((1, 1, 16, 16), np.float32)
     heat[0, 0, 8, 6] = 1.0
-    heat[0, 0, 8, 7] = 0.5  # SLEAP's centroid would pull x towards this
+    heat[0, 0, 8, 7] = 0.5  # SLEAP's centroid would pull x toward this
     spec = _spec(kind="dlc", keypoint_names=["a"], output_stride=4.0, locref_stdev=None)
     backend = OnnxPoseBackend(_FakeSession([heat]), spec)
     xy, _ = backend.predict(np.zeros((64, 64, 3), np.uint8))
@@ -425,7 +425,7 @@ def test_keypoints_map_back_to_source_pixels(tmp_path):
     frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
     _tensor, scale = preprocess_frame(frame, spec, fit_to=(320, 560))
 
-    # A detection at the centre of the fitted image is the centre of the source.
+    # A detection at the center of the fitted image is the center of the source.
     network_xy = np.array([[1920 * scale / 2, 1080 * scale / 2]])
     source_xy = network_xy / scale
     assert source_xy[0] == pytest.approx([960.0, 540.0], abs=1.0)
@@ -446,7 +446,7 @@ def test_fitting_composes_with_the_specs_own_scaling(tmp_path):
     assert scale == pytest.approx(0.5)
 
 
-def test_no_fit_target_leaves_the_old_behaviour_alone(tmp_path):
+def test_no_fit_target_leaves_the_old_behavior_alone(tmp_path):
     """A dynamic-input model must keep padding to stride, not be resized."""
     from glider.vision.pose.backend import preprocess_frame
 

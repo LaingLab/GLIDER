@@ -103,7 +103,7 @@ def find_recordings(root: str) -> dict[str, Any]:
 
 
 def _state_time(intervals: pd.DataFrame) -> list[dict[str, Any]]:
-    """Time per behavioural state, per tracked object, over the flow.
+    """Time per behavioral state, per tracked object, over the flow.
 
     ``object_id`` is None on the rows of one animal joined across its tracks.
     """
@@ -126,7 +126,7 @@ def _state_time(intervals: pd.DataFrame) -> list[dict[str, Any]]:
 
 
 def session_summary(path: str) -> dict[str, Any]:
-    """What a recording holds: duration, frame rate, time in each behavioural state,
+    """What a recording holds: duration, frame rate, time in each behavioral state,
     zones, event sources.
 
     Call this first; it names the values the other analysis tools accept, and its
@@ -197,7 +197,7 @@ def _state_totals(intervals: pd.DataFrame) -> list[dict[str, Any]]:
 def ethogram(
     path: str, object_id: int | None = None, kind: str = "intervals", out_csv: str | None = None
 ) -> dict[str, Any]:
-    """Behavioural states over the flow, with per-state time, %, bout count and length.
+    """Behavioral states over the flow, with per-state time, %, bout count and length.
 
     A tracking gap ends a bout; it is not counted as time in any state.
 

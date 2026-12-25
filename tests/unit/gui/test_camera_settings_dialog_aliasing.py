@@ -34,7 +34,7 @@ from glider.vision.cv_processor import CVProcessor, CVSettings, DetectionBackend
 class _FakeDialog:
     """Stands in for CameraSettingsDialog's aliasing contract.
 
-    Deliberately mirrors the real class's two load-bearing behaviours rather
+    Deliberately mirrors the real class's two load-bearing behaviors rather
     than importing it: it keeps the exact object it was handed
     (camera_settings_dialog.py:66), mutates that object's fields in place
     (~:1240), and hands the same object back (:1270). Instantiating the real

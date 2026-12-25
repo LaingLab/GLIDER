@@ -55,7 +55,7 @@ class DelayNode(ExecNode):
     input was *scheduled* for, not from when it happened to arrive: in
     ``Loop -> Maimu -> Delay 10 s`` the BLE write takes ~130 ms, and counting
     from its return added that to every iteration (101.34 s for a 100 s run).
-    "End of previous step" restores the old behaviour, for a delay that is a
+    "End of previous step" restores the old behavior, for a delay that is a
     minimum gap after an action really finished -- a valve's settle time.
 
     If the input arrives later than the whole duration -- the upstream step
@@ -241,7 +241,7 @@ class TimerNode(ExecNode):
             try:
                 await self._timer_task
             except asyncio.CancelledError:
-                pass  # expected: we just cancelled it
+                pass  # expected: we just canceled it
             self._timer_task = None
 
     async def pause(self) -> None:
@@ -269,7 +269,7 @@ class TimerNode(ExecNode):
         """Tick at fixed points on the flow clock: start + k * interval.
 
         A tick whose downstream runs longer than the interval does not cause
-        a burst of catch-up ticks afterwards: the schedule restarts from now.
+        a burst of catch-up ticks afterward: the schedule restarts from now.
         """
         next_tick = flow_clock.scheduled_or_now()
         while True:

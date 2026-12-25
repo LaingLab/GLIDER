@@ -54,7 +54,7 @@ def test_window_defaults_project_dir_from_config(qtbot):
 
 
 def test_speed_axis_is_off_by_default(qtbot):
-    """Pre-existing behaviour: no speed column unless asked for."""
+    """Pre-existing behavior: no speed column unless asked for."""
     from glider.gui.behavior.window import ApplyTab
 
     tab = ApplyTab()
@@ -80,7 +80,7 @@ def test_absolute_mode_carries_cm_per_second_and_the_calibration(qtbot, tmp_path
     assert "freeze_pct" not in opts
 
 
-def test_thresholds_are_entered_in_centimetres_not_pixels(qtbot):
+def test_thresholds_are_entered_in_centimeters_not_pixels(qtbot):
     # px/frame means nothing physical and shifts with camera height.
     from glider.gui.behavior.window import ApplyTab
 
@@ -636,11 +636,11 @@ def test_annotate_still_reports_genuinely_missing_pose_data(qtbot, tmp_path, mon
 
 
 # --------------------------------------------------------------------------
-# Annotate tab: reviewing what is already labelled, and asking for more clips
+# Annotate tab: reviewing what is already labeled, and asking for more clips
 #
 # The tab used to hardcode `n_clips_total=max(50, len(videos))` and had no way
 # to reach existing annotations at all. Pointed at a 30-video cohort with 2,352
-# saved zones it opened a queue of 50 freshly-sampled clips, so the labelling
+# saved zones it opened a queue of 50 freshly-sampled clips, so the labeling
 # work already on disk was invisible.
 # --------------------------------------------------------------------------
 
@@ -673,7 +673,7 @@ def _launch_annotate(qtbot, tmp_path, monkeypatch, configure=None, review=False)
         captured["sessions"] = list(sessions)
         captured["n_clips_total"] = n_clips_total
         captured["exclude_zones_by_session"] = kw.get("exclude_zones_by_session")
-        # Real ProposedClips, not an empty list: the queue cache serialises
+        # Real ProposedClips, not an empty list: the queue cache serializes
         # them, so a stub returning nothing would let an empty queue pass.
         from glider.gui.behavior.annotator.sampler import ProposedClip
 
@@ -777,7 +777,7 @@ def test_review_mode_loads_every_saved_zone(qtbot, tmp_path, monkeypatch):
     }
 
 
-def test_review_mode_says_so_when_nothing_is_labelled_yet(qtbot, tmp_path, monkeypatch):
+def test_review_mode_says_so_when_nothing_is_labeled_yet(qtbot, tmp_path, monkeypatch):
     """An empty review window looks identical to a broken one. Say which it is."""
     _pose_batch_output(tmp_path, "session01")
 
@@ -788,19 +788,19 @@ def test_review_mode_says_so_when_nothing_is_labelled_yet(qtbot, tmp_path, monke
     assert "no annotations" in warnings_shown[0].lower()
 
 
-def test_skipping_labelled_regions_passes_the_saved_zones(qtbot, tmp_path, monkeypatch):
-    """Continuing a cohort must not re-propose frames already labelled."""
+def test_skipping_labeled_regions_passes_the_saved_zones(qtbot, tmp_path, monkeypatch):
+    """Continuing a cohort must not re-propose frames already labeled."""
     _pose_batch_output(tmp_path, "session01")
     _saved_zones(tmp_path, "session01", [(0, 10), (20, 30)])
 
     captured, _ = _launch_annotate(
-        qtbot, tmp_path, monkeypatch, configure=lambda t: t._skip_labelled_check.setChecked(True)
+        qtbot, tmp_path, monkeypatch, configure=lambda t: t._skip_labeled_check.setChecked(True)
     )
 
     assert captured["exclude_zones_by_session"] == [[(0, 10), (20, 30)]]
 
 
-def test_not_skipping_labelled_regions_excludes_nothing(qtbot, tmp_path, monkeypatch):
+def test_not_skipping_labeled_regions_excludes_nothing(qtbot, tmp_path, monkeypatch):
     _pose_batch_output(tmp_path, "session01")
     _saved_zones(tmp_path, "session01", [(0, 10)])
 
@@ -874,7 +874,7 @@ def test_annotate_loads_and_forwards_a_cohort_threshold_file(qtbot, tmp_path, mo
     assert (cohort.freeze, cohort.dart, cohort.unit) == (0.5, 27.7, "cm/s")
 
 
-def test_a_broken_cohort_file_warns_and_does_not_block_labelling(qtbot, tmp_path, monkeypatch):
+def test_a_broken_cohort_file_warns_and_does_not_block_labeling(qtbot, tmp_path, monkeypatch):
     """A bad threshold file costs you the lines, not the session."""
     _pose_batch_output(tmp_path, "session01")
     bad = tmp_path / "cohort_speed.json"
@@ -1059,8 +1059,8 @@ def test_every_animal_reaches_the_annotator_for_the_overlay(qtbot, tmp_path, mon
 
 def test_render_more_keeps_the_pass_on_its_subject(qtbot, tmp_path, monkeypatch):
     """The sidebar's "render more" button used to route through
-    propose_clips_multi, which always returns individual=0: a labeller
-    mid-pass on animal 1 pressed it and was silently labelling animal 0.
+    propose_clips_multi, which always returns individual=0: a labeler
+    mid-pass on animal 1 pressed it and was silently labeling animal 0.
 
     The subject is derived from the queue, so Launch and Resume behave the
     same -- Resume never asks for one and its sessions list holds slot 0's
@@ -1128,10 +1128,10 @@ def test_declining_the_animal_prompt_launches_nothing(qtbot, tmp_path, monkeypat
     assert "for_animal_kwargs" not in captured
 
 
-def test_skip_labelled_filters_to_the_chosen_animal(qtbot, tmp_path, monkeypatch):
+def test_skip_labeled_filters_to_the_chosen_animal(qtbot, tmp_path, monkeypatch):
     """The shared annotations file holds every animal's zones. Excluding
     another animal's zones from this animal's sampling would treat frames
-    that are still unlabelled for THIS pass as already done."""
+    that are still unlabeled for THIS pass as already done."""
     from glider.analysis.behavior.annotations import AnnotationStore, BehaviorZone
     from glider.gui.behavior.window import _annotations_beside
 
@@ -1146,7 +1146,7 @@ def test_skip_labelled_filters_to_the_chosen_animal(qtbot, tmp_path, monkeypatch
         tmp_path,
         monkeypatch,
         subject=1,
-        configure=lambda t: t._skip_labelled_check.setChecked(True),
+        configure=lambda t: t._skip_labeled_check.setChecked(True),
     )
 
     assert captured["for_animal_kwargs"]["exclude_zones"] == [(20, 30)]
@@ -1446,7 +1446,7 @@ def test_declining_the_fallback_adds_nothing(qtbot, tmp_path, monkeypatch):
     assert tab._sessions == []
 
 
-def test_cancelling_the_dialog_adds_nothing(qtbot, tmp_path, monkeypatch):
+def test_canceling_the_dialog_adds_nothing(qtbot, tmp_path, monkeypatch):
     tab, notes = _train_tab(qtbot, monkeypatch, [])
     tab._on_add_session()
 
@@ -2032,7 +2032,7 @@ def test_window_hint_reports_the_duration(qtbot, tmp_path, monkeypatch):
 #
 # app.run() (the CLI path) writes .annotate_queue.json and reuses it on the
 # next launch. The GUI Annotate tab never touched ResumeCache, so sampling 250
-# clips and labelling 40 of them threw the other 210 away: only the labelled
+# clips and labeling 40 of them threw the other 210 away: only the labeled
 # ones reached the annotations CSV, and the queue itself was never recorded.
 # --------------------------------------------------------------------------
 
@@ -2051,7 +2051,7 @@ def test_sampling_writes_the_queue_to_the_videos_folder(qtbot, tmp_path, monkeyp
     assert _queue_file(tmp_path).exists(), "the sampled queue was not recorded"
 
 
-def test_the_saved_queue_holds_every_clip_not_just_labelled_ones(qtbot, tmp_path, monkeypatch):
+def test_the_saved_queue_holds_every_clip_not_just_labeled_ones(qtbot, tmp_path, monkeypatch):
     import json
 
     _pose_batch_output(tmp_path, "session01")
@@ -2102,7 +2102,7 @@ def test_review_mode_writes_no_queue(qtbot, tmp_path, monkeypatch):
     assert not _queue_file(tmp_path).exists()
 
 
-def test_an_unwritable_folder_does_not_stop_labelling(qtbot, tmp_path, monkeypatch):
+def test_an_unwritable_folder_does_not_stop_labeling(qtbot, tmp_path, monkeypatch):
     """The cache is a convenience. Losing it must not cost the session."""
     from glider.gui.behavior.annotator import resume_cache as rc_mod
 
@@ -2171,7 +2171,7 @@ def test_a_second_launch_says_it_resumed(qtbot, tmp_path, monkeypatch):
     assert "resumed" in captured["tab"]._queue_status.lower()
 
 
-def test_the_status_counts_how_many_clips_are_already_labelled(qtbot, tmp_path, monkeypatch):
+def test_the_status_counts_how_many_clips_are_already_labeled(qtbot, tmp_path, monkeypatch):
     """On a 250-clip job across sessions this is the number that matters."""
     _pose_batch_output(tmp_path, "session01")
     # The fake sampler lays clips at 95+10i .. 105+10i; cover the first two.
@@ -2182,7 +2182,7 @@ def test_the_status_counts_how_many_clips_are_already_labelled(qtbot, tmp_path, 
     )
 
     assert "2" in captured["tab"]._queue_status
-    assert "labelled" in captured["tab"]._queue_status.lower()
+    assert "labeled" in captured["tab"]._queue_status.lower()
 
 
 def test_the_status_reaches_the_status_bar_not_just_an_attribute(qtbot, tmp_path, monkeypatch):
@@ -2204,7 +2204,7 @@ def test_review_mode_reports_the_zones_it_loaded(qtbot, tmp_path, monkeypatch):
 
 
 # --------------------------------------------------------------------------
-# Resume labelling: the saved queue AND everything already labelled
+# Resume labeling: the saved queue AND everything already labeled
 # --------------------------------------------------------------------------
 
 
@@ -2271,14 +2271,14 @@ def test_resume_ignores_the_sampling_settings(qtbot, tmp_path, monkeypatch):
 
     def different_settings(tab):
         tab._clip_count.setValue(250)
-        tab._skip_labelled_check.setChecked(True)
+        tab._skip_labeled_check.setChecked(True)
 
     captured, _ = _resume(qtbot, tmp_path, monkeypatch, configure=different_settings)
 
     assert len(captured["annotator_kwargs"]["clips"]) == 6
 
 
-def test_resume_includes_labelled_clips_outside_the_queue(qtbot, tmp_path, monkeypatch):
+def test_resume_includes_labeled_clips_outside_the_queue(qtbot, tmp_path, monkeypatch):
     """Zones from 'render more' or an earlier queue must not vanish."""
     _pose_batch_output(tmp_path, "session01")
     _launch_annotate(qtbot, tmp_path, monkeypatch, configure=lambda t: t._clip_count.setValue(3))
@@ -2292,7 +2292,7 @@ def test_resume_includes_labelled_clips_outside_the_queue(qtbot, tmp_path, monke
     assert any(c.start_frame == 900 for c in clips)
 
 
-def test_resume_does_not_show_a_labelled_clip_twice(qtbot, tmp_path, monkeypatch):
+def test_resume_does_not_show_a_labeled_clip_twice(qtbot, tmp_path, monkeypatch):
     """A zone overlapping a queued clip is already covered by it."""
     _pose_batch_output(tmp_path, "session01")
     _launch_annotate(qtbot, tmp_path, monkeypatch, configure=lambda t: t._clip_count.setValue(3))
@@ -2304,7 +2304,7 @@ def test_resume_does_not_show_a_labelled_clip_twice(qtbot, tmp_path, monkeypatch
 
 
 def test_resume_works_from_annotations_alone(qtbot, tmp_path, monkeypatch):
-    """No queue saved, but labelled work exists — resume should still open it."""
+    """No queue saved, but labeled work exists — resume should still open it."""
     _pose_batch_output(tmp_path, "session01")
     _saved_zones(tmp_path, "session01", [(0, 10), (20, 30)])
 
@@ -2363,7 +2363,7 @@ def test_resume_reports_what_it_opened(qtbot, tmp_path, monkeypatch):
 
     status = captured["tab"]._queue_status.lower()
     assert "resumed" in status
-    assert "1 already labelled" in status
+    assert "1 already labeled" in status
 
 
 def test_cohort_mode_sends_only_the_cohort_file(qtbot, tmp_path):
@@ -2548,7 +2548,7 @@ def test_clearing_the_model_returns_to_a_speed_only_run(qtbot, tmp_path):
     assert "freezing" in tab._model_label.text()
 
 
-def test_an_unscored_behaviour_sends_no_threshold(qtbot):
+def test_an_unscored_behavior_sends_no_threshold(qtbot):
     from glider.gui.behavior.window import ApplyTab
 
     tab = ApplyTab()
@@ -2561,7 +2561,7 @@ def test_an_unscored_behaviour_sends_no_threshold(qtbot):
     assert "dart_min_s" not in opts
 
 
-def test_the_threshold_for_an_unscored_behaviour_is_hidden(qtbot):
+def test_the_threshold_for_an_unscored_behavior_is_hidden(qtbot):
     """A setting with no meaning invites tuning that changes nothing."""
     from glider.gui.behavior.window import ApplyTab
 
@@ -2683,10 +2683,10 @@ def test_primary_button_offers_resume_when_labels_exist(qtbot, tmp_path, monkeyp
     from glider.gui.behavior import window as win_mod
 
     fresh = tmp_path / "fresh"
-    labelled = tmp_path / "labelled"
+    labeled = tmp_path / "labeled"
     fresh.mkdir()
-    labelled.mkdir()
-    (labelled / "session01_annotations.csv").write_text("behavior,start_frame,end_frame\n")
+    labeled.mkdir()
+    (labeled / "session01_annotations.csv").write_text("behavior,start_frame,end_frame\n")
 
     tab = win_mod.AnnotateTab(tmp_path / "project")
     qtbot.addWidget(tab)
@@ -2695,17 +2695,17 @@ def test_primary_button_offers_resume_when_labels_exist(qtbot, tmp_path, monkeyp
 
     tab._set_videos_dir(fresh)
     assert footer.primary.text() == "Label Clips"
-    assert menu_texts() == ["Resume Labelling", "Review saved annotations"]
+    assert menu_texts() == ["Resume Labeling", "Review saved annotations"]
 
-    tab._set_videos_dir(labelled)
-    assert footer.primary.text() == "Resume Labelling"
+    tab._set_videos_dir(labeled)
+    assert footer.primary.text() == "Resume Labeling"
     assert menu_texts() == ["Label Clips", "Review saved annotations"]
 
     # The pose folder is where annotations live, so it decides too.
     tab._set_videos_dir(fresh)
     assert footer.primary.text() == "Label Clips"
-    tab._set_poses_dir(labelled)
-    assert footer.primary.text() == "Resume Labelling"
+    tab._set_poses_dir(labeled)
+    assert footer.primary.text() == "Resume Labeling"
 
     calls: list[str] = []
     monkeypatch.setattr(tab, "_on_resume", lambda: calls.append("resume"))
@@ -2729,7 +2729,7 @@ def test_annotate_footer_names_the_missing_folder(qtbot, tmp_path):
 
 
 def test_annotate_footer_names_a_missing_pose_set(qtbot, tmp_path):
-    """Videos with no pose CSVs block labelling, so the footer says so up front."""
+    """Videos with no pose CSVs block labeling, so the footer says so up front."""
     from glider.gui.behavior import window as win_mod
 
     tab = win_mod.AnnotateTab(tmp_path)
@@ -2749,7 +2749,7 @@ def test_annotate_options_hold_rare_settings(qtbot, tmp_path):
     qtbot.addWidget(tab)
     popup = tab._options
 
-    for rare in (tab._skip_labelled_check, tab._speed_check, tab._cohort_label):
+    for rare in (tab._skip_labeled_check, tab._speed_check, tab._cohort_label):
         assert popup.isAncestorOf(rare)
     # Clips to sample is what Label Clips uses, so it stays on the step.
     assert not popup.isAncestorOf(tab._clip_count)
@@ -2763,9 +2763,9 @@ def test_annotate_options_hold_rare_settings(qtbot, tmp_path):
 
     # Hidden state is named under the inputs.
     assert tab._summary.text() == ""
-    tab._skip_labelled_check.setChecked(True)
+    tab._skip_labeled_check.setChecked(True)
     tab._speed_check.setChecked(False)
-    assert "skip labelled" in tab._summary.text().lower()
+    assert "skip labeled" in tab._summary.text().lower()
     assert "speed trace off" in tab._summary.text().lower()
 
 
@@ -2803,7 +2803,7 @@ def test_train_options_hold_classifier_controls(qtbot):
     assert tab._footer.primary is tab._fit_btn
     assert tab._fit_btn.text() == "Fit Model"
 
-    # LightGBM settings… is hidden, not greyed, for a Random forest.
+    # LightGBM settings… is hidden, not grayed, for a Random forest.
     tab._classifier_combo.setCurrentText("Random forest")
     assert tab._advanced_btn.isHidden()
     tab._classifier_combo.setCurrentText("LightGBM")
@@ -2903,7 +2903,7 @@ def test_fit_menu_cross_validates(qtbot, tmp_path, monkeypatch):
     tab._fit_btn.click()
     assert fits == [True, True]
 
-    # Cancelling the folds prompt runs nothing.
+    # Canceling the folds prompt runs nothing.
     monkeypatch.setattr(win_mod.QInputDialog, "getInt", staticmethod(lambda *a, **k: (0, False)))
     actions["Cross-validate, then fit…"].trigger()
     assert len(runs) == 2

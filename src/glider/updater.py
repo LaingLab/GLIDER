@@ -24,7 +24,7 @@ Design invariants
   unit-testable without a :class:`QApplication`. The Qt plumbing lives in
   :class:`UpdateChecker` and is exercised via ``pytest-qt``.
 * Persistent "skip this version" state is stored in :class:`QSettings` under the
-  organisation set in ``__main__.py`` (``LaingLab / GLIDER``) — matching where
+  organization set in ``__main__.py`` (``LaingLab / GLIDER``) — matching where
   every other user preference lives. Key: ``updater/skipped_version``.
 * The GitHub owner/repo is defined in one place (:data:`OWNER` / :data:`REPO`)
   so a future fork or move is a one-line edit.
@@ -94,7 +94,7 @@ def parse_version(v: str) -> version.Version:
     """Parse a version string, tolerant of a leading ``v`` or ``V``.
 
     GitHub release tags conventionally look like ``v1.2.3``; our in-code
-    version is ``1.2.3``. Normalising both sides lets comparisons Just Work.
+    version is ``1.2.3``. Normalizing both sides lets comparisons Just Work.
     """
     return version.parse(v.lstrip("vV").strip())
 
@@ -336,7 +336,7 @@ class UpdateChecker(QObject):
         super().__init__(parent)
         self._parent_widget = parent
         self._current_version = current_version or __version__
-        # Injecting QSettings keeps tests free of the global organisation/app
+        # Injecting QSettings keeps tests free of the global organization/app
         # name state set up by QApplication.
         self._settings = settings if settings is not None else QSettings()
         self._thread: _UpdateFetcher | None = None
@@ -403,7 +403,7 @@ class UpdateChecker(QObject):
                 )
             return
 
-        # Newer version exists. In silent (startup) mode, honour the
+        # Newer version exists. In silent (startup) mode, honor the
         # "don't ask again for this specific tag" preference. The manual
         # Help → Check for Updates path always shows the prompt so the user
         # can un-snooze by choosing "Later" or "Download".

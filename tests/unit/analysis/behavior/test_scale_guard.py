@@ -32,10 +32,10 @@ def _pose(n=200, scale=1.0, seed=0):
     and the check would fire on the very data it was trained on.
     """
     rng = np.random.default_rng(seed)
-    centre = np.stack([200 + 40 * np.sin(np.arange(n) / 9), 150 + np.zeros(n)], axis=1)
+    center = np.stack([200 + 40 * np.sin(np.arange(n) / 9), 150 + np.zeros(n)], axis=1)
     stretch = 1.0 + 0.35 * np.sin(np.arange(n) / 5.0)  # posture, frame by frame
     offsets = np.array([[0, -35], [-8, -25], [8, -25], [0, 0], [0, 35]], dtype=float) * scale
-    xy = centre[:, None, :] + offsets[None] * stretch[:, None, None]
+    xy = center[:, None, :] + offsets[None] * stretch[:, None, None]
     xy = xy + rng.normal(0, 0.4, size=(n, len(KP), 2))
     return PoseData(xy=xy, confidence=np.ones((n, len(KP))), keypoint_names=KP, fps=30.0)
 

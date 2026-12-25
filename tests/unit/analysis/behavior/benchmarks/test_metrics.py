@@ -115,7 +115,7 @@ def test_segmental_f1_low_iou_is_false_positive():
     assert m.segmental_f1(gt, pred, CLASSES, iou_threshold=0.10) == 100.0
 
 
-def test_segmental_f1_over_segmentation_penalised():
+def test_segmental_f1_over_segmentation_penalized():
     # One true bout, predicted as three fragments: 1 TP + 2 FP -> P=1/3, R=1, F1=0.5.
     gt = seq(("Supported", 30))
     pred = seq(("Supported", 12), (BG, 1), ("Supported", 12), (BG, 1), ("Supported", 4))

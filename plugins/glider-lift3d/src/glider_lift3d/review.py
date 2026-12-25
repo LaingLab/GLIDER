@@ -29,14 +29,14 @@ from .session import GRID, LiftSession, load_session
 
 logger = logging.getLogger(__name__)
 
-# Height colour ramp (cm-like): floor-dark to rear-bright.
+# Height color ramp (cm-like): floor-dark to rear-bright.
 _RAMP = [(0.0, (40, 52, 90)), (1.5, (40, 120, 160)), (3.0, (90, 190, 140)), (6.0, (250, 220, 90))]
 MAX_Z = 8.0
 #: Spine-profile axes (cm): a long mouse's neck-to-tail run, and a high back.
 PROFILE_X_CM, PROFILE_Z_CM = 10.0, 5.0
 
 
-def _colour(z: float) -> QColor:
+def _color(z: float) -> QColor:
     z = min(max(z, _RAMP[0][0]), _RAMP[-1][0])
     for (z0, c0), (z1, c1) in zip(_RAMP, _RAMP[1:], strict=False):
         if z <= z1:
@@ -137,6 +137,9 @@ class _Controller(QObject):
         arena = self.context.arena
         if arena is not None:
             try:
+                # GLIDER releases before the rename only have the old spelling.
+                if hasattr(arena, "px_per_cm_center"):
+                    return float(arena.px_per_cm_center)
                 return float(arena.px_per_cm_centre)
             except Exception:  # noqa: BLE001
                 return None
@@ -249,7 +252,7 @@ class SurfaceView(QWidget):
         self._drag = None
 
     def _project(self, x, y, z):
-        """Grid cell coords (centred) and height (cm) -> screen offset (cm units)."""
+        """Grid cell coords (centered) and height (cm) -> screen offset (cm units)."""
         cy, sy = math.cos(self.yaw), math.sin(self.yaw)
         xr = x * cy - y * sy
         yr = x * sy + y * cy
@@ -284,7 +287,7 @@ class SurfaceView(QWidget):
         p.drawPolygon(QPolygonF(corners))
 
         # Heights at cell corners: the mean of the (up to four) cells sharing each
-        # corner, so neighbouring cells meet instead of floating as separate steps.
+        # corner, so neighboring cells meet instead of floating as separate steps.
         filled = np.where(np.isfinite(g), g, 0.0)
         count = np.isfinite(g).astype(float)
         pad_v = np.pad(filled, 1)
@@ -305,14 +308,14 @@ class SurfaceView(QWidget):
         quads.sort(key=lambda t: t[0])
         p.setPen(QPen(QColor(18, 22, 30, 90), 0.5))
         for _d, zz, pts in quads:
-            p.setBrush(_colour(zz))
+            p.setBrush(_color(zz))
             p.drawPolygon(QPolygonF(pts))
 
         if self.spine is not None and np.isfinite(self.spine).all():
             path = QPainterPath()
             for k, (gx, gy) in enumerate(self.spine):
-                # Spine points are in cell-centre coordinates (cell i centred on i);
-                # the quads above span corners i .. i + 1, so the centre is at i + 0.5.
+                # Spine points are in cell-center coordinates (cell i centered on i);
+                # the quads above span corners i .. i + 1, so the center is at i + 0.5.
                 ey, ex = gy + 0.5, gx + 0.5
                 i, j = int(np.clip(round(ey), 0, n)), int(np.clip(round(ex), 0, n))
                 q, _ = to_screen(ey, ex, float(vz[i, j]) + 0.05)
@@ -462,8 +465,8 @@ class PostureTracePanel:
         self._w.setClipToView(True)
         self._w.setDownsampling(auto=True, mode="peak")
         self.curves = {
-            key: self._w.plot([], [], pen=pg.mkPen(colour, width=1), name=label)
-            for key, label, colour in self.SERIES
+            key: self._w.plot([], [], pen=pg.mkPen(color, width=1), name=label)
+            for key, label, color in self.SERIES
         }
         self.cursor = pg.InfiniteLine(angle=90, movable=False, pen=pg.mkPen((255, 255, 255, 140)))
         self._w.addItem(self.cursor)

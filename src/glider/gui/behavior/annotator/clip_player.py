@@ -167,7 +167,7 @@ class ClipPlayer(QLabel):
         preview always shows the current trim, without re-opening the
         capture. ``end_frame`` is forced above ``start_frame``. Seeks to
         the new start when a capture is open; otherwise just records the
-        bounds (the next :meth:`set_clip` / tick will honour them).
+        bounds (the next :meth:`set_clip` / tick will honor them).
         """
         self._start_frame = max(0, int(start_frame))
         self._end_frame = max(self._start_frame + 1, int(end_frame))

@@ -18,7 +18,7 @@ from glider_vapepod import DEVICE_TYPES, NODE_TYPES
 
 @pytest.fixture(autouse=True)
 def registered_plugin(request, monkeypatch):
-    """Register the plugin's device and node, and unregister afterwards.
+    """Register the plugin's device and node, and unregister afterward.
 
     Autouse: a leaked registration would let a later test pass for the wrong
     reason. test_packaging is marked to skip this, because a hand-registered

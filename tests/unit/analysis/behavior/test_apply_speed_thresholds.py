@@ -1,6 +1,6 @@
 """Apply-time freeze/dart thresholds, expressed in mm/s.
 
-The live detector works in raw pixels per frame, so the millimetre conversion
+The live detector works in raw pixels per frame, so the millimeter conversion
 here is exact -- unlike the hybrid prior's body-length-normalized thresholds.
 """
 
@@ -207,7 +207,7 @@ class TestHybridBundleIsRejectedClearly:
         assert _load_behavior_model(path).__class__.__name__ == "BehaviorModel"
 
 
-class TestCentimetreThresholds:
+class TestCentimeterThresholds:
     def test_cm_per_second_is_ten_times_mm(self, tmp_path):
         cm = resolve_speed_thresholds(
             tmp_path / "v.mp4", freeze_cm_s=1.5, dart_cm_s=15.0, px_per_mm=4.0, fps=30.0
@@ -223,7 +223,7 @@ class TestCentimetreThresholds:
                 tmp_path / "v.mp4", freeze_cm_s=1.5, dart_mm_s=150.0, px_per_mm=4.0, fps=30.0
             )
 
-    def test_the_ordering_error_speaks_centimetres(self, tmp_path):
+    def test_the_ordering_error_speaks_centimeters(self, tmp_path):
         with pytest.raises(ValueError, match="cm/s"):
             resolve_speed_thresholds(
                 tmp_path / "v.mp4", freeze_cm_s=20.0, dart_cm_s=15.0, px_per_mm=4.0, fps=30.0
@@ -345,7 +345,7 @@ class TestMinimumBoutDuration:
         assert out["dart_min_frames"] == 1
 
 
-class TestScoringOneBehaviourOnly:
+class TestScoringOneBehaviorOnly:
     """A run may be about freezing, or about darting, and not both.
 
     The default is still both-or-neither: one threshold arriving alone is far
@@ -353,7 +353,7 @@ class TestScoringOneBehaviourOnly:
     of the axis is worse than a failed run. Saying which halves are being
     scored is what makes it a decision — and then the other half must be off
     everywhere, not merely unset, so nothing downstream can apply a stale
-    number to a behaviour nobody calibrated.
+    number to a behavior nobody calibrated.
     """
 
     def test_freezing_alone_disables_darting_in_absolute_mode(self, tmp_path):
@@ -378,13 +378,13 @@ class TestScoringOneBehaviourOnly:
         assert out["dart_threshold"] == pytest.approx(20.0)
         assert out["freeze_threshold"] == float("-inf")
 
-    def test_native_thresholds_honour_the_same_choice(self, tmp_path):
+    def test_native_thresholds_honor_the_same_choice(self, tmp_path):
         out = resolve_speed_thresholds(
             tmp_path / "v.mp4", freeze_threshold=2.0, score_darting=False
         )
         assert out == {"freeze_threshold": 2.0, "dart_threshold": float("inf")}
 
-    def test_a_missing_threshold_for_a_scored_behaviour_still_raises(self, tmp_path):
+    def test_a_missing_threshold_for_a_scored_behavior_still_raises(self, tmp_path):
         with pytest.raises(ValueError, match="both"):
             resolve_speed_thresholds(tmp_path / "v.mp4", freeze_threshold=2.0)
 

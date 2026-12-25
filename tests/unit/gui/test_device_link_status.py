@@ -65,13 +65,13 @@ def test_strip_state(state, expected):
     ],
 )
 def test_status_color_tracks_the_state(state, expected):
-    """The word and the colour move together, or a green pill reads
+    """The word and the color move together, or a green pill reads
     "Disconnected"."""
     assert link_status_color(state) == expected
 
 
 def test_an_unknown_state_is_never_green():
-    """A state nobody recognises does not get the benefit of the doubt."""
+    """A state nobody recognizes does not get the benefit of the doubt."""
     assert link_strip_state(object()) == "unknown"
     assert link_status_text(object()) == "Unknown"
     assert link_status_color(object()) == colors.TEXT_DISABLED

@@ -1,4 +1,4 @@
-"""How the catalogue is resolved, and how it says so.
+"""How the catalog is resolved, and how it says so.
 
 The resolution order exists because a lab machine may be offline, may have been
 offline for a month, or may never have been online. Which source won is not a
@@ -100,7 +100,7 @@ async def test_an_index_entry_that_is_not_an_object_is_dropped(cache_dir):
 
 
 def test_the_bundled_index_is_valid_json_and_lists_harp():
-    """A packaging guard: the shipped file is the last line of defence, so a
+    """A packaging guard: the shipped file is the last line of defense, so a
     typo in it is not something to discover at runtime on a lab machine."""
     result = PluginRegistry.load_bundled()
 
@@ -110,7 +110,7 @@ def test_the_bundled_index_is_valid_json_and_lists_harp():
 
 # --- the fetch is capped ------------------------------------------------------
 #
-# A curated catalogue is kilobytes. `response.read()` unbounded meant a
+# A curated catalog is kilobytes. `response.read()` unbounded meant a
 # misconfigured or hostile server could hand back gigabytes and the whole
 # thing was buffered before parsing. Over the cap is a failed fetch, which
 # falls through to cache/bundled like every other malformed-network case.
@@ -151,12 +151,12 @@ async def test_the_default_fetcher_still_reads_a_normal_index(tmp_path):
     assert json.loads(text)["updated"] == "2026-08-01"
 
 
-class TestTheBundledCatalogueMatchesTheRepository:
+class TestTheBundledCatalogMatchesTheRepository:
     """Every in-repo plugin must be offerable from the Plugins window.
 
     glider-sleap-nn shipped to PyPI and did not appear in the window, because
     adding a plugin means touching two places nothing connected: the `plugins/`
-    directory and this catalogue. Publishing succeeded, CI was green, and the
+    directory and this catalog. Publishing succeeded, CI was green, and the
     only symptom was a plugin nobody could find.
     """
 
@@ -183,7 +183,7 @@ class TestTheBundledCatalogueMatchesTheRepository:
             f"src/glider/plugins/index.json: {sorted(missing)}"
         )
 
-    def test_the_catalogue_names_no_plugin_that_is_not_there(self):
+    def test_the_catalog_names_no_plugin_that_is_not_there(self):
         """A stale entry offers an install that cannot work.
 
         Only entries whose homepage points into this tree are expected on disk:
@@ -195,21 +195,21 @@ class TestTheBundledCatalogueMatchesTheRepository:
             if "/tree/main/plugins/" in (entry.get("homepage") or "")
         }
         assert not (expected_here - self._in_repo()), (
-            "catalogue points at plugins/ folders that do not exist: "
+            "catalog points at plugins/ folders that do not exist: "
             f"{sorted(expected_here - self._in_repo())}"
         )
 
-    def test_catalogue_requirements_are_copied_verbatim_or_not_at_all(self):
-        """A catalogue requirement is appended to the install command as-is.
+    def test_catalog_requirements_are_copied_verbatim_or_not_at_all(self):
+        """A catalog requirement is appended to the install command as-is.
 
-        It exists for one reason (see `installer.install_command`): uv honours
+        It exists for one reason (see `installer.install_command`): uv honors
         a pre-release marker only on a *direct* requirement. So it is a
         duplicate of a line in the plugin's own pyproject, and a duplicate that
         has drifted is worse than no duplicate:
 
         * dropping an environment marker installs on a platform the plugin
           deliberately excluded -- `tensorflow-cpu` has no macOS wheel, and the
-          catalogue once asked pip for it there unconditionally;
+          catalog once asked pip for it there unconditionally;
         * keeping an old pin re-permits a version the plugin has since
           excluded, undoing from here a pin tightened over there.
 
@@ -230,6 +230,6 @@ class TestTheBundledCatalogueMatchesTheRepository:
                 package = re.split(r"[<>=!~\[]", requirement, maxsplit=1)[0].strip()
                 if package in by_package:
                     assert requirement == by_package[package], (
-                        f"{name}: the catalogue asks pip for {requirement!r} but its "
+                        f"{name}: the catalog asks pip for {requirement!r} but its "
                         f"pyproject declares {by_package[package]!r}"
                     )

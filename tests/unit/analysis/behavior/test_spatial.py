@@ -56,12 +56,12 @@ def _view(tmp_path, xs, ys, labels=None, resolution=(640, 480), fps=30.0):
     return SessionView.load(folder / "ethogram_raw.csv")
 
 
-def _centre_zone():
+def _center_zone():
     config = ZoneConfiguration()
     config.add_zone(
         Zone(
-            id="centre",
-            name="centre",
+            id="center",
+            name="center",
             shape=ZoneShape.RECTANGLE,
             vertices=[(0.25, 0.25), (0.75, 0.75)],
         )
@@ -158,18 +158,18 @@ class TestSeveralKeypoints:
     def test_the_zone_holds_the_animal_when_any_chosen_keypoint_is_inside(self, tmp_path):
         """Only the nose reaches the object; the ears and the body do not."""
         view = self._corner(tmp_path)
-        view.xy[:, 0, :] = (320.0, 240.0)  # nose inside the centre zone
+        view.xy[:, 0, :] = (320.0, 240.0)  # nose inside the center zone
         view.xy[:, 1, :] = (100.0, 100.0)
         view.xy[:, 2, :] = (100.0, 100.0)
-        frame = tracking_frame(view, _centre_zone(), point=self.HEAD)
-        assert set(frame["zone_ids"]) == {"centre"}
+        frame = tracking_frame(view, _center_zone(), point=self.HEAD)
+        assert set(frame["zone_ids"]) == {"center"}
         # The centroid, dragged out by the body, never gets there.
-        assert set(tracking_frame(view, _centre_zone())["zone_ids"]) == {""}
+        assert set(tracking_frame(view, _center_zone())["zone_ids"]) == {""}
 
     def test_the_body_inside_the_zone_does_not_count_when_the_head_is_out(self, tmp_path):
-        view = _view(tmp_path, [320] * 5, [240] * 5)  # every point at the centre
+        view = _view(tmp_path, [320] * 5, [240] * 5)  # every point at the center
         view.xy[:, :3, :] = (10.0, 10.0)  # but the head is in the corner
-        frame = tracking_frame(view, _centre_zone(), point=self.HEAD)
+        frame = tracking_frame(view, _center_zone(), point=self.HEAD)
         assert set(frame["zone_ids"]) == {""}
 
     def test_a_frame_is_dropped_only_when_every_chosen_keypoint_is(self, tmp_path):
@@ -177,14 +177,14 @@ class TestSeveralKeypoints:
         view.xy[:, :3, :] = (320.0, 240.0)
         view.xy[1, 0, :] = np.nan  # nose dropped, ears still inside
         view.xy[2, :3, :] = np.nan  # the whole head dropped
-        ids = list(tracking_frame(view, _centre_zone(), point=self.HEAD)["zone_ids"])
-        assert ids[:3] == ["centre", "centre", ""]
+        ids = list(tracking_frame(view, _center_zone(), point=self.HEAD)["zone_ids"])
+        assert ids[:3] == ["center", "center", ""]
 
     def test_occupancy_counts_head_time_in_the_zone(self, tmp_path):
         view = self._corner(tmp_path, n=60)
         view.xy[:30, 0, :] = (320.0, 240.0)  # the nose in for the first second
-        rows = zone_occupancy(view, _centre_zone(), point=self.HEAD).set_index("zone")
-        assert rows.loc["centre", "total_s"] == pytest.approx(1.0)
+        rows = zone_occupancy(view, _center_zone(), point=self.HEAD).set_index("zone")
+        assert rows.loc["center", "total_s"] == pytest.approx(1.0)
 
     def test_the_heatmap_bins_the_head(self, tmp_path):
         view = self._corner(tmp_path, n=20)
@@ -202,27 +202,27 @@ class TestSeveralKeypoints:
 
 class TestZoneMembership:
     def test_a_point_inside_the_zone_is_named(self, tmp_path):
-        view = _view(tmp_path, [320] * 5, [240] * 5)  # dead centre of 640x480
-        frame = tracking_frame(view, _centre_zone())
-        assert set(frame["zone_ids"]) == {"centre"}
+        view = _view(tmp_path, [320] * 5, [240] * 5)  # dead center of 640x480
+        frame = tracking_frame(view, _center_zone())
+        assert set(frame["zone_ids"]) == {"center"}
 
     def test_a_point_outside_every_zone_is_blank(self, tmp_path):
         view = _view(tmp_path, [10] * 5, [10] * 5)
-        frame = tracking_frame(view, _centre_zone())
+        frame = tracking_frame(view, _center_zone())
         assert set(frame["zone_ids"]) == {""}
 
     def test_without_a_resolution_membership_is_not_guessed(self, tmp_path):
-        """Normalising needs the arena size; inventing one would misplace it."""
+        """Normalizing needs the arena size; inventing one would misplace it."""
         view = _view(tmp_path, [320] * 5, [240] * 5, resolution=None)
-        frame = tracking_frame(view, _centre_zone())
+        frame = tracking_frame(view, _center_zone())
         assert set(frame["zone_ids"]) == {""}
 
     def test_a_dropped_frame_is_not_outside_every_zone(self, tmp_path):
         view = _view(tmp_path, [320] * 5, [240] * 5)
         view.xy[2] = np.nan
-        frame = tracking_frame(view, _centre_zone())
+        frame = tracking_frame(view, _center_zone())
         assert frame["zone_ids"].iloc[2] == ""
-        assert frame["zone_ids"].iloc[1] == "centre"
+        assert frame["zone_ids"].iloc[1] == "center"
 
 
 class TestZoneOccupancy:
@@ -232,42 +232,42 @@ class TestZoneOccupancy:
 
     def test_time_in_zone_is_seconds(self, tmp_path):
         view = self._in_and_out(tmp_path)
-        rows = zone_occupancy(view, _centre_zone()).set_index("zone")
-        assert rows.loc["centre", "total_s"] == pytest.approx(60 / 30.0)
+        rows = zone_occupancy(view, _center_zone()).set_index("zone")
+        assert rows.loc["center", "total_s"] == pytest.approx(60 / 30.0)
 
     def test_fractions_cover_the_window(self, tmp_path):
         view = self._in_and_out(tmp_path)
-        rows = zone_occupancy(view, _centre_zone())
+        rows = zone_occupancy(view, _center_zone())
         assert rows["fraction"].sum() == pytest.approx(1.0)
 
     def test_entries_are_counted(self, tmp_path):
         # in, out, in again
         xs = [320] * 20 + [10] * 20 + [320] * 20
         ys = [240] * 20 + [10] * 20 + [240] * 20
-        rows = zone_occupancy(_view(tmp_path, xs, ys), _centre_zone()).set_index("zone")
-        assert int(rows.loc["centre", "n_entries"]) == 2
+        rows = zone_occupancy(_view(tmp_path, xs, ys), _center_zone()).set_index("zone")
+        assert int(rows.loc["center", "n_entries"]) == 2
 
     def test_latency_is_measured_from_the_window_start(self, tmp_path):
         xs = [10] * 30 + [320] * 30
         ys = [10] * 30 + [240] * 30
-        rows = zone_occupancy(_view(tmp_path, xs, ys), _centre_zone()).set_index("zone")
-        assert rows.loc["centre", "latency_s"] == pytest.approx(1.0)  # 30 frames @ 30 fps
+        rows = zone_occupancy(_view(tmp_path, xs, ys), _center_zone()).set_index("zone")
+        assert rows.loc["center", "latency_s"] == pytest.approx(1.0)  # 30 frames @ 30 fps
 
     def test_a_zone_never_entered_has_no_latency(self, tmp_path):
         """Never entered is not the same as entered at time zero."""
         view = _view(tmp_path, [10] * 30, [10] * 30)
-        rows = zone_occupancy(view, _centre_zone()).set_index("zone")
-        assert "centre" not in rows.index or np.isnan(rows.loc["centre", "latency_s"])
+        rows = zone_occupancy(view, _center_zone()).set_index("zone")
+        assert "center" not in rows.index or np.isnan(rows.loc["center", "latency_s"])
 
     def test_a_window_restricts_the_measurement(self, tmp_path):
         view = self._in_and_out(tmp_path)
-        rows = zone_occupancy(view, _centre_zone(), start_frame=60, end_frame=99)
+        rows = zone_occupancy(view, _center_zone(), start_frame=60, end_frame=99)
         assert set(rows["zone"]) == {"(outside)"}
 
     def test_the_window_is_measured_in_absolute_frames(self, tmp_path):
         view = self._in_and_out(tmp_path)
-        rows = zone_occupancy(view, _centre_zone(), start_frame=0, end_frame=29).set_index("zone")
-        assert rows.loc["centre", "total_s"] == pytest.approx(30 / 30.0)
+        rows = zone_occupancy(view, _center_zone(), start_frame=0, end_frame=29).set_index("zone")
+        assert rows.loc["center", "total_s"] == pytest.approx(30 / 30.0)
 
 
 class TestOccupancyGrid:
@@ -290,7 +290,7 @@ class TestOccupancyGrid:
         assert grid.sum() == 10
 
 
-class TestVectorisedMembershipMatchesTheScalarForm:
+class TestVectorizedMembershipMatchesTheScalarForm:
     """The fast path must agree with Zone.contains_point exactly.
 
     A cohort is thirty sessions of ~45,000 frames, so the scalar form is over
@@ -421,8 +421,8 @@ class TestTheEthogramNamesTheFrameNotTheRow:
 def _demo_grid():
     """A deliberately non-square grid, so a transpose cannot hide."""
     grid = np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])  # (nx=3, ny=2)
-    x_edges = np.array([0.0, 10.0, 20.0, 30.0])  # centres 5, 15, 25
-    y_edges = np.array([0.0, 8.0, 16.0])  # centres 4, 12
+    x_edges = np.array([0.0, 10.0, 20.0, 30.0])  # centers 5, 15, 25
+    y_edges = np.array([0.0, 8.0, 16.0])  # centers 4, 12
     return grid, x_edges, y_edges
 
 
@@ -446,7 +446,7 @@ def test_export_writes_counts_as_integers(tmp_path):
 
     grid, xe, ye = _demo_grid()
     _png, csv_path = write_occupancy_export(grid, xe, ye, tmp_path / "h")
-    # The demo centres (x 5/15/25, y 4/12) are picked so none contains the
+    # The demo centers (x 5/15/25, y 4/12) are picked so none contains the
     # substring "1.0" -- otherwise this passes or fails for the wrong reason.
     # Actual output: ,5.0,15.0,25.0 / 4.0,1,3,5 / 12.0,2,4,6
     assert "1.0" not in csv_path.read_text()

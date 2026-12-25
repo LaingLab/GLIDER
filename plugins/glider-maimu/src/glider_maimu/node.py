@@ -46,7 +46,7 @@ class MaimuNode(HardwareNode):
     """
 
     # Rendered by the properties panel via schema_form. The hardcoded
-    # Mode/Period/Duration widgets this replaces could grey out period and
+    # Mode/Period/Duration widgets this replaces could gray out period and
     # duration outside Pulse mode; a declared schema has no notion of one field
     # depending on another, so that cue is carried in the help text instead.
     PROPERTIES_SCHEMA = [

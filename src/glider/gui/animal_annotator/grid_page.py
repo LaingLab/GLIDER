@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from glider.gui.animal_annotator.availability import TRAINING_DEPS_NOTICE, training_available
-from glider.gui.animal_annotator.gallery import _SPLIT_COLOUR, _STATUS_COLOUR, GalleryView
+from glider.gui.animal_annotator.gallery import _SPLIT_COLOR, _STATUS_COLOR, GalleryView
 from glider.gui.animal_annotator.style import muted, secondary
 from glider.gui.styles import colors
 from glider.gui.widgets.eta import EtaTracker
@@ -36,7 +36,7 @@ from glider.vision.training.splits import SPLITS, leak_notice, split_counts, vid
 __all__ = ["GridPage", "short_path"]
 
 #: Status chips: gallery status, label.
-_STATUSES = (("labelled", "Annotated"), ("todo", "Unannotated"), ("skipped", "Skipped"))
+_STATUSES = (("labeled", "Annotated"), ("todo", "Unannotated"), ("skipped", "Skipped"))
 
 
 def short_path(path: Path, limit: int = 70) -> str:
@@ -45,7 +45,7 @@ def short_path(path: Path, limit: int = 70) -> str:
 
 
 class _SplitBar(QWidget):
-    """A thin bar in three colours, one segment per split, sized by its frames."""
+    """A thin bar in three colors, one segment per split, sized by its frames."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -62,7 +62,7 @@ class _SplitBar(QWidget):
         x = 0.0
         for split in SPLITS if total else ():
             w = self.width() * self.counts[split] / total
-            painter.setBrush(QColor(_SPLIT_COLOUR[split]))
+            painter.setBrush(QColor(_SPLIT_COLOR[split]))
             painter.drawRect(QRectF(x, 0, w, self.height()))
             x += w
         painter.end()
@@ -76,15 +76,15 @@ def _chip(text: str) -> QPushButton:
     return button
 
 
-def _stat(caption: str, colour: str | None = None) -> tuple[QWidget, QLabel]:
+def _stat(caption: str, color: str | None = None) -> tuple[QWidget, QLabel]:
     box = QWidget()
     layout = QVBoxLayout(box)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(0)
     value = QLabel("0")
     value.setProperty("stat", True)
-    if colour:
-        value.setStyleSheet(f"color: {colour};")
+    if color:
+        value.setStyleSheet(f"color: {color};")
     layout.addWidget(value)
     layout.addWidget(muted(QLabel(caption), small=True))
     return box, value
@@ -167,12 +167,12 @@ class GridPage(QWidget):
         self.cancel_btn.clicked.connect(self._cancel)
         header.addWidget(self.cancel_btn)
         self.skeleton_btn = secondary(QPushButton("Skeleton…"))
-        self.skeleton_btn.setToolTip("Rename, recolour and rearrange this project's keypoints")
+        self.skeleton_btn.setToolTip("Rename, recolor and rearrange this project's keypoints")
         self.skeleton_btn.clicked.connect(self.skeleton_requested)
         header.addWidget(self.skeleton_btn)
         self.add_btn = secondary(QPushButton("Add Images / Videos…"))
         self.add_btn.setToolTip(
-            "Add image files as they are, or pull frames worth labelling out of videos"
+            "Add image files as they are, or pull frames worth labeling out of videos"
         )
         self.add_btn.clicked.connect(self.add_images_requested)
         header.addWidget(self.add_btn)
@@ -191,7 +191,7 @@ class GridPage(QWidget):
         layout.addLayout(header)
 
         # Missing [vision] extra: said once, up front, and left there. A dialog
-        # would block labelling, which works fine without it.
+        # would block labeling, which works fine without it.
         self.deps_notice = QLabel()
         self.deps_notice.setProperty("notice", True)
         self.deps_notice.setWordWrap(True)
@@ -206,13 +206,13 @@ class GridPage(QWidget):
         stats.setContentsMargins(16, 10, 16, 10)
         stats.setSpacing(22)
         self._stats: dict[str, QLabel] = {}
-        for key, caption, colour in (
+        for key, caption, color in (
             ("total", "images", None),
-            ("labelled", "annotated", _STATUS_COLOUR["labelled"]),
+            ("labeled", "annotated", _STATUS_COLOR["labeled"]),
             ("todo", "unannotated", None),
-            ("skipped", "skipped", _STATUS_COLOUR["skipped"]),
+            ("skipped", "skipped", _STATUS_COLOR["skipped"]),
         ):
-            box, self._stats[key] = _stat(caption, colour)
+            box, self._stats[key] = _stat(caption, color)
             stats.addWidget(box)
         stats.addStretch(1)
         split_box = QVBoxLayout()
@@ -420,7 +420,7 @@ class GridPage(QWidget):
         self.gallery.set_search("")
         self.gallery.set_project(project)
         self.gallery.empty_text = (
-            "No images yet.\n\nAdd videos and extract frames to start labelling."
+            "No images yet.\n\nAdd videos and extract frames to start labeling."
             if project is not None
             else "No project open."
         )
@@ -459,11 +459,11 @@ class GridPage(QWidget):
     def update_stats(self) -> None:
         """The numbers only; the filter is left alone (a label edit is in progress)."""
         project = self._project
-        counts = project.counts() if project else {"labelled": 0, "todo": 0, "skipped": 0}
+        counts = project.counts() if project else {"labeled": 0, "todo": 0, "skipped": 0}
         splits = split_counts(project) if project else dict.fromkeys(SPLITS, 0)
         total = len(project.frames) if project else 0
         self._stats["total"].setText(str(total))
-        for key in ("labelled", "todo", "skipped"):
+        for key in ("labeled", "todo", "skipped"):
             self._stats[key].setText(str(counts[key]))
             chip = self.status_chips[key]
             chip.setText(f"{chip.property('label')}  {counts[key]}")
@@ -474,7 +474,7 @@ class GridPage(QWidget):
         self._split_bar.update()
         self._split_text.setText(
             " &nbsp;".join(
-                f"<span style='color:{_SPLIT_COLOUR[s]}'>●</span> {s.capitalize()} {splits[s]}"
+                f"<span style='color:{_SPLIT_COLOR[s]}'>●</span> {s.capitalize()} {splits[s]}"
                 for s in SPLITS
             )
         )
@@ -597,7 +597,7 @@ class GridPage(QWidget):
             name = f"{Path(path).name} (images)" if folder else Path(path).name
             # With several videos, whole videos are held out for val and test
             # (see glider.vision.training.splits), so which split a video is in
-            # decides what labelling it does. Say so where videos are listed.
+            # decides what labeling it does. Say so where videos are listed.
             split = video_split(self._project, key) if self._project and len(videos) > 1 else ""
             return f"{name} ({split})" if split else name
 

@@ -33,7 +33,7 @@ def _same_path(a: str | None, b) -> bool:
     ``shutil.which("widget")`` hands back ``widget.EXE`` for a file written as
     ``widget.exe``. Both name the same file -- the filesystem is
     case-insensitive -- and comparing the strings is comparing the registry's
-    capitalisation, not the answer. ``normcase`` is a no-op on POSIX, where the
+    capitalization, not the answer. ``normcase`` is a no-op on POSIX, where the
     distinction is real.
     """
     return a is not None and os.path.normcase(a) == os.path.normcase(str(b))

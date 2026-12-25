@@ -116,7 +116,7 @@ class KinematicPrior:
 
         None for bundles trained before this was recorded, or when the features
         omit ``body_length``. Without it the thresholds cannot be expressed in
-        pixels or millimetres — only in their native per-frame unit.
+        pixels or millimeters — only in their native per-frame unit.
         """
         return self._body_length_px
 

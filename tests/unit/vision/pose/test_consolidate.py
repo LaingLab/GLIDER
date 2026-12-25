@@ -297,8 +297,8 @@ def test_a_persistent_false_positive_outsits_an_intermittent_animal():
 
     This is pinned rather than fixed on purpose. The only signal separating
     "stationary hardware" from "frozen mouse" is motion, and freezing is a
-    behaviour these recordings exist to measure -- a motion heuristic here would
-    discard real data. Arena gating upstream is the defence: the spout sits
+    behavior these recordings exist to measure -- a motion heuristic here would
+    discard real data. Arena gating upstream is the defense: the spout sits
     outside the bedding, and ``infer_video_tracks`` drops out-of-arena
     candidates before consolidation ever sees them.
 

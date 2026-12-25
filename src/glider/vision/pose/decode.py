@@ -1,9 +1,9 @@
 """Pure-numpy decode of pose network outputs into keypoints.
 
-Both decoders take ``(K, H, W)`` — the backend normalises tensor layout before
+Both decoders take ``(K, H, W)`` — the backend normalizes tensor layout before
 calling — and return ``(K, 2)`` xy in **model-input pixels** plus ``(K,)``
 confidence. They know nothing about files, resizing, or padding; the backend
-undoes those afterwards. That split is what makes this file testable against
+undoes those afterward. That split is what makes this file testable against
 synthetic heatmaps with no model, no onnxruntime, and no GPU.
 
 The two families use *different* coordinate conventions, which is easy to get
@@ -11,7 +11,7 @@ wrong and expensive to get wrong quietly — a systematic half-cell offset still
 produces a plausible-looking skeleton:
 
 * **DeepLabCut** treats a grid cell as covering ``stride`` pixels and reports
-  its *centre*, hence the ``+ stride / 2``. Sub-pixel accuracy comes from a
+  its *center*, hence the ``+ stride / 2``. Sub-pixel accuracy comes from a
   separate location-refinement head.
 * **SLEAP** samples on a grid of ``np.arange(0, size, output_stride)``, so cell
   ``i`` sits at exactly ``i * output_stride`` with no half-cell shift. Sub-pixel
@@ -52,7 +52,7 @@ def decode_dlc_locref(
         ``(K, H, W)`` scoremaps.
     locref
         ``(2K, H, W)`` refinement field, x then y per keypoint (interleaved).
-        ``None`` skips sub-pixel refinement and returns grid-cell centres.
+        ``None`` skips sub-pixel refinement and returns grid-cell centers.
     stride
         Pixels per grid cell (DLC's ``stride``, typically 8).
     locref_stdev
@@ -101,7 +101,7 @@ def decode_sleap_confmaps(
     """Decode SLEAP single-instance confidence maps to keypoints.
 
     Takes the global peak per channel, then refines it to sub-pixel accuracy by
-    an intensity-weighted centroid over a ``window``-square neighbourhood
+    an intensity-weighted centroid over a ``window``-square neighborhood
     (SLEAP's integral refinement). Values are clipped at zero first so a
     negative logit cannot drag the centroid, and the window is clipped at the
     array edge so a peak on the border is safe.

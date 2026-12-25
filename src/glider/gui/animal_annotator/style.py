@@ -16,7 +16,7 @@ from glider.gui.styles import colors, radius
 __all__ = ["muted", "secondary", "section", "studio_stylesheet"]
 
 _AMBER = "#fbbf24"
-#: The desktop sheet's disabled text colour (TEXT_TERTIARY-ish).
+#: The desktop sheet's disabled text color (TEXT_TERTIARY-ish).
 _DISABLED = "#475569"
 
 
@@ -183,7 +183,7 @@ def secondary(button: QPushButton) -> QPushButton:
 
 
 def muted(label: QLabel, small: bool = False) -> QLabel:
-    """Grey, secondary text; ``small`` for help lines."""
+    """Gray, secondary text; ``small`` for help lines."""
     label.setProperty("textRole", "muted" if small else "secondary")
     return label
 

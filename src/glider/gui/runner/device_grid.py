@@ -1,6 +1,6 @@
 """The kiosk's home screen body: one large tile per device (LL-69, LL-70).
 
-Each tile is the device's name, its link in words and colour ("Connected" on
+Each tile is the device's name, its link in words and color ("Connected" on
 green, "Disconnected" on red, and the tile's rim follows), its current value,
 and its pin. Three columns on an 800 px screen, two on a narrower one, in a
 vertical scroll area that only scrolls when there are more devices than fit.
@@ -11,9 +11,9 @@ locked, and why.
 
 The tiles repaint from the hardware manager: on a timer while a run is live
 (``set_live``), on every link change the window forwards (``update_states``),
-and whenever the page comes back on screen. Colours come from ``touch.qss``
+and whenever the page comes back on screen. Colors come from ``touch.qss``
 through the ``deviceTile`` / ``link`` / ``edited`` properties; the value badge
-keeps the one inline style, since its colour is per value.
+keeps the one inline style, since its color is per value.
 """
 
 from __future__ import annotations
@@ -104,7 +104,7 @@ class DeviceTile(QFrame):
         col.addWidget(self.pin_label)
 
     # A QFrame, not a button: a button would paint its own pressed look over
-    # the tile's colours. Press and release on the tile counts as a tap.
+    # the tile's colors. Press and release on the tile counts as a tap.
     def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt override
         if event.button() == Qt.MouseButton.LeftButton:
             self._pressed = True

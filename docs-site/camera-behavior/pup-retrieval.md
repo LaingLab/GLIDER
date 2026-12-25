@@ -43,7 +43,7 @@ the pup disappears into her mouth and comes out buried in the nest.
 Everything on this page except setting the scale appears only when the open
 experiment's **Protocol** is **Pup Retrieval**; every other experiment sees none
 of it. (**Setup ▾ → Scale…** and the top bar's **Uncalibrated** pill are there
-for every protocol, though Scale… stays greyed out until a pup video is open.) The protocol is one value shared across GLIDER, so set it
+for every protocol, though Scale… stays grayed out until a pup video is open.) The protocol is one value shared across GLIDER, so set it
 once, anywhere:
 
 - the **Protocol** dropdown on the **Experiment** tab (also in **Experiment →
@@ -124,7 +124,7 @@ playhead**. Everything is timed from here.
 **Scale.** **Set scale…** opens the [arena](camera.md#arena-calibration) tool on a
 frame of the video: outline the floor and give its real size. The scale lives in that video's setup. If
 more than one pup video is open it asks whether to use it for every session in
-the cohort, and afterwards tells you about any session whose file couldn't be
+the cohort, and afterward tells you about any session whose file couldn't be
 read and so kept its old scale.
 
 **Thresholds…** holds the rules every video in the cohort is scored by: the
@@ -150,7 +150,7 @@ With **Overlays ▾ → Pups** ticked, the video shows:
 
 - the **nest** in force at that moment, as a dashed outline;
 - every pup's **outline**, numbered with its slot;
-- a **dashed ring** at the dam's nose when a pup is hidden in her mouth, labelled
+- a **dashed ring** at the dam's nose when a pup is hidden in her mouth, labeled
   with its number;
 - a **line from her nose to the nearest point of the nest edge**.
 
@@ -209,7 +209,7 @@ after trial start — the cutoff in **Thresholds…**, or the end of the video i
 first — so you can treat those pups as censored at that time in a survival
 analysis instead of dropping them.
 
-All distances are in centimetres, from the scale you set. Three more knobs are
+All distances are in centimeters, from the scale you set. Three more knobs are
 fixed in the code, not in **Thresholds…**: a carry that pauses for under half a
 second is one carry, a touch that moves a pup less than 2 cm is sniffing and not
 a carry, and a pup hidden for more than 10 s is taken to be buried, not carried.
@@ -227,7 +227,7 @@ a carry, and a pup hidden for more than 10 s is taken to be buried, not carried.
 - **A missing nose is a missing score.** Where the pose model loses the dam's
   nose, nothing about contact or the nose line is known for those frames.
 - **An ethogram and a pup video of one recording are two sessions.** If you have
-  also run behaviour classification on a recording's video, its ethogram and its
+  also run behavior classification on a recording's video, its ethogram and its
   pup video both appear in the cohort, under different names. Open them as
   separate cohorts if that would double-count an animal.
 - **One scale per video.** A camera that moves between videos needs each one

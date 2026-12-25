@@ -29,12 +29,12 @@ class TestSpeedScale:
         scale = SpeedScale(fps=30.0, body_length_px=None)
         assert scale.to_px_per_frame(0.5) is None
 
-    def test_millimetres_per_second(self):
+    def test_millimeters_per_second(self):
         # 0.5 bl/frame * 20 px = 10 px/frame; * 30 fps = 300 px/s; / 4 px/mm = 75 mm/s.
         scale = SpeedScale(fps=30.0, body_length_px=20.0, px_per_mm=4.0)
         assert scale.to_mm_per_s(0.5) == pytest.approx(75.0)
 
-    def test_millimetres_need_a_calibration(self):
+    def test_millimeters_need_a_calibration(self):
         scale = SpeedScale(fps=30.0, body_length_px=20.0, px_per_mm=None)
         assert scale.to_mm_per_s(0.5) is None
 
@@ -101,7 +101,7 @@ class TestDescribe:
         assert out["px_per_mm"] == pytest.approx(4.0)
         assert out["fps"] == pytest.approx(30.0)
 
-    def test_uncalibrated_omits_millimetres_but_keeps_the_rest(self):
+    def test_uncalibrated_omits_millimeters_but_keeps_the_rest(self):
         scale = SpeedScale(fps=30.0, body_length_px=20.0)
         out = describe_speed_threshold("freeze", 0.1, scale)
         assert out["mm_per_s"] is None
@@ -244,7 +244,7 @@ class TestHybridDescribeThresholds:
             assert row["mm_per_s"] is not None
             assert row["native_unit"] == "bl/frame"
 
-    def test_without_a_calibration_it_omits_millimetres(self, tiny_hybrid_model):
+    def test_without_a_calibration_it_omits_millimeters(self, tiny_hybrid_model):
         rows = tiny_hybrid_model.describe_thresholds()
         assert all(r["mm_per_s"] is None for r in rows)
         assert all(r["per_second"] is not None for r in rows)

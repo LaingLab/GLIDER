@@ -1,7 +1,7 @@
-"""Multi-box flows on the canvas: box names on Starts, and per-box colours.
+"""Multi-box flows on the canvas: box names on Starts, and per-box colors.
 
 A Start node with a box name shows "Box: <name>" and a stripe in that box's
-colour; while a run is going, each node lights in the colour of the box whose
+color; while a run is going, each node lights in the color of the box whose
 chain entered it. A flow with no box names looks exactly as before.
 """
 
@@ -43,7 +43,7 @@ def test_palette_is_by_box_order_and_none_outside_a_box():
     assert colors.box_color(len(colors.BOX_COLORS)) == colors.box_color(0)
 
 
-def test_a_named_start_shows_its_box_and_colour(qtbot, main_window_factory):
+def test_a_named_start_shows_its_box_and_color(qtbot, main_window_factory):
     w = main_window_factory(desktop_mode=True)
     n = _build(w, {"a": ("StartExperiment", 0), "b": ("StartExperiment", 0)})
     _name_box(w, n["a"], "Box 1")
@@ -86,7 +86,7 @@ def test_clearing_a_box_name_updates_the_other_starts(qtbot, main_window_factory
     assert w._graph_view.nodes[n["b"]].subtitle == ""
 
 
-def test_running_nodes_light_in_their_boxs_colour(qtbot, main_window_factory):
+def test_running_nodes_light_in_their_boxs_color(qtbot, main_window_factory):
     w = main_window_factory(desktop_mode=True)
     n = _build(
         w,
@@ -116,7 +116,7 @@ def test_outside_a_box_nodes_light_green(qtbot, main_window_factory):
     assert item.active_color is None
 
 
-def test_dry_run_lights_each_chain_in_its_boxs_colour(qtbot, main_window_factory):
+def test_dry_run_lights_each_chain_in_its_boxs_color(qtbot, main_window_factory):
     w = main_window_factory(desktop_mode=True)
     n = _build(
         w,
@@ -145,9 +145,9 @@ def test_dry_run_lights_each_chain_in_its_boxs_colour(qtbot, main_window_factory
     run.start()  # both Starts and their Delays light at once
     run.stop()
 
-    colour = dict(lit)
-    assert colour[n["da"]] == colors.box_color(0)
-    assert colour[n["db"]] == colors.box_color(1)
+    color = dict(lit)
+    assert color[n["da"]] == colors.box_color(0)
+    assert color[n["db"]] == colors.box_color(1)
 
 
 def test_box_finished_message_names_the_boxes_left(qtbot, main_window_factory):
@@ -168,7 +168,7 @@ def test_box_finished_message_names_the_boxes_left(qtbot, main_window_factory):
     assert "All boxes done" in w.statusBar().currentMessage()
 
 
-def test_box_colours_never_look_like_a_node_state():
+def test_box_colors_never_look_like_a_node_state():
     taken = {
         c.lower() for c in (colors.SUCCESS, colors.NODE_SELECTED, colors.WARNING, colors.ERROR)
     }

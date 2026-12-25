@@ -12,7 +12,7 @@ gives you two ways to add it:
 Start with the builder; reach for a plugin when you outgrow it. If the hardware
 you need is already supported by a published plugin, you may not have to write
 anything at all — see [Installing plugins from the
-catalogue](#installing-plugins-from-the-catalogue).
+catalog](#installing-plugins-from-the-catalog).
 
 ## No-code custom devices
 
@@ -65,9 +65,9 @@ and unwraps it into a running total of turns, adding read operations for
 revolutions, angle, and total counts, plus settings for the angle register and
 counts-per-turn. Downstream nodes then just read a finished number.
 
-## Installing plugins from the catalogue
+## Installing plugins from the catalog
 
-Open the **Experiment** tab and choose **Plugins**. GLIDER shows a curated catalogue of published plugins
+Open the **Experiment** tab and choose **Plugins**. GLIDER shows a curated catalog of published plugins
 — one row each, with the package name, version, what it provides, and its
 current state. Search the list or use the **All / Installed / Available** filters
 to narrow it.
@@ -83,17 +83,17 @@ read it before retrying. If the row says neither pip nor uv is available,
 install one of them into GLIDER's environment first.
 
 !!! danger "Installing a plugin runs arbitrary code with your privileges"
-    A catalogue plugin is a Python package. Installing it executes its build and
+    A catalog plugin is a Python package. Installing it executes its build and
     install steps, and loading it executes its code — with the same privileges as
     GLIDER, on a machine wired to your rig. There is no sandbox.
 
-    This is why the catalogue is **curated**: it is a hand-maintained list, not a
+    This is why the catalog is **curated**: it is a hand-maintained list, not a
     search of PyPI, and that list is the entire security boundary. Install only
     what you would be willing to run as a script on the same machine.
 
 ### What the footer is telling you
 
-The line along the bottom of the window names **which catalogue GLIDER is
+The line along the bottom of the window names **which catalog GLIDER is
 reading and how old it is**. It is permanent furniture, not a status blip,
 because it is the only place the trust question is answered. GLIDER tries three
 sources in order and the footer says which one won:
@@ -104,7 +104,7 @@ sources in order and the footer says which one won:
 | `local cache` | The last successful download, reused because the fetch failed. |
 | `bundled with GLIDER` | The copy shipped inside the release, because there was no network *and* no cache. |
 
-The `updated` date is the catalogue's own — a bundled index on an old release
+The `updated` date is the catalog's own — a bundled index on an old release
 can be a long way behind. If the footer says *bundled* and a plugin you expect
 is missing, that is why.
 
@@ -118,7 +118,7 @@ Install button.
   cannot swap out a module that is already imported and in use, so the running
   session keeps the old code however the pip run went. **Reload** is offered for
   the same reason and will tell you when it cannot do the job.
-- **Cancel** during an install is shown greyed out on purpose. A pip resolve is
+- **Cancel** during an install is shown grayed out on purpose. A pip resolve is
   not interruptible partway through, and a button that pretended otherwise would
   be worse than one that says so.
 
@@ -253,7 +253,7 @@ SETTINGS_SCHEMA = [
     - A **class** (like `my_plugin:MyDeviceClass`) is registered directly,
       into the registry the plugin's type implies (`driver`, `device`, or
       `node`) — under the **plugin's name**, not the class's. The module's
-      dictionaries are still read afterwards, and registering the same class
+      dictionaries are still read afterward, and registering the same class
       under the same name twice is a harmless no-op.
 
     The traps that remain are loud rather than silent:

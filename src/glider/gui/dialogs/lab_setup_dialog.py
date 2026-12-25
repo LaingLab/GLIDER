@@ -7,7 +7,7 @@ treatment groups no analysis can reconcile. :mod:`glider.core.vocabulary` is
 the store that prevents that; this dialog is where a lab fills it in, and the
 answer to the complaint that nobody ever found these fields.
 
-Four behaviours here are deliberate, and each is a way this could fail quietly:
+Four behaviors here are deliberate, and each is a way this could fail quietly:
 
 * **Neither button is the window default.** Return in a ``QLineEdit`` reaches
   the dialog's default button as well as emitting ``returnPressed``, and
@@ -286,7 +286,7 @@ class LabSetupDialog(QDialog):
         that insists on 480 of it is clipped on the right instead.
 
         *Skip* goes -- it means "close without saving", and there is nothing to
-        close. *Done* stays, relabelled, because it is not a dialog button at
+        close. *Done* stays, relabeled, because it is not a dialog button at
         all: it is the only thing that writes the vocabulary file, and the form
         edits a private copy until it runs. Removing it would give the tab five
         editable lists that quietly discard everything typed into them.
@@ -429,7 +429,7 @@ class LabSetupDialog(QDialog):
             return
 
         logger.warning("Lab setup could not save the vocabulary to %s", library_dir)
-        # Reset the colour: embedded, the previous message may have been the
+        # Reset the color: embedded, the previous message may have been the
         # green "saved" receipt, and a failure printed in green reads as one.
         self.error_label.setStyleSheet(f"color: {colors.ERROR};")
         self.error_label.setText(

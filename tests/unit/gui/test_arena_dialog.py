@@ -205,7 +205,7 @@ class TestPlusMaze:
         dialog = self._plus_dialog(qtbot, frame)
         assert dialog.arena_spin.value() == 75.0
         assert dialog.arm_spin.isVisibleTo(dialog)
-        assert not dialog.zone_spin.isVisibleTo(dialog)  # the centre is the crossing
+        assert not dialog.zone_spin.isVisibleTo(dialog)  # the center is the crossing
 
     def test_arm_width_is_hidden_for_other_shapes(self, qtbot, frame):
         dialog = ArenaDialog(frame)
@@ -288,8 +288,8 @@ def _axes(canvas):
     return c, np.linalg.norm(u), np.linalg.norm(v)
 
 
-#: A 100 px circle at the centre of the 640x480 frame, dragged out.
-_CENTRE, _EDGE = (0.5, 0.5), (0.5 + 100 / 640, 0.5)
+#: A 100 px circle at the center of the 640x480 frame, dragged out.
+_CENTER, _EDGE = (0.5, 0.5), (0.5 + 100 / 640, 0.5)
 
 
 class TestCircleTool:
@@ -300,27 +300,27 @@ class TestCircleTool:
         canvas.set_shape("ellipse")
         return canvas
 
-    def test_press_and_drag_draws_a_circle_out_from_the_centre(self, round_canvas):
-        _drag(round_canvas, _CENTRE, _EDGE)
+    def test_press_and_drag_draws_a_circle_out_from_the_center(self, round_canvas):
+        _drag(round_canvas, _CENTER, _EDGE)
         assert round_canvas.is_complete
         c, ru, rv = _axes(round_canvas)
         np.testing.assert_allclose(c, [320, 240], atol=2)
         assert ru == pytest.approx(100, abs=2) and rv == pytest.approx(100, abs=2)
 
     def test_a_click_places_a_default_circle(self, round_canvas):
-        _drag(round_canvas, _CENTRE, _CENTRE)
+        _drag(round_canvas, _CENTER, _CENTER)
         _, ru, rv = _axes(round_canvas)
         assert ru == pytest.approx(0.4 * 480) and rv == pytest.approx(0.4 * 480)
 
     def test_dragging_inside_moves_it(self, round_canvas):
-        _drag(round_canvas, _CENTRE, _EDGE)
+        _drag(round_canvas, _CENTER, _EDGE)
         _drag(round_canvas, (0.45, 0.45), (0.45 + 32 / 640, 0.45 + 24 / 480))
         c, ru, _ = _axes(round_canvas)
         np.testing.assert_allclose(c, [352, 264], atol=2)
         assert ru == pytest.approx(100, abs=2)
 
     def test_a_rim_handle_stretches_one_axis_with_the_far_rim_fixed(self, round_canvas):
-        _drag(round_canvas, _CENTRE, _EDGE)
+        _drag(round_canvas, _CENTER, _EDGE)
         _drag(round_canvas, (420 / 640, 0.5), (460 / 640, 0.5))
         c, ru, rv = _axes(round_canvas)
         assert ru == pytest.approx(120, abs=2) and rv == pytest.approx(100, abs=2)
@@ -329,13 +329,13 @@ class TestCircleTool:
     def test_shift_keeps_it_round(self, round_canvas):
         from PySide6.QtCore import Qt as _Qt
 
-        _drag(round_canvas, _CENTRE, _EDGE)
+        _drag(round_canvas, _CENTER, _EDGE)
         _drag(round_canvas, (420 / 640, 0.5), (460 / 640, 0.5), _Qt.KeyboardModifier.ShiftModifier)
         _, ru, rv = _axes(round_canvas)
         assert ru == pytest.approx(120, abs=2) and rv == pytest.approx(ru, abs=1)
 
     def test_a_press_outside_a_fitted_circle_does_nothing(self, round_canvas):
-        _drag(round_canvas, _CENTRE, (0.5 + 50 / 640, 0.5))
+        _drag(round_canvas, _CENTER, (0.5 + 50 / 640, 0.5))
         before = round_canvas.corners
         _drag(round_canvas, (0.05, 0.05), (0.1, 0.1))
         assert round_canvas.corners == before
@@ -345,8 +345,8 @@ class TestCircleTool:
         from PySide6.QtCore import Qt as _Qt
         from PySide6.QtGui import QWheelEvent
 
-        _drag(round_canvas, _CENTRE, _EDGE)
-        at = QPointF(round_canvas._to_canvas(_CENTRE))
+        _drag(round_canvas, _CENTER, _EDGE)
+        at = QPointF(round_canvas._to_canvas(_CENTER))
         round_canvas.wheelEvent(
             QWheelEvent(
                 at,
@@ -378,15 +378,15 @@ class TestCircleTool:
         np.testing.assert_allclose(radii, 15.0, atol=1e-6)
 
     def test_the_grid_is_not_mirrored(self, round_canvas):
-        _drag(round_canvas, _CENTRE, _EDGE)
+        _drag(round_canvas, _CENTER, _EDGE)
         tl, tr, br, bl = round_canvas.calibration().corners
         assert tl[0] < tr[0] and tl[1] < bl[1]
 
     def test_undo_clears_the_circle(self, round_canvas):
-        _drag(round_canvas, _CENTRE, _EDGE)
+        _drag(round_canvas, _CENTER, _EDGE)
         round_canvas.undo()
         assert round_canvas.corners == []
 
     def test_the_canvas_paints_a_fitted_circle(self, round_canvas):
-        _drag(round_canvas, _CENTRE, _EDGE)
+        _drag(round_canvas, _CENTER, _EDGE)
         round_canvas.repaint()  # must not raise

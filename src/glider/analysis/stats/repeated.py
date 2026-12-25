@@ -56,8 +56,8 @@ _ALPHA = 0.05
 
 def _contrasts(k: int) -> np.ndarray:
     """A (k, k-1) orthonormal basis orthogonal to the grand mean."""
-    centred = np.eye(k) - 1.0 / k
-    q, _ = np.linalg.qr(centred)
+    centered = np.eye(k) - 1.0 / k
+    q, _ = np.linalg.qr(centered)
     return q[:, : k - 1]
 
 

@@ -1,7 +1,7 @@
-"""Draw arena perimeters across a folder of videos and write centre zones.
+"""Draw arena perimeters across a folder of videos and write center zones.
 
 Walks every video in a folder, opens :class:`ArenaDialog` on a frame from each,
-and turns the four clicked floor corners into a centre zone of a fixed real
+and turns the four clicked floor corners into a center zone of a fixed real
 size. Corners are saved as they are collected, so a run can be stopped and
 resumed - thirty videos is more than one sitting.
 
@@ -90,11 +90,11 @@ def save_calibrations(path: Path, arenas: dict[str, ArenaCalibration], zone_cm: 
 
 
 def zone_document(cal: ArenaCalibration, zone_cm: float, name: str = "Zone 1") -> dict:
-    """A zone configuration holding just the centred square.
+    """A zone configuration holding just the centered square.
 
     Matches what :class:`glider.vision.zones.ZoneConfiguration` writes, so the
     result drops into anything that already reads these files. The shape is a
-    polygon because under perspective a centred square is a quadrilateral, and
+    polygon because under perspective a centered square is a quadrilateral, and
     forcing it to an axis-aligned rectangle would put back the error this whole
     exercise removes.
     """
@@ -105,7 +105,7 @@ def zone_document(cal: ArenaCalibration, zone_cm: float, name: str = "Zone 1") -
                 "id": str(uuid.uuid4()),
                 "name": name,
                 "shape": "polygon",
-                "vertices": [list(v) for v in cal.centre_zone_vertices(zone_cm)],
+                "vertices": [list(v) for v in cal.center_zone_vertices(zone_cm)],
                 "color": [255, 165, 0],
             }
         ],
@@ -143,7 +143,7 @@ def score_existing(
     from glider.vision.zones import ZoneConfiguration
 
     print()
-    print(f"{'session':16}{'csv':>28}{'centre_s':>10}{'of_total':>10}{'cover':>8}")
+    print(f"{'session':16}{'csv':>28}{'center_s':>10}{'of_total':>10}{'cover':>8}")
     scored = 0
     for stem, cal in sorted(arenas.items()):
         video = next(
@@ -190,7 +190,7 @@ def report(folder: Path, arenas: dict[str, ArenaCalibration], zone_cm: float) ->
     )
     scales, changes = [], []
     for stem, cal in sorted(arenas.items()):
-        new = cal.px_per_cm_centre
+        new = cal.px_per_cm_center
         residuals = cal.residuals()
         scales.append(new)
         old = existing.get(stem)
@@ -228,7 +228,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Folder of videos")
     parser.add_argument("--arena-cm", type=float, default=30.0, help="Arena side (default 30)")
-    parser.add_argument("--zone-cm", type=float, default=10.0, help="Centre zone side (default 10)")
+    parser.add_argument("--zone-cm", type=float, default=10.0, help="Center zone side (default 10)")
     parser.add_argument("--out", type=Path, default=None, help="Zone output dir")
     parser.add_argument("--report", action="store_true", help="Report only, no drawing")
     parser.add_argument(
@@ -301,7 +301,7 @@ def main() -> int:
         if cal is not None:
             arenas[video.stem] = cal
             save_calibrations(calibration_path, arenas, args.zone_cm)
-            print(f"  {video.stem}: {cal.px_per_cm_centre:.2f} px/cm")
+            print(f"  {video.stem}: {cal.px_per_cm_center:.2f} px/cm")
 
     if not arenas:
         print("Nothing drawn.")

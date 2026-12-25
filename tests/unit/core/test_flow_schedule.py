@@ -104,7 +104,7 @@ async def test_loop_stimulus_delay_runs_on_time():
     assert abs(_typical(gaps) - 0.2) < 0.02, gaps
 
 
-async def test_count_from_previous_step_keeps_the_old_behaviour():
+async def test_count_from_previous_step_keeps_the_old_behavior():
     took, engine = await _run(*_loop_write_delay(count_from="previous"))
 
     gaps = _gaps(engine.get_node("write").onsets)
